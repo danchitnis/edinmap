@@ -32,3 +32,7 @@ With Node 24 or 26 and npm, run `npm ci` then `npm run dev`. Open the URL Astro 
 - `npm run build` creates `dist/` for static hosting over HTTPS.
 
 </details>
+
+## Acknowledgement
+
+Thanks to the support of OpenAI Academic Programme.

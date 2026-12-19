@@ -103,13 +103,22 @@ const landmarks = [
               <use href="#i-full" />
             </svg>
           </button>
+          <a
+            class="panel icon"
+            href="https://github.com/danchitnis/edinmap"
+            target="_blank"
+            rel="noopener noreferrer"
+            title="View Edinburgh Map on GitHub"
+          >
+            <img src="/github.svg" width="21" height="21" alt="View Edinburgh Map on GitHub" />
+          </a>
         </div>
       </header>
       <nav aria-label="Map controls">
         <button id="compass" aria-label="Face north" title="Face north">
           <span>N</span>
           <svg viewBox="0 0 40 40" aria-hidden="true">
-            <path d="M20 2 13 22 20 18 27 22Z" fill="var(--mint)" />
+            <path d="M20 2 13 22 20 18 27 22Z" fill="var(--accent)" />
             <path d="M20 38 13 22 20 18 27 22Z" fill="#7790a1" />
           </svg>
         </button>
@@ -188,7 +197,7 @@ const landmarks = [
             </div>
             <svg viewBox="0 0 120 40" aria-label="Ground profile along the marked 10 metres">
               <path d="M0 20H120 M60 0V40" stroke="#55707c" stroke-dasharray="3 4" />
-              <polyline id="profile" stroke="var(--mint)" stroke-width="3" fill="none" />
+              <polyline id="profile" stroke="var(--accent)" stroke-width="3" fill="none" />
             </svg>
           </div>
           <div class="steps">

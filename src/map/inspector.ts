@@ -78,7 +78,7 @@ function ribbon() {
     for (const index of [0, 20]) {
       ctx.beginPath();
       ctx.arc(...xy(index), 23, 0, 2 * Math.PI);
-      ctx.fillStyle = index === 0 ? '#63f2d6' : 'white';
+      ctx.fillStyle = index === 0 ? '#7dd3fc' : 'white';
       ctx.fill();
       ctx.strokeStyle = '#071726';
       ctx.lineWidth = 10;
