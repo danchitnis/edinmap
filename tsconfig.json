@@ -12,6 +12,7 @@
     ".astro/types.d.ts",
     "src/**/*",
     "tests/**/*",
-    "playwright.config.ts"
+    "playwright.config.ts",
+    "./.cloudflare/types/index.d.ts"
   ]
 }
