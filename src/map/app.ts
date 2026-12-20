@@ -1,10 +1,13 @@
 import { MathUtils, PerspectiveCamera, Scene, Vector3, WebGLRenderer } from 'three';
-import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { MapControls } from 'three/addons/controls/MapControls.js';
+import { openingView } from './view.ts';
+import { gestures } from './gestures.ts';
+import { createPhotos } from './photos.ts';
 import { inspector } from './inspector.ts';
-import { along, type Point } from './slope.ts';
+import type { Point } from './slope.ts';
 import type { Layer } from './grid.ts';
 import { createStream } from './stream.ts';
-import { exaggeration, pivot, slopes } from './terrain.ts';
+import { exaggeration, pivot, slopes, satellite, photoMix } from './terrain.ts';
 
 function element<T extends Element = HTMLElement>(selector: string) {
   const found = document.querySelector<T>(selector);
@@ -52,25 +55,25 @@ export function start() {
   const renderer = new WebGLRenderer({ canvas, context, alpha: true, antialias: true });
   const camera = new PerspectiveCamera(32, 1, 2, 160000);
   const scene = new Scene();
-  const controls = new OrbitControls(camera, canvas);
-  controls.screenSpacePanning = false;
-  controls.maxPolarAngle = Math.PI * 0.463;
+  const controls = new MapControls(camera, canvas);
+  const maxTilt = 1.25;
+  controls.maxPolarAngle = maxTilt;
   controls.minDistance = 24;
-  controls.zoomToCursor = true;
-  controls.zoomSpeed = 1.35;
+  const photos = createPhotos(refresh);
   controls.listenToKeyEvents(canvas);
-  let ready = false;
   let layer: Layer = 'dtm';
   let scheduled = false;
   let moving = false;
   let settle = 0;
   let atHome = true;
   let tween = 0;
+  let requestedZoom: number | undefined;
+  function stopFlight() {
+    cancelAnimationFrame(tween);
+    requestedZoom = undefined;
+  }
   const compass = element('#compass');
-  const markers = Array.from(document.querySelectorAll<HTMLButtonElement>('.marker'));
-  const places = element('#places');
   const stream = createStream(scene, refresh, (state) => {
-    ready = !state.loading || state.failed;
     progress.hidden = !state.failed && !state.loading;
     progress.classList.toggle('partial', state.visible);
     spinner.hidden = state.failed;
@@ -106,8 +109,6 @@ export function start() {
       }
       const active = streetsButton.getAttribute('aria-pressed') === 'true';
       streetsLayer?.enable(active);
-      // Retry snapping from the original tap after a street service outage.
-      if (active && slopes.value && controls.getDistance() < 235) pick ??= ruler.unmappedStart();
     } catch {
       streetNotice.hidden = !enabled;
     }
@@ -119,76 +120,40 @@ export function start() {
     void toggleStreets(true);
   };
 
-  const mound: Point = [2896.7, -1233.1];
-  let pick: Point | undefined;
-  let anchor: Point | undefined;
-  const ruler = inspector(refresh, (point) => {
-    anchor = point;
-    // A ten metre step and its reverse keep a constant camera heading.
-    const offset = new Vector3(
-      point[0],
-      stream.precise(...point) ?? stream.sample('dtm', ...point) ?? controls.target.y,
-      point[1],
-    );
-    camera.position.add(offset.clone().sub(controls.target));
-    controls.target.copy(offset);
-    camera.updateMatrixWorld();
-  });
-  const streetView = element('#slope-view');
-  const cityView = element('#city-view');
-  function mode(enabled: boolean) {
-    slopes.value = enabled;
-    element('main').toggleAttribute('data-slopes', enabled);
-    streetView.setAttribute('aria-pressed', String(enabled));
-    cityView.setAttribute('aria-pressed', String(!enabled));
-    pick = anchor = undefined;
-    ruler.clear();
-  }
-  function inspect(point: Point, initial = false) {
-    atHome = false;
-    cancelAnimationFrame(tween);
-    if (!slopes.value || initial) {
-      mode(true);
-      if (streetsButton.getAttribute('aria-pressed') !== 'true') void toggleStreets(true);
-    }
-    ruler.clear();
-    pick = point;
-    anchor = undefined;
-    const h = stream.precise(...point) ?? stream.sample('dtm', ...point) ?? 0;
-    const distance =
-      initial || controls.getDistance() > 200
-        ? innerWidth < 680
-          ? 95
-          : 74
-        : controls.getDistance();
-    controls.target.set(point[0], h, point[1]);
-    camera.position
-      .setFromSphericalCoords(
-        distance,
-        initial ? 0.86 : Math.min(1.05, controls.getPolarAngle()),
-        initial ? -1.98 : controls.getAzimuthalAngle(),
-      )
-      .add(controls.target);
-    controls.update();
+  const ruler = inspector(refresh);
+  let measuring = false;
+  const main = element('main');
+  const tool = element('#measure-tool');
+  const panel = element('#layer-panel');
+  const layers = element('#layers');
+  function showPanel(open: boolean) {
+    layers.setAttribute('aria-expanded', String(open));
+    panel.hidden = !open;
     refresh();
   }
-
-  function locate(point: Point) {
-    const onRoad = streetsLayer?.nearest(point);
-    const angle = controls.getAzimuthalAngle();
-    const line = [-200, 200].map((d): Point => [
-      point[0] - Math.sin(angle) * d,
-      point[1] - Math.cos(angle) * d,
-    ]);
-    if (onRoad) {
-      const a = along(onRoad.line.path, onRoad.start)!,
-        b = along(onRoad.line.path, onRoad.start + onRoad.sign * 10)!;
-      const direction = (b[0] - a[0]) * Math.sin(angle) + (b[1] - a[1]) * Math.cos(angle);
-      const opposite = onRoad.start - onRoad.sign * 10;
-      if (direction > 0 && opposite >= 0 && along(onRoad.line.path, opposite))
-        onRoad.sign = onRoad.sign === 1 ? -1 : 1;
-    }
-    ruler.select(onRoad ?? { line: { path: line, name: 'Straight ahead' }, start: 200, sign: 1 });
+  layers.onclick = () => showPanel(!!panel.hidden);
+  element('#close-layers').onclick = () => {
+    showPanel(false);
+    layers.focus();
+  };
+  document.addEventListener('pointerdown', (e) => {
+    if (e.target !== canvas) cancelTap();
+    if (
+      e.target instanceof Node &&
+      !panel.hidden &&
+      !panel.contains(e.target) &&
+      !layers.contains(e.target)
+    )
+      showPanel(false);
+  });
+  function setMeasuring(enabled: boolean) {
+    cancelTap();
+    measuring = enabled;
+    main.toggleAttribute('data-measuring', enabled);
+    tool.setAttribute('aria-pressed', String(enabled));
+    element('#measure-tool span').textContent = enabled ? 'Done' : 'Measure';
+    element('#measure-tool use').setAttribute('href', enabled ? '#i-check' : '#i-ruler');
+    ruler.clear();
   }
 
   function refresh() {
@@ -197,85 +162,28 @@ export function start() {
     requestAnimationFrame(draw);
   }
 
-  function renderLabels() {
-    if (slopes.value && controls.getDistance() < 500) return;
-    if (places.getAttribute('aria-pressed') === 'false') return;
-    const occupied: DOMRect[] = [element('nav').getBoundingClientRect()];
-    for (const marker of markers) {
-      const x = Number(marker.dataset.east) - 322500;
-      const z = 672500 - Number(marker.dataset.north);
-      const h = stream.sample('dtm', x, z);
-      if (h === undefined) {
-        marker.hidden = true;
-        continue;
-      }
-      marker.title = 'Zoom to ' + marker.textContent + ' · ' + Math.round(h) + ' m elevation';
-      const point = new Vector3(x, pivot.value + (h - pivot.value) * exaggeration.value, z).project(
-        camera,
-      );
-      const left = ((point.x + 1) * innerWidth) / 2;
-      const top = ((1 - point.y) * innerHeight) / 2;
-      marker.hidden =
-        point.z > 1 ||
-        point.z < -1 ||
-        top < (innerWidth <= 680 ? 185 : 130) ||
-        top > innerHeight - 100 ||
-        left < 45 ||
-        left > innerWidth - 72;
-      if (marker.hidden) continue;
-      marker.style.left = left + 'px';
-      marker.style.top = top + 'px';
-      const rect = marker.getBoundingClientRect();
-      if (
-        rect.left < 5 ||
-        occupied.some(
-          (r) =>
-            r.left < rect.right + 4 &&
-            r.right > rect.left - 4 &&
-            r.top < top + 1 &&
-            r.bottom > rect.top - 6,
-        )
-      )
-        marker.hidden = true;
-      else occupied.push(new DOMRect(rect.x, rect.y, rect.width, rect.height + 12));
-    }
-  }
-
   function draw() {
     scheduled = false;
     // Refine the orbit pivot when a more detailed bare-earth patch arrives.
     const target = controls.target;
-    element('#markers').classList.toggle('close', slopes.value && controls.getDistance() < 500);
-    const ground = stream.precise(target.x, target.z) ?? stream.sample('dtm', target.x, target.z);
+    pivot.value = target.y;
+    camera.updateMatrixWorld();
+    const ready = stream.update(layer, camera, innerHeight, moving, target, ruler.patches);
+    const ground = stream.ground(target.x, target.z);
     if (ground !== undefined && controls.getDistance() < 5000) {
       camera.position.y += ground - target.y;
       target.y = ground;
     }
-    pivot.value = controls.target.y;
+    pivot.value = target.y;
     camera.updateMatrixWorld();
-    stream.update(layer, camera, innerHeight, moving, controls.target);
+    const distance = controls.getDistance();
+    photoMix.value = MathUtils.smoothstep(distance, 450, 3600);
+    photos(camera, target, satellite.value, moving);
+    element('#copernicus').hidden = !satellite.value;
     const angle = controls.getAzimuthalAngle();
     compass.style.transform = 'rotate(' + angle + 'rad)';
-    renderLabels();
-    streetsLayer?.update(camera, controls.target, moving, (x, z) => stream.sample('dtm', x, z));
-    if (slopes.value) {
-      const streetsReady =
-        streetsButton.getAttribute('aria-pressed') !== 'true' ||
-        !streetNotice.hidden ||
-        (streetsLayer && !streetsButton.hasAttribute('aria-busy'));
-      if (
-        !moving &&
-        controls.getDistance() < 235 &&
-        streetsReady &&
-        (pick ||
-          !anchor ||
-          Math.hypot(target.x - anchor[0], target.z - anchor[1]) > controls.getDistance() * 0.25)
-      ) {
-        locate(pick ?? [target.x, target.z]);
-        pick = undefined;
-      }
-      ruler.update(camera, target, stream.precise, ready);
-    }
+    if (measuring) ruler.update(camera, stream.groundCell, stream.ground, ready);
+    streetsLayer?.update(camera, controls.target, moving, stream.ground);
     renderer.render(scene, camera);
   }
   function move() {
@@ -289,14 +197,13 @@ export function start() {
   }
 
   function viewOffset() {
-    if (innerWidth / innerHeight < 0.85) return innerHeight * 0.02;
-    return Math.min(94, innerHeight * 0.11);
+    return Math.min(45, innerHeight * 0.045);
   }
 
   // Fit the rotated footprint inside the space between the header and legend.
   function home() {
-    mode(false);
-    cancelAnimationFrame(tween);
+    setFlat(false);
+    stopFlight();
     const portrait = innerWidth / innerHeight < 0.85;
     const pitch = MathUtils.clamp(0.89 + (camera.aspect - 1.5) * 0.57, 0.79, 1.19);
     const direction = new Vector3().setFromSphericalCoords(
@@ -339,9 +246,9 @@ export function start() {
     if (atHome) home();
     refresh();
   }
-  canvas.addEventListener('pointerdown', () => canvas.focus({ preventScroll: true }));
+
   controls.addEventListener('start', () => {
-    cancelAnimationFrame(tween);
+    stopFlight();
     atHome = false;
   });
   controls.addEventListener('change', () => {
@@ -352,7 +259,7 @@ export function start() {
     camera.position.z += dz;
     focus.x += dx;
     focus.z += dz;
-    const ground = stream.precise(focus.x, focus.z) ?? stream.sample('dtm', focus.x, focus.z);
+    const ground = stream.ground(focus.x, focus.z);
     if (ground !== undefined && controls.getDistance() < 5000) {
       camera.position.y += ground - focus.y;
       focus.y = ground;
@@ -363,7 +270,7 @@ export function start() {
 
   function fly(target: Vector3, distance: number, azimuth = controls.getAzimuthalAngle()) {
     atHome = false;
-    cancelAnimationFrame(tween);
+    stopFlight();
     const from = controls.target.clone();
     const start = performance.now();
     const initial = controls.getDistance();
@@ -382,62 +289,100 @@ export function start() {
         .add(controls.target);
       controls.update();
       if (t < 1) tween = requestAnimationFrame(frame);
+      else requestedZoom = undefined;
     }
     tween = requestAnimationFrame(frame);
   }
   function zoom(factor: number) {
     const target = controls.target.clone();
-    const h = stream.sample('dtm', target.x, target.z);
+    const h = stream.ground(target.x, target.z);
     if (h !== undefined) target.y = h;
-    fly(
-      target,
-      MathUtils.clamp(controls.getDistance() * factor, controls.minDistance, controls.maxDistance),
+    const next = MathUtils.clamp(
+      (requestedZoom ?? controls.getDistance()) * factor,
+      controls.minDistance,
+      controls.maxDistance,
     );
+    fly(target, next);
+    requestedZoom = next;
   }
-  for (const marker of markers)
-    marker.onclick = () => {
-      const x = Number(marker.dataset.east) - 322500;
-      const z = 672500 - Number(marker.dataset.north);
-      fly(new Vector3(x, stream.sample('dtm', x, z) ?? 0, z), 1100);
-    };
-  places.onclick = () => {
-    const show = places.getAttribute('aria-pressed') !== 'true';
-    element('#markers').hidden = !show;
-    places.setAttribute('aria-pressed', String(show));
-    refresh();
-  };
   element('#in').onclick = () => zoom(0.55);
   element('#out').onclick = () => zoom(1 / 0.55);
   element('#home').onclick = home;
   compass.onclick = () => fly(controls.target.clone(), controls.getDistance(), 0);
   window.addEventListener('keydown', (event) => {
-    if (dialog.open || event.target instanceof HTMLInputElement || event.metaKey || event.ctrlKey)
+    if (
+      dialog.open ||
+      (event.target instanceof HTMLInputElement && event.key !== 'Escape') ||
+      event.metaKey ||
+      event.ctrlKey
+    )
       return;
+    if (event.key === 'Escape') {
+      if (!panel.hidden) {
+        showPanel(false);
+        layers.focus();
+      } else if (measuring) {
+        setMeasuring(false);
+        tool.focus();
+      }
+    }
     if (event.key === 'Home') home();
     if (event.key === '+' || event.key === '=') zoom(0.55);
     if (event.key === '-') zoom(1 / 0.55);
   });
-  for (const mode of ['dtm', 'dsm'] as const) {
-    element('#' + mode).onclick = () => {
-      layer = mode;
-      element('#dtm').setAttribute('aria-pressed', String(layer === 'dtm'));
-      element('#dsm').setAttribute('aria-pressed', String(layer === 'dsm'));
+  const perspective = element('#perspective');
+  let tilt: number = openingView.tilt;
+  function setFlat(flat: boolean) {
+    const label = flat ? '3D' : '2D';
+    perspective.textContent = label;
+    perspective.title = 'Switch to ' + label;
+    perspective.setAttribute('aria-label', perspective.title);
+    controls.maxPolarAngle = flat ? 0 : maxTilt;
+  }
+  perspective.onclick = () => {
+    stopFlight();
+    atHome = false;
+    const flat = controls.maxPolarAngle !== 0;
+    if (flat) tilt = controls.getPolarAngle() > 0.05 ? controls.getPolarAngle() : openingView.tilt;
+    const angle = controls.getAzimuthalAngle();
+    const distance = controls.getDistance();
+    setFlat(flat);
+    camera.position
+      .setFromSphericalCoords(distance, flat ? 0.000001 : tilt, angle)
+      .add(controls.target);
+    controls.update();
+    refresh();
+  };
+  const buildings = element('#buildings');
+  buildings.onclick = () => {
+    layer = layer === 'dtm' ? 'dsm' : 'dtm';
+    buildings.setAttribute('aria-pressed', String(layer === 'dsm'));
+    refresh();
+  };
+  const modes = ['slope-view', 'elevation', 'satellite'];
+  for (const id of modes)
+    element('#' + id).onclick = () => {
+      slopes.value = id === 'slope-view';
+      satellite.value = id === 'satellite';
+      main.toggleAttribute('data-slopes', slopes.value);
+      main.toggleAttribute('data-elevation', id === 'elevation');
+      for (const mode of modes)
+        element('#' + mode).setAttribute('aria-pressed', String(mode === id));
       refresh();
     };
-  }
   const slider = element<HTMLInputElement>('#scale');
-  slider.oninput = () => {
+  function updateScale() {
     const scale = slider.valueAsNumber;
     exaggeration.value = scale;
     element('output').textContent = scale.toFixed(1) + '×';
     slider.style.setProperty('--fill', ((scale - 1) * 100) / 9 + '%');
     refresh();
-  };
-  cityView.onclick = home;
-  streetView.onclick = () => {
-    if (slopes.value && anchor && controls.getDistance() < 235) return;
-    if (atHome) inspect(mound, true);
-    else inspect([controls.target.x, controls.target.z]);
+  }
+  slider.oninput = updateScale;
+  updateScale();
+  tool.onclick = () => {
+    showPanel(false);
+    setMeasuring(!measuring);
   };
   // Find the first crossing of the actual ground along the cursor ray.
   // Raycasting the Three.js grid directly would intersect its flat CPU vertices.
@@ -449,7 +394,7 @@ export function start() {
     const pos = new Vector3();
     const difference = (d: number) => {
       pos.copy(camera.position).addScaledVector(ray, d);
-      const h = stream.precise(pos.x, pos.z) ?? stream.sample('dtm', pos.x, pos.z);
+      const h = stream.ground(pos.x, pos.z);
       return h === undefined
         ? undefined
         : pos.y - pivot.value - (h - pivot.value) * exaggeration.value;
@@ -479,21 +424,36 @@ export function start() {
     }
     return;
   }
-  let press: PointerEvent | undefined;
-  canvas.addEventListener('pointerdown', (event) => {
-    press = event.isPrimary && event.button === 0 ? event : undefined;
-  });
-  canvas.addEventListener('pointerup', (event) => {
-    if (
-      !press ||
-      event.pointerId !== press.pointerId ||
-      Math.hypot(press.clientX - event.clientX, press.clientY - event.clientY) > 5
-    )
-      return;
-    press = undefined;
-    const point = pickGround(event.clientX, event.clientY);
-    if (point) inspect(point);
+  const cancelTap = gestures(canvas, controls, {
+    begin() {
+      atHome = false;
+      stopFlight();
+    },
+    tap(x, y) {
+      if (measuring) ruler.pick(pickGround(x, y));
+    },
+    zoom(x, y, factor) {
+      const distance = controls.getDistance();
+      const ratio =
+        MathUtils.clamp(distance * factor, controls.minDistance, controls.maxDistance) / distance;
+      const focus = controls.target;
+      camera.updateMatrixWorld();
+      const point = pickGround(x, y);
+      camera.position.sub(focus).multiplyScalar(ratio);
+      if (point) {
+        focus.x += (point[0] - focus.x) * (1 - ratio);
+        focus.z += (point[1] - focus.z) * (1 - ratio);
+      }
+      camera.position.add(focus);
+      controls.update();
+    },
   });
   resize();
-  if (location.hash !== '#city') inspect(mound, true);
+  void toggleStreets(true);
+  if (location.hash !== '#city') {
+    atHome = false;
+    controls.target.set(...openingView.target);
+    camera.position.setFromSphericalCoords(openingView.distance, tilt, 0).add(controls.target);
+    controls.update();
+  }
 }

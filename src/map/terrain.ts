@@ -11,6 +11,8 @@ import {
   Vector4,
   type CanvasTexture,
 } from 'three';
+import { openingView } from './view.ts';
+import { atlas, basis, centre } from './imagery.ts';
 import { bounds, rasterWindow, type Raster } from './grid.ts';
 
 // Shared unit grid. Duplicate each edge downwards to seal different levels of detail.
@@ -48,12 +50,13 @@ function grid(segments: number) {
 
 const full = grid(312);
 const preview = grid(156);
-export const exaggeration = { value: 1 };
+export const exaggeration: { value: number } = { value: openingView.terrainScale };
 export const streetMap: { value: CanvasTexture | null } = { value: null };
 export const streetArea = { value: new Vector3() };
-export const highlight: { value: CanvasTexture | null } = { value: null };
-export const highlightArea = { value: new Vector3() };
-export const slopes = { value: false };
+export const photo: { value: CanvasTexture | null } = { value: null };
+export const satellite = { value: false };
+export const photoMix = { value: 1 };
+export const slopes = { value: true };
 export const pivot = { value: 0 };
 
 const vertexShader = `
@@ -134,9 +137,13 @@ void main() {
 }`;
 
 const fragmentShader = `
+uniform bool satellite;
+uniform sampler2D imagery;
+uniform vec2 imageCentre;
+uniform vec2 imageBasis;
+uniform vec2 imageSize;
+uniform float photoMix;
 uniform sampler2D roads;
-uniform sampler2D trail;
-uniform vec3 trailArea;
 uniform bool raised;
 uniform bool slopeMode;
 uniform vec3 roadArea;
@@ -174,6 +181,24 @@ void main() {
   float line = (1.-smoothstep(.0,width*.82,band))*(1.-smoothstep(3.,8.,width));
   if (slopeMode && !raised) color=mix(color,vec3(.18,.26,.30),.19);
   color *= shade * (1.-(slopeMode ? (raised ? 0. : .24) : .14)*line);
+  if (satellite && !slopeMode) {
+    vec2 pixel=imageCentre+mat2(imageBasis.x,-imageBasis.y,imageBasis.y,imageBasis.x)*worldXZ;
+    vec4 tex=texture2D(imagery,pixel/imageSize);
+    // Face normals use the original survey height, independent of exaggeration.
+    vec3 pos=vec3(worldXZ.x,height,worldXZ.y);
+    vec3 normal=normalize(cross(dFdx(pos),dFdy(pos)));
+    float roof=smoothstep(.28,.82,abs(normal.y));
+    float sun=dot(normal,normalize(vec3(-.58,.76,-.32)));
+    vec3 stone=mix(vec3(.72,.65,.54),vec3(.40,.44,.46),roof);
+    vec3 soil=vec3(.61,.61,.52);
+    // Broad vegetation tint only. Close-up shading comes from the height grid.
+    float green=tex.a*smoothstep(.014,.08,tex.g-max(tex.r,tex.b));
+    vec3 natural=mix(raised?stone:soil,raised?vec3(.34,.46,.23):vec3(.49,.56,.33),green);
+    sun=mix(sun,light,.48);
+    float amount=tex.a*photoMix*(raised?roof:1.);
+    vec3 rgb=clamp((tex.rgb-.30)*1.10+.31,0.,1.);
+    color=mix(natural*(.72+.38*sun),rgb*(.86+.18*light),amount);
+  }
   if (side>0.) {
     color = mix(color*.45,vec3(.02,.065,.100),sqrt(side));
   }
@@ -181,15 +206,7 @@ void main() {
     vec2 uv = (worldXZ - roadArea.xy) / roadArea.z;
     if (min(uv.x,uv.y)>0. && max(uv.x,uv.y)<1.) {
       vec4 street=texture2D(roads,uv);
-      color=mix(color,street.rgb,street.a*(slopeMode ? (street.r>.7 ? .32 : .8) : .93));
-    }
-  }
-  if (!raised && slopeMode && trailArea.z>0. && wall==0.) {
-    vec2 uv = (worldXZ-trailArea.xy)/trailArea.z;
-    if(all(greaterThan(uv,vec2(0.))) && all(lessThan(uv,vec2(1.)))) {
-      vec4 ink=texture2D(trail,uv);
-      vec3 paint = (ink.g<.005 && ink.b<.005) ? gradeRamp(ink.r*255./16.) : ink.rgb;
-      color=mix(color,paint,ink.a);
+      color=mix(color,street.rgb,street.a*(slopeMode ? (street.r>.7 ? .32 : .8) : (satellite ? .52 : .93)));
     }
   }
   gl_FragColor = vec4(color,1.);
@@ -205,9 +222,13 @@ export function surface({ patch, samples }: Raster) {
     uniforms: {
       raised: { value: patch.layer === 'dsm' },
       ground,
+      satellite,
+      imagery: photo,
+      photoMix,
+      imageCentre: { value: new Vector2(...centre) },
+      imageBasis: { value: new Vector2(...basis) },
+      imageSize: { value: new Vector2(atlas.width, atlas.height) },
       slopeMode: slopes,
-      trail: highlight,
-      trailArea: highlightArea,
       roads: streetMap,
       roadArea: streetArea,
       heights: { value: texture },

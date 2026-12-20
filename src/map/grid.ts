@@ -79,3 +79,17 @@ export function rasterWindow(p: Patch) {
 
 export type Raster = { patch: Patch; samples: Float32Array };
 export type Result = Raster | { patch: Patch; error: string };
+
+export function patchAt(layer: Layer, x: number, z: number, depth: number): Patch | undefined {
+  const east = x + 12500;
+  const south = z + 7500;
+  if (east < 0 || south < 0 || east >= 25000 || south >= 15000) return;
+  const size = 5000 / 2 ** depth;
+  return {
+    layer,
+    depth,
+    tile: Math.floor(south / 5000) * 5 + Math.floor(east / 5000),
+    col: Math.floor((east % 5000) / size),
+    row: Math.floor((south % 5000) / size),
+  };
+}

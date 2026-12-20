@@ -4,12 +4,14 @@ import {
   bounds,
   children,
   key,
+  patchAt,
   rasterWindow,
   roots,
   type Layer,
   type Patch,
   type Result,
 } from './grid.ts';
+import { interpolate } from './slope.ts';
 import { pivot, surface } from './terrain.ts';
 
 type Surface = ReturnType<typeof surface>;
@@ -51,46 +53,33 @@ export function createStream(scene: Scene, refresh: () => void, status: (state: 
     refresh();
   };
 
-  function sample(layer: Layer, x: number, z: number, minDepth = 0) {
-    const east = x + 12500;
-    const south = z + 7500;
-    if (east < 0 || south < 0 || east >= 25000 || south >= 15000) return;
-    const tile = Math.floor(south / 5000) * 5 + Math.floor(east / 5000);
-    for (let depth = 5; depth >= minDepth; depth--) {
-      const size = 5000 / 2 ** depth;
-      const p = {
-        layer,
-        tile,
-        depth,
-        col: Math.floor((east % 5000) / size),
-        row: Math.floor((south % 5000) / size),
-      };
-      const item = cache.get(key(p));
-      if (!item) continue;
-      const { u, v, span, right, left } = rasterWindow(p);
-      const col = Math.floor(u + ((east % size) / size) * span);
-      const row = Math.floor(v + ((south % size) / size) * span);
-      const value = item.samples[row * (right - left) + col];
-      return value === -9999 ? undefined : value;
-    }
-    return;
+  function readCell(item: Surface, p: Patch, x: number, z: number) {
+    const { u, v, span, right, left } = rasterWindow(p);
+    const area = bounds(p);
+    const col = Math.floor(u + ((x - area.x) / area.size) * span);
+    const row = Math.floor(v + ((z - area.z) / area.size) * span);
+    const value = item.samples[row * (right - left) + col];
+    return value === -9999 ? undefined : value;
   }
 
-  // Interpolate between DTM cell centres, including across patch and source boundaries.
-  // A 10 m reading must never silently use a resampled overview or cross a survey gap.
-  function precise(x: number, z: number) {
-    const left = Math.floor(x * 2 - 0.5) * 0.5 + 0.25;
-    const top = Math.floor(z * 2 - 0.5) * 0.5 + 0.25;
-    let value = 0;
-    for (const px of [left, left + 0.5])
-      for (const pz of [top, top + 0.5]) {
-        const weight = (1 - 2 * Math.abs(px - x)) * (1 - 2 * Math.abs(pz - z));
-        if (weight <= 0) continue;
-        const h = sample('dtm', px, pz, 5);
-        if (h === undefined) return;
-        value += h * weight;
-      }
-    return value;
+  function groundCell(x: number, z: number, depth: number) {
+    const p = patchAt('dtm', x, z, depth);
+    if (!p) return;
+    const item = cache.get(key(p));
+    return item && readCell(item, p, x, z);
+  }
+
+  // A native patch fetched just for measurement must not shift the camera
+  // or change where a subsequent click intersects the displayed terrain.
+  function ground(x: number, z: number) {
+    for (let depth = 5; depth >= 0; depth--) {
+      const p = patchAt('dtm', x, z, depth);
+      if (!p) return;
+      const item = cache.get(key(p));
+      if (!item?.mesh.visible) continue;
+      return interpolate(x, z, depth, groundCell) ?? readCell(item, p, x, z);
+    }
+    return;
   }
 
   function update(
@@ -99,6 +88,7 @@ export function createStream(scene: Scene, refresh: () => void, status: (state: 
     height: number,
     moving: boolean,
     target: Vector3,
+    measurement: readonly Patch[],
   ) {
     const radius = camera.position.distanceTo(target);
     const close = radius < 240;
@@ -117,6 +107,7 @@ export function createStream(scene: Scene, refresh: () => void, status: (state: 
     let hasFailure = false;
     const queue = (p: Patch, priority: number) => {
       const id = key(p);
+      if (pinned.has(id)) return;
       pinned.add(id);
       if (failed.has(id)) hasFailure = true;
       else if (!cache.has(id) && !active.has(id)) waiting.push({ patch: p, priority });
@@ -193,6 +184,8 @@ export function createStream(scene: Scene, refresh: () => void, status: (state: 
       queue(p, Math.hypot(x + size / 2, z + size / 2) / 5000);
       if (visible(p)) visit(p);
     }
+    // Pin off-screen measurements after the visible scene has its detail budget.
+    for (const patch of measurement) queue(patch, -1);
     for (const [id, patch] of active) {
       if (!pinned.has(id)) worker.postMessage({ patch, cancel: true });
     }
@@ -210,6 +203,7 @@ export function createStream(scene: Scene, refresh: () => void, status: (state: 
       visible: shown.size > 0,
       depth,
     });
+    return fault || measurement.every((p) => cache.has(key(p)) || failed.has(key(p)));
   }
   function retry() {
     if (fault) {
@@ -219,5 +213,5 @@ export function createStream(scene: Scene, refresh: () => void, status: (state: 
     failed.clear();
     refresh();
   }
-  return { update, retry, sample, precise };
+  return { update, retry, ground, groundCell };
 }

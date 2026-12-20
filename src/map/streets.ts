@@ -3,7 +3,7 @@ import { PbfReader } from 'pbf';
 import proj4 from 'proj4';
 import { CanvasTexture, Vector3, type PerspectiveCamera } from 'three';
 import { streetMap, streetArea, pivot, exaggeration, slopes } from './terrain.ts';
-import { along, closest, type Point, type Line } from './slope.ts';
+import type { Point } from './slope.ts';
 
 // EPSG:27700, OSGB36 to WGS84 seven-parameter transformation.
 const bng = proj4(
@@ -32,10 +32,10 @@ export function localPoint(lon: number, lat: number): Point {
   return [x - 322500, 672500 - y];
 }
 
-async function getTemplate() {
+async function getTemplate(signal: AbortSignal) {
   const response = await fetch('https://tiles.openfreemap.org/planet', {
     cache: 'no-store',
-    signal: AbortSignal.timeout(12000),
+    signal: AbortSignal.any([signal, AbortSignal.timeout(12000)]),
   });
   if (!response.ok) throw new Error('Street index unavailable');
   const metadata: unknown = await response.json();
@@ -55,12 +55,21 @@ async function getTemplate() {
   throw new Error('Invalid street index');
 }
 
-async function decode(template: string, x: number, y: number, zoom: number): Promise<Data> {
+async function decode(
+  template: string,
+  x: number,
+  y: number,
+  zoom: number,
+  signal: AbortSignal,
+): Promise<Data> {
   const url = template
     .replace('{x}', String(x))
     .replace('{y}', String(y))
     .replace('{z}', String(zoom));
-  const response = await fetch(url, { cache: 'no-store', signal: AbortSignal.timeout(15000) });
+  const response = await fetch(url, {
+    cache: 'no-store',
+    signal: AbortSignal.any([signal, AbortSignal.timeout(15000)]),
+  });
   if (!response.ok) throw new Error('Street tile unavailable');
   const tile = new VectorTile(new PbfReader(await response.arrayBuffer()));
   const roads: Road[] = [];
@@ -107,23 +116,24 @@ export function streets(refresh: () => void) {
   texture.anisotropy = 4;
   const text = document.createElement('div');
   text.id = 'street-names';
-  document.querySelector('main')?.prepend(text);
+  const root = document.querySelector('main')!;
+  root.insertBefore(text, root.firstChild);
   const cache = new Map<string, Data>();
   let template: string | undefined;
   let labels: Label[] = [];
-  let streetPaths: Line[] = [];
   let selection = '';
   let active = false;
-  let loading = false;
+  let pending: AbortController | undefined;
   let issue = false;
   const toggle = document.querySelector<HTMLButtonElement>('#streets')!;
   const notice = document.querySelector<HTMLElement>('#street-notice')!;
 
   async function paint(cx: number, cz: number, size: number, zoom: number, id: string) {
-    loading = true;
+    const request = new AbortController();
+    pending = request;
     toggle.setAttribute('aria-busy', 'true');
     try {
-      template ??= await getTemplate();
+      template ??= await getTemplate(request.signal);
       const west = Math.max(-12500, cx - size / 2),
         east = Math.min(12500, cx + size / 2);
       const north = Math.max(-7500, cz - size / 2),
@@ -137,7 +147,7 @@ export function streets(refresh: () => void) {
           const key = [zoom, x, y].join('/');
           const source = template;
           tasks.push(async () => {
-            const data = cache.get(key) ?? (await decode(source, x, y, zoom));
+            const data = cache.get(key) ?? (await decode(source, x, y, zoom, request.signal));
             cache.delete(key);
             cache.set(key, data);
             if (cache.size > 80) cache.delete(cache.keys().next().value ?? '');
@@ -147,13 +157,10 @@ export function streets(refresh: () => void) {
       }
       const tiles: Data[] = [];
       for (let i = 0; i < tasks.length; i += 4) {
-        if (!active || id !== selection) return;
+        if (request.signal.aborted || !active || id !== selection) return;
         tiles.push(...(await Promise.all(tasks.slice(i, i + 4).map((load) => load()))));
       }
-      if (!active || id !== selection) return;
-      streetPaths = tiles.flatMap((t) =>
-        t.roads.map((road) => ({ name: road.rank === 7 ? 'Path' : 'Road', path: road.path })),
-      );
+      if (request.signal.aborted || !active || id !== selection) return;
       const scale = canvas.width / size;
       const left = cx - size / 2,
         top = cz - size / 2;
@@ -195,13 +202,16 @@ export function streets(refresh: () => void) {
       texture.needsUpdate = true;
       streetMap.value = texture;
     } catch {
+      if (request.signal.aborted) return;
       template = undefined;
       issue = true;
       notice.hidden = !active;
     } finally {
-      loading = false;
-      toggle.removeAttribute('aria-busy');
-      refresh();
+      if (pending === request) {
+        pending = undefined;
+        toggle.removeAttribute('aria-busy');
+        refresh();
+      }
     }
   }
 
@@ -214,23 +224,22 @@ export function streets(refresh: () => void) {
     if (!active) return;
     const distance = camera.position.distanceTo(target);
     const span = Math.max(1, camera.aspect) * distance;
-    const size = Math.min(32768, Math.max(512, 2 ** Math.ceil(Math.log2(span))));
+    const size = Math.min(32768, Math.max(128, 2 ** Math.ceil(Math.log2(span))));
     const zoom = size > 8192 ? 12 : size > 4096 ? 13 : 14;
     const snap = (value: number) =>
       size === 32768 ? 0 : (Math.round(value / (size / 8)) * size) / 8;
     const cx = snap(target.x),
       cz = snap(target.z);
     const id = [cx, cz, size, slopes.value].join('/');
-    if (!moving && !issue && !loading && id !== selection) {
+    if (!moving && !issue && id !== selection) {
+      pending?.abort();
       selection = id;
       void paint(cx, cz, size, zoom, id);
     }
     text.replaceChildren();
-    if (moving) return;
+    if (moving || issue) return;
     const boxes = Array.from(
-      document.querySelectorAll<HTMLElement>(
-        '.marker:not([hidden]),.panel,nav,.brand,#status,.endpoint',
-      ),
+      document.querySelectorAll<HTMLElement>('.panel,nav,.brand,#status,.endpoint'),
     )
       .filter((el) => el.offsetWidth)
       .map((el) => el.getBoundingClientRect());
@@ -239,7 +248,7 @@ export function streets(refresh: () => void) {
     for (const label of labels) {
       if (used.has(label.name)) continue;
       const place = label.rank === -1;
-      if (place && (distance < 1600 || ['Dalkeith', 'Leith'].includes(label.name))) continue;
+      if (place && distance < 1600) continue;
       // Long straight roads can cross the entire close-up between two OSM vertices.
       // Add label candidates only along segments near the viewport.
       const path =
@@ -277,7 +286,6 @@ export function streets(refresh: () => void) {
         const left = ((point.x + 1) * innerWidth) / 2,
           top = ((1 - point.y) * innerHeight) / 2;
         const w = label.name.length * (place ? 4.6 : 3.6) + 6;
-        if (slopes.value && distance < 240 && Math.hypot(x - target.x, z - target.z) < 10) continue;
         if (
           point.z > 1 ||
           point.z < -1 ||
@@ -304,7 +312,7 @@ export function streets(refresh: () => void) {
         node.className = place ? 'district' : 'road';
         node.style.left = left + 'px';
         node.style.top = top + 'px';
-        text.append(node);
+        text.appendChild(node);
         used.add(label.name);
         break;
       }
@@ -313,6 +321,7 @@ export function streets(refresh: () => void) {
   }
 
   function enable(value: boolean) {
+    pending?.abort();
     active = value;
     issue = false;
     notice.hidden = true;
@@ -322,27 +331,5 @@ export function streets(refresh: () => void) {
     streetArea.value.z = 0;
     refresh();
   }
-  function nearest(point: Point) {
-    if (!active || issue || loading || !selection) return;
-    const named = closest(
-      labels.filter((l) => l.rank >= 0),
-      point,
-      7,
-    );
-    const other = closest(streetPaths, point, 5);
-    // Prefer a closer footway to a parallel named vehicle road.
-    if (named && other) {
-      const road = along(named.line.path, named.start);
-      const path = along(other.line.path, other.start);
-      if (
-        road &&
-        path &&
-        Math.hypot(point[0] - path[0], point[1] - path[1]) + 1.5 <
-          Math.hypot(point[0] - road[0], point[1] - road[1])
-      )
-        return other;
-    }
-    return named ?? other;
-  }
-  return { enable, update, nearest };
+  return { enable, update };
 }

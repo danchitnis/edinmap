@@ -35,22 +35,22 @@ async function bytes(url: string, start: number, end: number) {
   });
   if (response.status !== 206) {
     await response.body?.cancel();
-    throw new Error('Expected a partial LiDAR response, got ' + response.status);
+    throw new Error('Expected a partial raster response, got ' + response.status);
   }
   const data = await response.arrayBuffer();
-  if (data.byteLength !== end - start + 1) throw new Error('Incomplete LiDAR block');
+  if (data.byteLength !== end - start + 1) throw new Error('Incomplete raster block');
   return data;
 }
 
 // GeoTIFF asks for individual compressed blocks. Combine adjacent blocks into one
 // range per row, and share overlapping windows without cancelling a neighbour's read.
-class RangeClient extends BaseClient {
+export class RangeClient extends BaseClient {
   private readonly header: Promise<ArrayBuffer>;
   private readonly blocks = new Map<string, Promise<ArrayBuffer>>();
   private pending: Slice[] = [];
   constructor(url: string) {
     super(url);
-    // All six image directories and offset tables in these 30 files fit in 32 KiB.
+    // Read the directories once, then request any larger tables by range.
     this.header = bytes(url, 0, 32767);
   }
   override async request(options: RequestInit = {}) {
@@ -126,6 +126,7 @@ export async function readPatch(p: Patch, signal?: AbortSignal) {
       samples: [0],
       interleave: true,
     });
+    signal?.throwIfAborted();
     if (!(values instanceof Float32Array)) throw new Error('Expected float elevations');
     const missing = image.getGDALNoData() ?? -9999;
     for (let i = 0; i < values.length; i++) {

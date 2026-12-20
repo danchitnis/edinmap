@@ -1,74 +1,59 @@
+import { key, patchAt, widths, type Patch } from './grid.ts';
+
 export type Point = [number, number];
-export type Line = { path: Point[]; name: string };
-export type Ground = (x: number, z: number) => number | undefined;
-export type Selection = { line: Line; start: number; sign: 1 | -1; mapped?: boolean };
+export type Ground = (x: number, z: number, depth: number) => number | undefined;
+export const distance = (a: Point, b: Point) => Math.hypot(b[0] - a[0], b[1] - a[1]);
 
-// Distances follow the line in horizontal British National Grid metres.
-export function along(path: Point[], d: number): Point | undefined {
-  if (d < -1e-6) return;
-  for (let i = 1; i < path.length; i++) {
-    const a = path[i - 1]!,
-      b = path[i]!;
-    const run = Math.hypot(b[0] - a[0], b[1] - a[1]);
-    if (!run) continue;
-    if (d <= run + 1e-6)
-      return [a[0] + ((b[0] - a[0]) * d) / run, a[1] + ((b[1] - a[1]) * d) / run];
-    d -= run;
-  }
-  return;
-}
-
-export function closest(lines: Line[], point: Point, tolerance: number): Selection | undefined {
-  let best: Selection | undefined;
-  for (const line of lines) {
-    let start = 0;
-    for (let i = 1; i < line.path.length; i++) {
-      const a = line.path[i - 1]!,
-        b = line.path[i]!;
-      const dx = b[0] - a[0],
-        dz = b[1] - a[1],
-        run = Math.hypot(dx, dz);
-      if (!run) continue;
-      const t = Math.min(
-        1,
-        Math.max(0, ((point[0] - a[0]) * dx + (point[1] - a[1]) * dz) / (run * run)),
-      );
-      const offset = Math.hypot(point[0] - a[0] - dx * t, point[1] - a[1] - dz * t);
-      if (offset < tolerance) {
-        const at = start + run * t;
-        if (along(line.path, at + 10)) best = { line, start: at, sign: 1, mapped: true };
-        else if (at >= 10) best = { line, start: at, sign: -1, mapped: true };
-        else {
-          start += run;
-          continue;
-        }
-        tolerance = offset;
-      }
-      start += run;
+// Interpolate between cell centres, including across patch and survey tile edges.
+// The same weights determine which patches to stream and which samples to read.
+export function interpolate(x: number, z: number, depth: number, sample: Ground) {
+  const spacing = 5000 / widths[5 - depth]!;
+  const left = (Math.floor((x + 12500) / spacing - 0.5) + 0.5) * spacing - 12500;
+  const top = (Math.floor((z + 7500) / spacing - 0.5) + 0.5) * spacing - 7500;
+  let value = 0;
+  for (const px of [left, left + spacing])
+    for (const pz of [top, top + spacing]) {
+      const weight = (1 - Math.abs(px - x) / spacing) * (1 - Math.abs(pz - z) / spacing);
+      if (weight <= 0) continue;
+      const h = sample(px, pz, depth);
+      if (h === undefined || !Number.isFinite(h)) return;
+      value += h * weight;
     }
+  return value;
+}
+
+// Only the chart uses overviews for long lines. Both endpoints always use
+// the native 50 cm DTM, regardless of the camera or visible surface layer.
+export function transect(a: Point, b?: Point) {
+  const patches = new Map<string, Patch>();
+  const points: { pos: Point; depth: number }[] = [];
+  function add(pos: Point, depth: number) {
+    points.push({ pos, depth });
+    interpolate(...pos, depth, (x, z) => {
+      const patch = patchAt('dtm', x, z, depth);
+      if (patch) patches.set(key(patch), patch);
+      return 0;
+    });
   }
-  return best;
-}
-
-export function reverse(s: Selection): Selection {
-  return { ...s, start: s.start + 10 * s.sign, sign: s.sign === 1 ? -1 : 1 };
-}
-
-export function shift(s: Selection, metres: number): Selection | undefined {
-  const start = s.start + metres * s.sign;
-  if (!along(s.line.path, start) || !along(s.line.path, start + 10 * s.sign)) return;
-  return { ...s, start };
-}
-
-export function profile(s: Selection, sample: Ground) {
-  const points: Array<{ x: number; z: number; h: number }> = [];
-  for (let i = 0; i <= 20; i++) {
-    const pos = along(s.line.path, s.start + s.sign * i * 0.5);
-    if (!pos) return;
-    const h = sample(...pos);
-    if (h === undefined || !Number.isFinite(h)) return;
-    points.push({ x: pos[0], z: pos[1], h });
+  add(a, 5);
+  const run = b ? distance(a, b) : 0;
+  if (b && run >= 0.5) {
+    const steps = Math.min(384, Math.ceil(run * 2));
+    const depth = Math.max(0, 5 - Math.max(0, Math.ceil(Math.log2(run / 384))));
+    for (let i = 1; i < steps; i++) {
+      const t = i / steps;
+      add([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t], depth);
+    }
+    add(b, 5);
   }
-  const rise = points[20]!.h - points[0]!.h;
-  return { points, rise, grade: rise * 10 };
+  return { points, patches: [...patches.values()], run };
+}
+
+export function profile(line: ReturnType<typeof transect>, sample: Ground) {
+  const heights = line.points.map(({ pos, depth }) => interpolate(...pos, depth, sample));
+  const a = heights[0],
+    b = heights.at(-1);
+  if (line.points.length < 2 || a === undefined || b === undefined) return;
+  const rise = b - a;
+  return { heights, rise, grade: (100 * rise) / line.run };
 }
