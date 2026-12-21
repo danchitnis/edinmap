@@ -5,9 +5,8 @@ import {
   InterleavedBuffer,
   InterleavedBufferAttribute,
   Mesh,
-  ShaderMaterial,
 } from 'three';
-import { visibility, fogShader } from './visibility.ts';
+import { visibility, fogShader, viewMaterial, phoneDepth } from './visibility.ts';
 import { exaggeration, pivot, walking } from '../terrain.ts';
 import { mosaicShader, mosaicUniforms } from '../vhr.ts';
 import {
@@ -25,7 +24,73 @@ import {
 } from './geometry.ts';
 import { planShader, surfaceUniforms } from './surfaces.ts';
 
-const material = new ShaderMaterial({
+// Share the same wall layout for nearby meshes and packed skyline buildings.
+// One pixel spans more wall at a grazing angle. Fade before the windows
+// become too small to resolve, including when zooming back out.
+const facadeShader = `
+ float rand(vec2 p){return fract(sin(dot(p,vec2(31.7,56.41)))*1313.29);}
+ vec3 shadeFacade(vec3 colour,vec2 uvWall,float style,vec3 pos,vec3 n,float dist){
+   #ifdef PHONE_VIEW
+     vec2 dx=dFdx(uvWall),dy=dFdy(uvWall);
+     vec2 footprint=sqrt(dx*dx+dy*dy);
+     float fade=smoothstep(.25,.9,max(footprint.x,footprint.y));
+   #else
+     float fade=smoothstep(130.,350.,dist);
+   #endif
+   if(fade>=1.)return colour;
+   vec3 c=colour;
+   bool mappedDoors=style>=20.;
+   float facadeKind=mappedDoors?style-20.:style;
+   bool shop=abs(facadeKind-8.)<.3||facadeKind>9.5;
+   bool arch=abs(facadeKind-9.)<.3;
+   bool modern=abs(facadeKind-4.)<.3||shop;
+   float w=modern?2.1:(facadeKind>2.5?3.45:2.9);
+   float h=facadeKind>5.5?3.95:3.25;
+   vec2 grid=uvWall/vec2(w,h);
+   vec2 local=fract(grid);
+   vec2 pane=abs(local-.5);
+   vec2 cell=floor(grid);
+   float variance=rand(cell+floor(colour.r*100.));
+   vec2 stone=uvWall*vec2(1.13,2.6);
+   stone.x+=mod(floor(stone.y),2.)*.5;
+   c+=.047*(rand(floor(stone))-.5);
+   c*=.94+.06*smoothstep(0.,.065,min(fract(stone.x),fract(stone.y)));
+   bool door=!mappedDoors && cell.y==0. && mod(cell.x,5.)==1.;
+   if(door)pane.y=local.y*.34;
+   float width=modern?.412:arch?.308:.19;
+   if(arch && local.y>.58)pane.y+=pow(pane.x,2.)*1.8;
+   if((facadeKind<4.6||facadeKind>5.5)&&uvWall.y>-.03){
+     if(pane.x<width+.052&&pane.y<.291)c*=1.14;
+     if(pane.x<width+.018&&pane.y<.26){
+       c=vec3(.19,.19,.18);
+       if(pane.x<width&&pane.y<.243){
+         c=mix(vec3(.13,.18,.21),vec3(.48,.59,.63),variance*.65+local.y*.32);
+         if(variance>.93)c=vec3(.92,.75,.48);
+         if(pane.x<.009||pane.y<.009)c=vec3(.84,.81,.73);
+         if(shop){
+           c=mix(vec3(.09,.155,.17),vec3(.32,.45,.54),local.y);
+           if(local.y>.65)c*=.72;
+         }
+         if(door){
+           c=mix(vec3(.16,.21,.19),vec3(.27,.14,.11),variance);
+           if(pane.x<.14&&local.y>.08&&local.y<.58)c*=.75;
+           if(local.y>.60)c=vec3(.27,.33,.35);
+         } else {
+           float reflection=pow(1.-abs(dot(n,normalize(cameraPosition-pos))),2.);
+           c=mix(c,vec3(.64,.76,.83),.5*reflection);
+           if(local.y>.69&&!shop)c*=.78;
+         }
+       }
+     }
+   }
+   if(shop && uvWall.y<.8)c=vec3(.23,.225,.215);
+   if(shop && local.y>.82)c=vec3(.18,.23,.245);
+   if(uvWall.y>0.&&local.y>.93)c*=.84;
+   c*=.73+.27*smoothstep(-1.,4.,uvWall.y);
+   return mix(c,colour,fade);
+ }`;
+
+const material = viewMaterial({
   uniforms: {
     ...mosaicUniforms,
     ...surfaceUniforms,
@@ -100,7 +165,7 @@ const material = new ShaderMaterial({
  varying vec2 uvWall;
  flat varying float style;
  varying vec3 pos;
- float rand(vec2 p){return fract(sin(dot(p,vec2(31.7,56.41)))*1313.29);}
+ ${facadeShader}
  void main(){
  vec3 n=normalize(cross(dFdx(pos),dFdy(pos)));
  float light=.69+.4*max(0.,dot(n,normalize(vec3(-.68,.73,.52))))+.11*n.y;
@@ -184,59 +249,10 @@ const material = new ShaderMaterial({
    float leaves=rand(floor(foliage*11.));
    c*=1.+(.27*(cluster-.5)+.32*(leaves-.5))*(1.-smoothstep(25.,150.,dist));
  }
- if(style>.5 && dist<550.){
-   bool mappedDoors=style>=20.;
-   float facadeKind=mappedDoors?style-20.:style;
-   bool shop=abs(facadeKind-8.)<.3||facadeKind>9.5;
-   bool arch=abs(facadeKind-9.)<.3;
-   bool modern=abs(facadeKind-4.)<.3||shop;
-   float w=modern?2.1:(facadeKind>2.5?3.45:2.9);
-   float h=facadeKind>5.5?3.95:3.25;
-   vec2 grid=uvWall/vec2(w,h);
-   vec2 local=fract(grid);
-   vec2 pane=abs(local-.5);
-   vec2 cell=floor(grid);
-   float variance=rand(cell+floor(colour.r*100.));
-   vec2 stone=uvWall*vec2(1.13,2.6);
-   stone.x+=mod(floor(stone.y),2.)*.5;
-   c+=.047*(rand(floor(stone))-.5);
-   c*=.94+.06*smoothstep(0.,.065,min(fract(stone.x),fract(stone.y)));
-   bool door=!mappedDoors && cell.y==0. && mod(cell.x,5.)==1.;
-   if(door)pane.y=local.y*.34;
-   float width=modern?.412:arch?.308:.19;
-   if(arch && local.y>.58)pane.y+=pow(pane.x,2.)*1.8;
-   if((facadeKind<4.6||facadeKind>5.5)&&uvWall.y>-.03){
-     if(pane.x<width+.052&&pane.y<.291)c*=1.14;
-     if(pane.x<width+.018&&pane.y<.26){
-       c=vec3(.19,.19,.18);
-       if(pane.x<width&&pane.y<.243){
-         c=mix(vec3(.13,.18,.21),vec3(.48,.59,.63),variance*.65+local.y*.32);
-         if(variance>.93)c=vec3(.92,.75,.48);
-         if(pane.x<.009||pane.y<.009)c=vec3(.84,.81,.73);
-         if(shop){
-           c=mix(vec3(.09,.155,.17),vec3(.32,.45,.54),local.y);
-           if(local.y>.65)c*=.72;
-         }
-         if(door){
-           c=mix(vec3(.16,.21,.19),vec3(.27,.14,.11),variance);
-           if(pane.x<.14&&local.y>.08&&local.y<.58)c*=.75;
-           if(local.y>.60)c=vec3(.27,.33,.35);
-         } else {
-           float reflection=pow(1.-abs(dot(n,normalize(cameraPosition-pos))),2.);
-           c=mix(c,vec3(.64,.76,.83),.5*reflection);
-           if(local.y>.69&&!shop)c*=.78;
-         }
-       }
-     }
-   }
-   if(shop && uvWall.y<.8)c=vec3(.23,.225,.215);
-   if(shop && local.y>.82)c=vec3(.18,.23,.245);
-   if(uvWall.y>0.&&local.y>.93)c*=.84;
-   c*=.73+.27*smoothstep(-1.,4.,uvWall.y);
-   c=mix(c,colour,smoothstep(130.,350.,dist));
- }
+ if(style>.5)c=shadeFacade(colour,uvWall,style,pos,n,dist);
  c*=light;
  if(walking)c=walkFog(c,dist);
+ ${phoneDepth}
  gl_FragColor=vec4(c,1.);
  }`,
 });
@@ -251,33 +267,59 @@ export function mesh({ positions, attributes }: Buffers) {
   return obj;
 }
 
-const skylineMaterial = new ShaderMaterial({
-  uniforms: { visibility },
-  side: DoubleSide,
-  vertexShader: `
+function skylineMaterial(walls: boolean) {
+  return viewMaterial({
+    uniforms: { visibility },
+    defines: walls ? { WALLS: 1 } : {},
+    side: DoubleSide,
+    vertexShader: `
     attribute float packedColour;
+    #ifdef WALLS
+      attribute vec3 wall;
+      varying vec2 uvWall;
+      flat varying float style;
+    #endif
     varying vec3 pos, colour;
     void main(){
+      #ifdef WALLS
+        style=wall.x;
+        uvWall=wall.yz*.1;
+      #endif
       pos=(modelMatrix*vec4(position,1.)).xyz;
       colour=mod(floor(packedColour/vec3(1024.,32.,1.)),32.)/31.;
       gl_Position=projectionMatrix*viewMatrix*vec4(pos,1.);
     }`,
-  fragmentShader: `
+    fragmentShader: `
     ${fogShader}
+    #ifdef WALLS
+      ${facadeShader}
+      varying vec2 uvWall;
+      flat varying float style;
+    #endif
     varying vec3 pos, colour;
     void main(){
       vec3 n=normalize(cross(dFdx(pos),dFdy(pos)));
       float light=.69+.4*max(0.,dot(n,normalize(vec3(-.68,.73,.52))))+.11*n.y;
-      gl_FragColor=vec4(walkFog(colour*light,length(cameraPosition-pos)),1.);
+      float dist=length(cameraPosition-pos);
+      vec3 c=colour;
+      #if defined(WALLS) && defined(PHONE_VIEW)
+        c=shadeFacade(colour,uvWall,style,pos,n,dist);
+      #endif
+      ${phoneDepth}
+      gl_FragColor=vec4(walkFog(c*light,dist),1.);
     }`,
-});
+  });
+}
+const plainMaterial = skylineMaterial(false);
+const wallMaterial = skylineMaterial(true);
 
-export function skylineMesh(vertices: Int16Array, x: number, z: number) {
+export function skylineMesh(vertices: Int16Array, x: number, z: number, walls: boolean) {
   const g = new BufferGeometry();
-  const data = new InterleavedBuffer(vertices, 4);
+  const data = new InterleavedBuffer(vertices, walls ? 7 : 4);
   g.setAttribute('position', new InterleavedBufferAttribute(data, 3, 0));
   g.setAttribute('packedColour', new InterleavedBufferAttribute(data, 1, 3));
-  const obj = new Mesh(g, skylineMaterial);
+  if (walls) g.setAttribute('wall', new InterleavedBufferAttribute(data, 3, 4));
+  const obj = new Mesh(g, walls ? wallMaterial : plainMaterial);
   obj.position.set(x, 0, z);
   obj.scale.setScalar(0.1);
   return obj;

@@ -39,8 +39,29 @@ await test('Skyline vertices preserve landmark positions and colour at both surv
     const { x, z } = origin(id);
     const batch = new Batch();
     batch.tri([x - 4.3, 123.4, z + 626.2], [x, 10, z], [x + 40, 30, z + 2], 0xf88008);
-    const vertices = skyline(id, tile, [batch.finish()]);
+    const { plain: vertices } = skyline(id, tile, [batch.finish()]);
     assert.equal(vertices.byteLength, 24);
     assert.deepEqual([...vertices.slice(0, 4)], [-43, 1234, 6262, 31 * 1024 + 16 * 32 + 1]);
   }
+});
+
+await test('Zoomed skyline walls keep storeys and mapped doors without texturing roofs or trees', () => {
+  const id = 424;
+  const { x, z } = origin(id);
+  const ring = [0, 0, 120, 0, 120, 90, 0, 90].map((v, i) => v + 10 * (i % 2 ? z : x));
+  const tile: Tile = {
+    v: 1,
+    b: [[11, 500, 100, 4, 1, '', [ring]]],
+    f: { 0: { l: 3, d: [[0, 50]] } },
+    t: [[0, 0, 0, 80, 20, 0, 0, 1, 0]],
+    w: [],
+    p: [],
+    d: [],
+    land: new Uint8Array(),
+  };
+  const { plain, facades } = skyline(id, tile, []);
+  assert.ok(plain.length > 8 * 3 * 4);
+  assert.equal(facades.length, 4 * 6 * 7);
+  assert.deepEqual([...facades.slice(4, 7)], [24, 0, -195]);
+  assert.deepEqual([...facades.slice(18, 21)], [24, 120, 98]);
 });

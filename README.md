@@ -22,6 +22,12 @@ Choose **Layers → Buildings and trees** to see the reconstruction from above. 
 - Zoom out, press Escape or select **Back to map** to restore the aerial layers and terrain scale.
 - Building styles, tree positions and crossings are estimates. See the [3D data and rebuild guide](docs/city.md) and [source credits](public/city/credits.txt).
 
+### Take a photo
+
+In walking mode, scroll up, press **C** or select **Camera**. Drag or use the arrow keys to aim. Scroll, pinch or use the zoom controls to go from **0.5× to 50×**. The phone temporarily extends visibility and keeps you standing at the same spot. From Arthur’s Seat, face roughly **283°** and aim just below the horizon to frame Edinburgh Castle. Try 10× for the skyline and 25× for the castle.
+
+Press the shutter or **Space**, then choose **Download** for a JPEG or **Retake** to keep shooting. The thumbnail recalls the most recent shot until you reload the page. **Done** closes the phone and restores your walking visibility. **Esc** backs out one step at a time. The image is generated locally from the 3D scene.
+
 ## Measure a slope
 
 1. Choose **Measure** on the aerial map. Tap any two points, on or off a path.

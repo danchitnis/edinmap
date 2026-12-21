@@ -13,6 +13,7 @@ import { bridgeFloor } from './city/dean.ts';
 import { transport } from './city/transport.ts';
 import { crossingAt, roadFloor } from './city/forth.ts';
 import { cityLayer } from './city/layer.ts';
+import { walkingView, phoneView } from './city/visibility.ts';
 import { walker } from './city/walk.ts';
 import { walking, exaggeration, pivot, slopes, satellite, photoMix } from './terrain.ts';
 
@@ -81,7 +82,9 @@ export function start() {
     requestedZoom = undefined;
   }
   const compass = element('#compass');
+  let loadingTerrain = false;
   const stream = createStream(scene, refresh, (state) => {
+    loadingTerrain = state.loading;
     progress.hidden = !state.failed && !state.loading;
     progress.classList.toggle('partial', state.visible);
     spinner.hidden = state.failed;
@@ -191,6 +194,7 @@ export function start() {
     canvas,
     city,
     ground: stream.ground,
+    resize,
     refresh,
     prepare() {
       atHome = false;
@@ -210,6 +214,10 @@ export function start() {
     lastDraw = 0;
   function draw() {
     scheduled = false;
+    // During review the JPEG replaces the live frame entirely.
+    if (walk.phone.frozen()) return;
+    const phone = walk.phone.active();
+    phoneView.value = phone;
     // Apply look/slider changes before deciding which distant cells are visible.
     if (walking.value && walk.ready()) walk.frame(true);
     const target = controls.target;
@@ -226,7 +234,8 @@ export function start() {
       if (renderer.getPixelRatio() !== ratio) renderer.setPixelRatio(ratio);
     }
     lastDraw = now;
-    network(target.x, target.z, inWalk ? 1 : controls.getDistance(), enabled, inWalk);
+    const lens = phone ? walkingView(camera) : undefined;
+    network(target.x, target.z, inWalk ? 1 : controls.getDistance(), enabled, inWalk, lens);
     const cityReady = city.update(
       target.x,
       target.z,
@@ -235,16 +244,18 @@ export function start() {
       inWalk,
       innerWidth < 750 || slow > 12,
       camera,
+      lens,
     );
     if (main.hasAttribute('data-city') !== enabled) main.toggleAttribute('data-city', enabled);
     const ready = stream.update(
       layer,
       camera,
-      innerHeight,
+      canvas.clientHeight,
       moving,
       target,
-      ruler.patches,
+      phone ? [] : ruler.patches,
       city.grades,
+      lens,
     );
     const ground = focusGround(target.x, target.z);
     // Refine the orbit pivot when a more detailed bare-earth patch arrives.
@@ -275,9 +286,19 @@ export function start() {
     );
     const angle = inWalk ? walk.heading() : controls.getAzimuthalAngle();
     compass.style.transform = 'rotate(' + angle + 'rad)';
-    if (measuring) ruler.update(camera, stream.groundCell, stream.ground, ready);
+    if (measuring && !phone) ruler.update(camera, stream.groundCell, stream.ground, ready);
     if (!inWalk) streetsLayer?.update(camera, controls.target, moving, stream.ground);
+    // The viewfinder owns the only WebGL viewport. For the shutter render
+    // that same projection once at photo resolution, with no UI or border.
+    const capture = phone && walk.phone.captureReady(city.settled() && !loadingTerrain);
+    if (capture) {
+      const w = canvas.clientWidth,
+        h = canvas.clientHeight;
+      const ratio = 2400 / Math.max(w, h);
+      renderer.setDrawingBufferSize(Math.round(w * ratio), Math.round(h * ratio), 1);
+    }
     renderer.render(scene, camera);
+    if (capture) walk.phone.capture();
   }
   function move() {
     moving = true;
@@ -334,8 +355,10 @@ export function start() {
   }
   function resize() {
     renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-    renderer.setSize(innerWidth, innerHeight, false);
-    camera.setViewOffset(innerWidth, innerHeight, 0, viewOffset(), innerWidth, innerHeight);
+    const w = canvas.clientWidth,
+      h = canvas.clientHeight;
+    renderer.setSize(w, h, false);
+    camera.setViewOffset(w, h, 0, walk.phone.active() ? 0 : viewOffset(), w, h);
     camera.updateProjectionMatrix();
     if (atHome) home();
     refresh();

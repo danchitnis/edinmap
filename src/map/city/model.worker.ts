@@ -14,7 +14,7 @@ export type Result = {
   serial: number;
   detail: DetailLevel;
   data?: Tile;
-  skyline?: Int16Array;
+  skyline?: ReturnType<typeof skyline>;
   buffers: Buffers[];
   missing: string[];
   failed?: boolean;
@@ -140,7 +140,7 @@ async function load(id: number, serial: number, detail: DetailLevel, signal: Abo
     const packed = skyline(id, data, extras);
     self.postMessage(
       { id, serial, detail, skyline: packed, buffers: [], missing } satisfies Result,
-      { transfer: [packed.buffer] },
+      { transfer: [packed.plain.buffer, packed.facades.buffer] },
     );
     return;
   }

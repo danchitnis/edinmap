@@ -1,3 +1,4 @@
+import { castleCell } from './castle.ts';
 import { roadFloor } from './forth.ts';
 import { offshore } from '../water.ts';
 import type { Mesh, Scene, PerspectiveCamera } from 'three';
@@ -52,9 +53,12 @@ export function cityLayer(scene: Scene, refresh: () => void, notice: HTMLElement
           if (wanted.get(r.id) === 'skyline') {
             drop(r.id);
             const { x, z } = origin(r.id);
-            const objects = r.skyline.length ? [skylineMesh(r.skyline, x, z)] : [];
+            const { plain, facades } = r.skyline;
+            const objects = [];
+            if (plain.length) objects.push(skylineMesh(plain, x, z, false));
+            if (facades.length) objects.push(skylineMesh(facades, x, z, true));
             for (const obj of objects) scene.add(obj);
-            distant.set(r.id, { objects, bytes: r.skyline.byteLength });
+            distant.set(r.id, { objects, bytes: plain.byteLength + facades.byteLength });
             if (r.missing.length) failed.add(r.id);
           }
           refresh();
@@ -113,9 +117,11 @@ export function cityLayer(scene: Scene, refresh: () => void, notice: HTMLElement
     walk: boolean,
     low: boolean,
     camera: PerspectiveCamera,
+    lens?: ReturnType<typeof walkingView>,
   ) {
     wanted.clear();
     const list: { id: number; d: number }[] = [];
+    const cached = new Set<number>();
     // At long range the survey is the overview. At closer zoom replace it cell by cell.
     if (enabled && radius < 4300) {
       const reach = walk
@@ -132,7 +138,9 @@ export function cityLayer(scene: Scene, refresh: () => void, notice: HTMLElement
             Math.max(0, Math.abs(x - corner.x - span / 2) - span / 2),
             Math.max(0, Math.abs(z - corner.z - span / 2) - span / 2),
           );
-          if (d < reach) list.push({ id, d });
+          if (d >= reach) continue;
+          if (lens && !lens(corner.x, corner.z, span, 65)) cached.add(id);
+          else list.push({ id, d });
         }
     }
     list.sort((a, b) => a.d - b.d);
@@ -143,11 +151,11 @@ export function cityLayer(scene: Scene, refresh: () => void, notice: HTMLElement
       wanted.set(id, detail);
       bytes += loaded.get(id)?.bytes ?? 0;
     }
-    // Keep the all-around collision ring independent of the camera. Outside
-    // it stream just the skyline in view, without rebuilding the local atlas.
+    // During camera use the walker stands still and the lens alone
+    // selects cells. Otherwise keep a collision ring in all directions.
     const nearby = [...wanted.keys()];
     if (walk && Math.hypot(camera.position.x - x, camera.position.z - z) < 1) {
-      const inSight = walkingView(camera);
+      const inSight = lens ?? walkingView(camera);
       const margin = 65; // Buildings can straddle their owner cell's boundary.
       const range = Math.ceil((visibility.value + margin) / span);
       const ahead: { id: number; priority: number }[] = [];
@@ -170,11 +178,22 @@ export function cityLayer(scene: Scene, refresh: () => void, notice: HTMLElement
       let remaining = (low ? 48 : 112) * 1024 * 1024;
       for (const { id } of ahead) {
         if (remaining <= 0) break;
-        wanted.set(id, 'skyline');
+        // Use the surveyed gates and projecting turrets in telephoto views.
+        wanted.set(id, lens && camera.zoom >= 3 && id === castleCell ? true : 'skyline');
         remaining -= distant.get(id)?.bytes ?? 0;
       }
     }
-    for (const id of loaded.keys()) if (!wanted.has(id)) drop(id);
+    for (const [id, tile] of loaded) {
+      // Keep the walker's collision cells cached while the phone is up,
+      // without drawing or requesting them behind the lens.
+      if (!wanted.has(id) && !cached.has(id)) drop(id);
+      else
+        for (const obj of tile.objects) {
+          obj.visible = wanted.has(id);
+          // Only the phone guarantees true-scale geometry for the entire frame.
+          obj.frustumCulled = !!lens;
+        }
+    }
     for (const id of distant.keys()) if (!walk || !wanted.has(id)) drop(id);
     for (const id of pending.keys())
       if (!wanted.has(id)) {
@@ -225,5 +244,5 @@ export function cityLayer(scene: Scene, refresh: () => void, notice: HTMLElement
       }
     return floorAt(loaded, x, z, ground, last);
   }
-  return { update, floor, grades };
+  return { update, floor, grades, settled: () => pending.size === 0 };
 }

@@ -5,7 +5,6 @@ import {
   FloatType,
   Mesh,
   RedFormat,
-  ShaderMaterial,
   Vector2,
   Vector3,
   Vector4,
@@ -13,7 +12,7 @@ import {
 } from 'three';
 import { hydro, hydroShader } from './water.ts';
 import { gradePatch, type Grades } from './city/grades.ts';
-import { visibility, fogShader } from './city/visibility.ts';
+import { visibility, fogShader, viewMaterial, phoneDepth } from './city/visibility.ts';
 import { tunnelMask } from './city/oldTown.ts';
 import { openingView } from './view.ts';
 import { atlas, basis, centre } from './imagery.ts';
@@ -269,7 +268,9 @@ void main() {
       color=mix(color,street.rgb,street.a*(slopeMode ? (street.r>.7 ? .32 : .8) : (satellite ? .52 : .93)));
     }
   }
-  if(!raised && wall==0. && (walking || (satellite && planArea.z>0.))){
+  // At telephoto magnification the skirts between terrain tiles can cover
+  // several pixels. Carry the ground material over those interior seams.
+  if(!raised && ((walking && side==0.) || (satellite && planArea.z>0. && wall==0.))){
     vec2 edge=abs((worldXZ-planArea.xy)/max(planArea.z,1.)-.5);
     float inside=1.-smoothstep(.405,.5,max(edge.x,edge.y));
     float dist=length(cameraPosition.xz-worldXZ);
@@ -331,6 +332,7 @@ void main() {
   }
   if(water>.27 && wall==0.)color=waterColour(worldXZ,length(cameraPosition.xz-worldXZ));
   if(walking)color=walkFog(color,length(cameraPosition.xz-worldXZ));
+  ${phoneDepth}
   gl_FragColor = vec4(color,1.);
 }`;
 
@@ -344,7 +346,7 @@ export function surface({ patch, samples }: Raster) {
   let corrected: DataTexture | undefined;
   let revision = 0;
   let display = samples;
-  const material = new ShaderMaterial({
+  const material = viewMaterial({
     uniforms: {
       ...mosaicUniforms,
       ...surfaceUniforms,

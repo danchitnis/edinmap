@@ -2,6 +2,7 @@ import { MathUtils, Vector3, type PerspectiveCamera } from 'three';
 import type { MapControls } from 'three/addons/controls/MapControls.js';
 import { exaggeration, walking } from '../terrain.ts';
 import { maxStep, paceFactor, profileOverlay, walkProfile } from './walkProfile.ts';
+import { phoneCamera } from './phone.ts';
 import { visibility } from './visibility.ts';
 import type { cityLayer } from './layer.ts';
 
@@ -12,6 +13,7 @@ type Options = {
   city: ReturnType<typeof cityLayer>;
   ground: (x: number, z: number) => number | undefined;
   refresh: () => void;
+  resize: () => void;
   prepare: () => void;
   restore: () => void;
 };
@@ -22,6 +24,7 @@ export function walker({
   city,
   ground,
   refresh,
+  resize,
   prepare,
   restore,
 }: Options) {
@@ -94,10 +97,29 @@ export function walker({
     pad.style.setProperty('--dx', '0px');
     pad.style.setProperty('--dy', '0px');
   }
+  const trigger = document.querySelector<HTMLButtonElement>('#open-camera')!;
+  const phone = phoneCamera(
+    canvas,
+    camera,
+    (dx, dy) => {
+      yaw += dx;
+      pitch = MathUtils.clamp(pitch + dy, -1.53, 1.53);
+      refresh();
+    },
+    resize,
+    refresh,
+  );
+  function raiseCamera() {
+    if (trigger.disabled || !walking.value || returning || phone.active()) return;
+    showSettings(false);
+    clear();
+    phone.open();
+  }
+  trigger.onclick = raiseCamera;
   const hint = () =>
     matchMedia('(pointer: coarse)').matches
       ? 'Drag to look · Use the pad to walk'
-      : 'WASD or arrows to walk · Drag to look · Esc to leave';
+      : 'WASD or arrows to walk · Drag to look · Scroll up for camera';
   function enter() {
     if (walking.value) return;
     range = controls.getDistance();
@@ -141,6 +163,8 @@ export function walker({
   }
   function leave(immediate = false) {
     if (!walking.value) return;
+    phone.close();
+    trigger.disabled = true;
     showSettings(false);
     if (immediate || !ready || returning || reduced.matches) {
       finish();
@@ -197,6 +221,15 @@ export function walker({
     const blend = returning ? 1 - t : t;
     if (returning && t === 1) {
       finish();
+      return;
+    }
+    if (!returning && blend === 1 && trigger.disabled) trigger.disabled = false;
+    if (phone.active()) {
+      camera.rotation.set(pitch, yaw, 0, 'YXZ');
+      camera.far = visibility.value + 500;
+      camera.near = 0.05;
+      camera.updateProjectionMatrix();
+      phone.heading(yaw);
       return;
     }
     const held = (a: string, b: string) => Number(keys.has(a) || keys.has(b));
@@ -267,6 +300,12 @@ export function walker({
         e.ctrlKey
       )
         return;
+      if (e.code === 'KeyC' || e.key === '+' || e.key === '=') {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        if (!e.repeat) raiseCamera();
+        return;
+      }
       if (e.key === 'Escape' || e.key === '-') {
         e.preventDefault();
         e.stopImmediatePropagation();
@@ -309,7 +348,7 @@ export function walker({
   );
   window.addEventListener('keyup', (e) => keys.delete(e.code));
   canvas.addEventListener('pointerdown', (e) => {
-    if (!walking.value) return;
+    if (!walking.value || phone.active()) return;
     showSettings(false);
     pointer = e;
     canvas.setPointerCapture(e.pointerId);
@@ -327,8 +366,9 @@ export function walker({
   canvas.addEventListener(
     'wheel',
     (e) => {
-      if (!walking.value) return;
+      if (!walking.value || phone.active()) return;
       e.preventDefault();
+      if (e.deltaY < 0) raiseCamera();
       if (e.deltaY > 0 && !returning) leave();
     },
     { passive: false },
@@ -354,7 +394,7 @@ export function walker({
   canvas.addEventListener(
     'touchstart',
     (e) => {
-      if (walking.value && e.touches.length === 2) {
+      if (walking.value && !phone.active() && e.touches.length === 2) {
         pointer = undefined;
         pinchDistance = pinch(e);
       }
@@ -364,7 +404,13 @@ export function walker({
   canvas.addEventListener(
     'touchmove',
     (e) => {
-      if (walking.value && !returning && e.touches.length === 2 && pinch(e) < pinchDistance * 0.73)
+      if (
+        walking.value &&
+        !phone.active() &&
+        !returning &&
+        e.touches.length === 2 &&
+        pinch(e) < pinchDistance * 0.73
+      )
         leave();
     },
     { passive: true },
@@ -377,6 +423,7 @@ export function walker({
   pad.onpointermove = steer;
   pad.onlostpointercapture = clear;
   return {
+    phone,
     frame,
     leave,
     enter,

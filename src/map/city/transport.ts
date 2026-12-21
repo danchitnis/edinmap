@@ -6,7 +6,7 @@ import { bridgeModel } from './bridges.ts';
 import { Batch, type V } from './geometry.ts';
 import { mesh } from './material.ts';
 import { track } from './track.ts';
-import { visibility } from './visibility.ts';
+import { visibility, type walkingView } from './visibility.ts';
 
 type Segment = { a: V; b: V; start: number; bridge: boolean };
 function index(paths: number[][]) {
@@ -37,13 +37,24 @@ export function transport(scene: Scene, refresh: () => void) {
     cells = index((await response.json()) as number[][]);
     refresh();
   }
-  return (x: number, z: number, distance: number, enabled: boolean, walk: boolean) => {
+  return (
+    x: number,
+    z: number,
+    distance: number,
+    enabled: boolean,
+    walk: boolean,
+    lens?: ReturnType<typeof walkingView>,
+  ) => {
     const near = Math.hypot(x + 9900, z + 7000) < 2100 + (walk ? visibility.value : distance * 1.6);
     if (near && !bridges) {
       bridges = crossings.map((axis) => mesh(bridgeModel(axis)));
       scene.add(...bridges);
     }
-    if (bridges) for (const obj of bridges) obj.visible = near;
+    if (bridges)
+      for (const obj of bridges) {
+        obj.visible = near;
+        obj.frustumCulled = !!lens;
+      }
     const active = enabled && distance < 2700;
     if (active && !requested) {
       requested = true;
@@ -57,7 +68,9 @@ export function transport(scene: Scene, refresh: () => void) {
         Math.max(0, Math.abs(corner.z + span / 2 - z) - span / 2),
       );
       const visible =
-        active && d < (walk ? Math.min(visibility.value, 950) : Math.max(240, distance * 0.85));
+        active &&
+        (!lens || lens(corner.x, corner.z, span, 65)) &&
+        d < (walk ? Math.min(visibility.value, 950) : Math.max(240, distance * 0.85));
       const detail = d < 150 && distance < 390;
       const old = loaded.get(id);
       if (old && (!visible || old.detail !== detail)) {

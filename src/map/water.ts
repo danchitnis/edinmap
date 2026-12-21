@@ -1,13 +1,5 @@
-import {
-  DataTexture,
-  LinearFilter,
-  Mesh,
-  PlaneGeometry,
-  RedFormat,
-  ShaderMaterial,
-  type Scene,
-} from 'three';
-import { fogShader, visibility } from './city/visibility.ts';
+import { DataTexture, LinearFilter, Mesh, PlaneGeometry, RedFormat, type Scene } from 'three';
+import { fogShader, visibility, viewMaterial, phoneDepth } from './city/visibility.ts';
 
 export async function networkFile(name: 'water' | 'tracks') {
   const response = await fetch('/city/v1/' + name + '.dat');
@@ -60,7 +52,7 @@ export async function addWater(
 
   // A continuous sea datum even over survey voids. Only the northern
   // landings lie outside the terrain, so only that strip needs subdivisions.
-  const material = new ShaderMaterial({
+  const material = viewMaterial({
     uniforms: { hydro, scaleY: exaggeration, focus: pivot, walking, visibility },
     vertexShader: `
     ${hydroShader}
@@ -95,6 +87,7 @@ export async function addWater(
         c*=.62+.46*max(0.,dot(normal,normalize(vec3(-.65,.7,-.35))));
       }
       if(walking)c=walkFog(c,d);
+      ${phoneDepth}
       gl_FragColor=vec4(c,1.);
     }`,
   });

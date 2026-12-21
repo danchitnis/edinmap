@@ -99,6 +99,7 @@ export function createStream(scene: Scene, refresh: () => void, status: (state: 
     target: Vector3,
     measurement: readonly Patch[],
     grades: { cells: Grades; revision: number },
+    lens?: ReturnType<typeof walkingView>,
   ) {
     const radius = camera.position.distanceTo(target);
     const close = radius < 240;
@@ -123,9 +124,10 @@ export function createStream(scene: Scene, refresh: () => void, status: (state: 
       else if (!cache.has(id) && !active.has(id)) waiting.push({ patch: p, priority });
     };
 
-    const inSight = walking.value && close ? walkingView(camera) : undefined;
+    const inSight = lens ?? (walking.value && close ? walkingView(camera) : undefined);
     function visible(p: Patch, parent?: Surface) {
       const { x, z, size } = bounds(p);
+      if (lens) return lens(x, z, size);
       if (
         walking.value &&
         x < target.x + 110 &&
@@ -168,7 +170,9 @@ export function createStream(scene: Scene, refresh: () => void, status: (state: 
         .distanceToPoint(walking.value ? target : camera.position);
       const projected = (size * focal) / Math.max(near, 1);
       const refine = walking.value
-        ? near < 105 || (near < 370 && p.depth < 3) || (close && p.depth < 2)
+        ? near < 105 ||
+          (near < 370 && p.depth < 3) ||
+          (close && p.depth < (lens && camera.zoom >= 4 ? 4 : 2))
         : close || projected > 740;
       // A long hilltop view must never use up the native grid budget underfoot.
       const underfoot = walking.value && near < 105;
