@@ -34,6 +34,7 @@ export function gestures(canvas: HTMLCanvasElement, controls: MapControls, actio
   canvas.addEventListener(
     'pointerdown',
     (e) => {
+      if (!controls.enabled) return;
       actions.begin();
       canvas.focus({ preventScroll: true });
       if (e.pointerType === 'touch') {
@@ -59,6 +60,7 @@ export function gestures(canvas: HTMLCanvasElement, controls: MapControls, actio
   canvas.addEventListener(
     'pointermove',
     (e) => {
+      if (!controls.enabled) return;
       if (down && Math.hypot(e.clientX - down.clientX, e.clientY - down.clientY) > 5) cancel();
       const old = touches.get(e.pointerId);
       if (!old) return;
@@ -81,6 +83,11 @@ export function gestures(canvas: HTMLCanvasElement, controls: MapControls, actio
     true,
   );
   function end(e: PointerEvent) {
+    if (!controls.enabled) {
+      touches.clear();
+      cancel();
+      return;
+    }
     if (touches.delete(e.pointerId)) e.stopImmediatePropagation();
     if (e.type === 'pointercancel') {
       cancel();
@@ -116,6 +123,7 @@ export function gestures(canvas: HTMLCanvasElement, controls: MapControls, actio
   canvas.addEventListener(
     'wheel',
     (e) => {
+      if (!controls.enabled) return;
       e.preventDefault();
       e.stopImmediatePropagation();
       cancel();

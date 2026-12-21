@@ -77,7 +77,7 @@ export function createPhotos(refresh: () => void) {
     refresh();
   }
   return (camera: PerspectiveCamera, target: Vector3, enabled: boolean, moving: boolean) => {
-    // At street scale the shader uses only LiDAR. Retain already drawn blocks
+    // At street scale the local 2 m mosaic replaces the Sentinel overview. Retain drawn blocks
     // while the page is open, in a single fixed-size texture (~21 MiB).
     notice.hidden = true;
     if (!enabled || camera.position.distanceTo(target) < 450) {

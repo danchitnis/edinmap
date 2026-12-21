@@ -12,3 +12,9 @@ playwright-report/
 .env*
 !.env.example
 .cloudflare/
+.city-cache/
+__pycache__/
+
+# Rebuildable map tiles and landmark geometry (keep local for static hosting).
+/public/city/**/*.bin
+/public/city/**/*.mesh

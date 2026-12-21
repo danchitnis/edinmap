@@ -267,6 +267,47 @@ test('browse, rotate, switch perspective and exit Measure without resetting the 
   await expect(compass).toHaveAttribute('style', angle!);
 });
 
+test('Satellite requests a 2 m map on zoom, falls back on outage and retries', async ({
+  page,
+}, info) => {
+  const wms = /\/VHR_2021_LAEA\/ImageServer\/WMSServer\?/;
+  const requests: URL[] = [];
+  const errors: string[] = [];
+  page.on('console', (m) => {
+    if (m.text().includes('Shader Error')) errors.push(m.text());
+  });
+  page.on('request', (r) => {
+    if (r.url().includes('WMSServer')) requests.push(new URL(r.url()));
+  });
+  await page.route(wms, (route) =>
+    route.fulfill({ contentType: 'text/xml', body: '<ServiceException/>' }),
+  );
+  await page.goto('/#city');
+  await loaded(page);
+  await page.locator('#layers').click();
+  await page.locator('#satellite').click();
+  await page.locator('#close-layers').click();
+  expect(requests).toHaveLength(0);
+  for (let i = 0; i < 7; i++) await page.locator('#in').click();
+  const notice = page.locator('#vhr-notice');
+  const credit = page.locator('#vhr-credit');
+  await expect(notice).toBeVisible();
+  await expect(credit).toBeHidden();
+  await loaded(page);
+  await page.unroute(wms);
+  await notice.click();
+  await expect(credit).toBeVisible();
+  await expect(notice).toBeHidden();
+  const params = requests.at(-1)!.searchParams;
+  const bounds = params.get('BBOX')!.split(',').map(Number);
+  expect(bounds[2]! - bounds[0]!).toBe(2 * Number(params.get('WIDTH')));
+  await page.screenshot({ path: info.outputPath('satellite.png') });
+  await page.locator('#home').click();
+  await expect(credit).toBeHidden();
+  await expect(page.locator('#satellite')).toHaveAttribute('aria-pressed', 'true');
+  expect(errors).toEqual([]);
+});
+
 test('imagery outage leaves terrain usable and late arrivals cannot re-open Measure', async ({
   page,
 }) => {

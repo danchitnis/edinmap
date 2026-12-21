@@ -13,6 +13,8 @@ import {
 } from 'three';
 import { openingView } from './view.ts';
 import { atlas, basis, centre } from './imagery.ts';
+import { planShader, surfaceUniforms } from './city/surfaces.ts';
+import { mosaicShader, mosaicUniforms } from './vhr.ts';
 import { bounds, rasterWindow, type Raster } from './grid.ts';
 
 // Shared unit grid. Duplicate each edge downwards to seal different levels of detail.
@@ -57,6 +59,15 @@ export const photo: { value: CanvasTexture | null } = { value: null };
 export const satellite = { value: false };
 export const photoMix = { value: 1 };
 export const slopes = { value: true };
+export const walking = { value: false };
+function byteMap(w: number, h: number) {
+  const value = new DataTexture(new Uint8Array(w * h), w, h, RedFormat);
+  value.needsUpdate = true;
+  return { value };
+}
+export const cityMask = byteMap(40, 24);
+export const landCover = byteMap(1875, 1875);
+export const landOrigin = { value: new Vector2() };
 export const pivot = { value: 0 };
 
 const vertexShader = `
@@ -137,7 +148,13 @@ void main() {
 }`;
 
 const fragmentShader = `
+${mosaicShader}
+${planShader}
 uniform bool satellite;
+uniform bool walking;
+uniform sampler2D cityMask;
+uniform sampler2D landCover;
+uniform vec2 landOrigin;
 uniform sampler2D imagery;
 uniform vec2 imageCentre;
 uniform vec2 imageBasis;
@@ -171,7 +188,34 @@ vec3 gradeRamp(float g) {
   c=mix(c,vec3(.92,.24,.25),smoothstep(9.,12.,g));
   return mix(c,vec3(.50,.17,.36),smoothstep(12.,16.,g));
 }
+// The survey supplies lighting, independently of the detailed street plan.
+vec4 groundColour(vec2 uv, float grass, bool detailed) {
+  float sampleValue=floor(texture2D(landCover,uv).r*255.+.5);
+  float cover=mod(sampleValue,8.);
+  vec3 colour=mix(vec3(.627,.592,.535),vec3(.47,.57,.29),grass);
+  if(!detailed){
+    if(cover==1.)colour=vec3(.45,.56,.30);
+    if(cover==2.)colour=vec3(.22,.4,.5);
+    if(cover==3.||cover==5.)colour=vec3(.33,.35,.37);
+    if(cover==4.)colour=vec3(.72,.666,.576);
+  }
+  return vec4(colour,floor(sampleValue/8.));
+}
+float gritNoise(vec2 cell) {
+  // Integer mixing avoids periodic bands on flat roads and jitter while moving.
+  uvec2 p=uvec2(ivec2(floor(cell)));
+  uint h=p.x*1597334677u ^ p.y*3812015801u;
+  h=(h^(h>>16u))*2246822519u;
+  return float(h^(h>>13u))/4294967296.-.5;
+}
+float mottling(vec2 p) {
+  vec2 f=smoothstep(vec2(0.),vec2(1.),fract(p));
+  vec2 d=vec2(1.,0.);
+  return mix(mix(gritNoise(p),gritNoise(p+d),f.x),
+             mix(gritNoise(p+d.yx),gritNoise(p+1.),f.x),f.y);
+}
 void main() {
+  if(raised && texture2D(cityMask,worldXZ/vec2(25000.,15000.)+.5).r>.5)discard;
   if(valid < .999 || (raised && relief<.35)) discard;
   vec3 color = slopeMode ? (raised ? vec3(.49,.56,.60) : gradeRamp(grade)) : ramp(height);
   float shade = clamp(.64+.62*light,.32,1.23);
@@ -181,7 +225,7 @@ void main() {
   float line = (1.-smoothstep(.0,width*.82,band))*(1.-smoothstep(3.,8.,width));
   if (slopeMode && !raised) color=mix(color,vec3(.18,.26,.30),.19);
   color *= shade * (1.-(slopeMode ? (raised ? 0. : .24) : .14)*line);
-  if (satellite && !slopeMode) {
+  if (satellite && !slopeMode && !walking) {
     vec2 pixel=imageCentre+mat2(imageBasis.x,-imageBasis.y,imageBasis.y,imageBasis.x)*worldXZ;
     vec4 tex=texture2D(imagery,pixel/imageSize);
     // Face normals use the original survey height, independent of exaggeration.
@@ -191,13 +235,16 @@ void main() {
     float sun=dot(normal,normalize(vec3(-.58,.76,-.32)));
     vec3 stone=mix(vec3(.72,.65,.54),vec3(.40,.44,.46),roof);
     vec3 soil=vec3(.61,.61,.52);
-    // Broad vegetation tint only. Close-up shading comes from the height grid.
-    float green=tex.a*smoothstep(.014,.08,tex.g-max(tex.r,tex.b));
+    vec4 fine=detailAt(worldXZ);
+    float green=mix(tex.a*greenery(tex.rgb),greenery(fine.rgb),fine.a);
     vec3 natural=mix(raised?stone:soil,raised?vec3(.34,.46,.23):vec3(.49,.56,.33),green);
     sun=mix(sun,light,.48);
     float amount=tex.a*photoMix*(raised?roof:1.);
     vec3 rgb=clamp((tex.rgb-.30)*1.10+.31,0.,1.);
     color=mix(natural*(.72+.38*sun),rgb*(.86+.18*light),amount);
+    // Keep the detailed map visible through the last aerial zoom step. Never
+    // project rooftops down the vertical sides of a raised LiDAR surface.
+    color=mix(color,fine.rgb*(.94+.12*light),fine.a*(raised?roof:1.));
   }
   if (side>0.) {
     color = mix(color*.45,vec3(.02,.065,.100),sqrt(side));
@@ -208,6 +255,60 @@ void main() {
       vec4 street=texture2D(roads,uv);
       color=mix(color,street.rgb,street.a*(slopeMode ? (street.r>.7 ? .32 : .8) : (satellite ? .52 : .93)));
     }
+  }
+  if(!raised && wall==0. && (walking || (satellite && planArea.z>0.))){
+    vec2 edge=abs((worldXZ-planArea.xy)/max(planArea.z,1.)-.5);
+    float inside=1.-smoothstep(.405,.5,max(edge.x,edge.y));
+    float dist=length(cameraPosition.xz-worldXZ);
+    float blend=walking?1.:inside*(1.-smoothstep(285.,620.,dist));
+    bool detailed=inside>.0 && planArea.z>0.;
+    vec4 fine=detailAt(worldXZ);
+    // Satellite colour supplies a ground class and a small tonal shift only.
+    // Avoid reproducing bright roofs or sky reflections across the pavement.
+    float grass=smoothstep(.45,.7,greenery(fine.rgb))*fine.a;
+    vec2 samplePos=worldXZ-landOrigin-.5;
+    vec2 f=fract(samplePos);
+    vec2 uv=(floor(samplePos)+.5)/1875.;
+    vec2 du=vec2(1./1875.,0.);
+    vec4 surface=mix(mix(groundColour(uv,grass,detailed),groundColour(uv+du,grass,detailed),f.x),
+        mix(groundColour(uv+du.yx,grass,detailed),groundColour(uv+du+du.yx,grass,detailed),f.x),f.y);
+    vec4 mapped=streetPlan(worldXZ);
+    vec3 material=mix(surface.rgb,mapped.rgb,mapped.a);
+    float footprint=max(length(dFdx(worldXZ)),length(dFdy(worldXZ)));
+    float luma=dot(fine.rgb,vec3(.299,.587,.114));
+    float vegetation=smoothstep(.035,.085,material.g-material.r);
+    float wet=smoothstep(.05,.1,material.b-material.g);
+    float warm=material.r-material.g;
+    float stone=smoothstep(.038,.058,warm)*(1.-smoothstep(.07,.09,warm));
+    float slab=smoothstep(.014,.03,warm)*(1.-smoothstep(.041,.055,warm));
+    float asphalt=1.-smoothstep(.36,.49,material.r);
+    // Staggered paving flags and smaller granite setts. Filter the joints
+    // by projected footprint to avoid flicker at grazing angles.
+    vec2 p=mat2(.968,.251,-.251,.968)*worldXZ;
+    vec2 grid=p*mix(vec2(1.4,2.15),vec2(4.6,7.2),stone);
+    grid.x+=mod(floor(grid.y),2.)*.5;
+    vec2 cell=fract(grid);
+    float seam=min(min(cell.x,1.-cell.x),min(cell.y,1.-cell.y));
+    float joint=mix(.022,.058,stone);
+    float aa=clamp(footprint*mix(1.2,3.,stone),.006,.32);
+    float mortar=1.-smoothstep(joint-aa,joint+aa,seam);
+    float wear=gritNoise(grid);
+    float tile=mix(slab,1.,stone)*(1.-smoothstep(.15,.56,footprint*(1.+stone*2.)));
+    material*=1.+tile*((.09+.18*stone)*wear-.32*mortar+.04*smoothstep(.76,.96,cell.y));
+    float grain=mottling(worldXZ*53.);
+    float fleck=mottling(worldXZ*9.);
+    float stain=mottling(worldXZ*.63);
+    float turf=mottling(p*vec2(22.,6.));
+    float grit=.23*grain*(1.-smoothstep(.016,.045,footprint))
+        +(.078+.21*vegetation)*fleck*(1.-smoothstep(.06,.22,footprint))
+        +(.045+.12*vegetation+.065*asphalt)*stain;
+    float blade=.29*turf*(1.-smoothstep(.03,.15,footprint));
+    material+=vegetation*(vec3(.5,.62,.16)*(.24*stain+blade)+vec3(.08,.06,-.04)*fleck);
+    material+=fine.a*clamp(luma-.4,-.18,.18)*(.16+.18*vegetation);
+    material*=1.-vec3(.064,.06,.05)*surface.a;
+    vec3 ground=material*(.84+.23*light+grit*(1.-wet));
+    if(walking)ground=mix(ground,vec3(.75,.81,.84),smoothstep(70.,300.,dist));
+    color=mix(color,ground,blend);
   }
   gl_FragColor = vec4(color,1.);
 }`;
@@ -220,8 +321,14 @@ export function surface({ patch, samples }: Raster) {
   const ground = { value: texture };
   const material = new ShaderMaterial({
     uniforms: {
+      ...mosaicUniforms,
+      ...surfaceUniforms,
       raised: { value: patch.layer === 'dsm' },
       ground,
+      walking,
+      cityMask,
+      landCover,
+      landOrigin,
       satellite,
       imagery: photo,
       photoMix,

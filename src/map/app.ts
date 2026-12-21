@@ -3,11 +3,14 @@ import { MapControls } from 'three/addons/controls/MapControls.js';
 import { openingView } from './view.ts';
 import { gestures } from './gestures.ts';
 import { createPhotos } from './photos.ts';
+import { createMosaic } from './vhr.ts';
 import { inspector } from './inspector.ts';
 import type { Point } from './slope.ts';
 import type { Layer } from './grid.ts';
 import { createStream } from './stream.ts';
-import { exaggeration, pivot, slopes, satellite, photoMix } from './terrain.ts';
+import { cityLayer } from './city/layer.ts';
+import { walker } from './city/walk.ts';
+import { walking, exaggeration, pivot, slopes, satellite, photoMix } from './terrain.ts';
 
 function element<T extends Element = HTMLElement>(selector: string) {
   const found = document.querySelector<T>(selector);
@@ -60,6 +63,7 @@ export function start() {
   controls.maxPolarAngle = maxTilt;
   controls.minDistance = 24;
   const photos = createPhotos(refresh);
+  const mosaic = createMosaic(refresh);
   controls.listenToKeyEvents(canvas);
   let layer: Layer = 'dtm';
   let scheduled = false;
@@ -100,7 +104,7 @@ export function start() {
   const streetNotice = element('#street-notice');
   async function toggleStreets(enabled: boolean) {
     streetsButton.setAttribute('aria-pressed', String(enabled));
-    element('#osm').hidden = !enabled;
+    element('#osm').hidden = !enabled && layer !== 'dsm' && !walking.value;
     streetNotice.hidden = true;
     try {
       if (enabled && !streetsLayer) {
@@ -162,28 +166,86 @@ export function start() {
     requestAnimationFrame(draw);
   }
 
+  const city = cityLayer(scene, refresh, element('#city-notice'));
+  const walk = walker({
+    camera,
+    controls,
+    canvas,
+    city,
+    ground: stream.ground,
+    refresh,
+    prepare() {
+      atHome = false;
+      stopFlight();
+      cancelTap();
+      showPanel(false);
+      buildings.setAttribute('aria-pressed', 'true');
+      renderer.setClearColor(0xbfcfd7, 0);
+    },
+    restore() {
+      buildings.setAttribute('aria-pressed', String(layer === 'dsm'));
+      renderer.setClearColor(0, 0);
+      renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    },
+  });
+  let slow = 0,
+    lastDraw = 0;
   function draw() {
     scheduled = false;
     // Refine the orbit pivot when a more detailed bare-earth patch arrives.
     const target = controls.target;
     pivot.value = target.y;
     camera.updateMatrixWorld();
+    const inWalk = walking.value;
+    const enabled = layer === 'dsm' || inWalk;
+    const now = performance.now();
+    if (inWalk) {
+      const elapsed = now - lastDraw;
+      if (elapsed > 38 && elapsed < 150) slow = Math.min(30, slow + 1);
+      else if (elapsed < 22) slow = Math.max(0, slow - 0.2);
+      const ratio = Math.min(devicePixelRatio, slow > 12 ? 1 : innerWidth < 750 ? 1.35 : 1.6);
+      if (renderer.getPixelRatio() !== ratio) renderer.setPixelRatio(ratio);
+    }
+    lastDraw = now;
+    const cityReady = city.update(
+      target.x,
+      target.z,
+      inWalk ? 1 : controls.getDistance(),
+      enabled,
+      inWalk,
+      innerWidth < 750 || slow > 12,
+    );
+    if (main.hasAttribute('data-city') !== enabled) main.toggleAttribute('data-city', enabled);
+    element('#osm').hidden = !enabled && streetsButton.getAttribute('aria-pressed') !== 'true';
     const ready = stream.update(layer, camera, innerHeight, moving, target, ruler.patches);
     const ground = stream.ground(target.x, target.z);
-    if (ground !== undefined && controls.getDistance() < 5000) {
+    if (!inWalk && ground !== undefined && controls.getDistance() < 5000) {
       camera.position.y += ground - target.y;
       target.y = ground;
     }
+    if (inWalk)
+      walk.frame(
+        cityReady &&
+          (stream.groundCell(target.x, target.z, 5) !== undefined || progress.hidden === true),
+      );
     pivot.value = target.y;
     camera.updateMatrixWorld();
     const distance = controls.getDistance();
     photoMix.value = MathUtils.smoothstep(distance, 450, 3600);
-    photos(camera, target, satellite.value, moving);
-    element('#copernicus').hidden = !satellite.value;
-    const angle = controls.getAzimuthalAngle();
+    const aerial = satellite.value && !walking.value;
+    photos(camera, target, aerial, moving);
+    element('#copernicus').hidden = !aerial || photoMix.value === 0;
+    mosaic(
+      target.x,
+      target.z,
+      walking.value ? 0 : distance,
+      aerial || walking.value || layer === 'dsm',
+      moving,
+    );
+    const angle = inWalk ? walk.heading() : controls.getAzimuthalAngle();
     compass.style.transform = 'rotate(' + angle + 'rad)';
     if (measuring) ruler.update(camera, stream.groundCell, stream.ground, ready);
-    streetsLayer?.update(camera, controls.target, moving, stream.ground);
+    if (!inWalk) streetsLayer?.update(camera, controls.target, moving, stream.ground);
     renderer.render(scene, camera);
   }
   function move() {
@@ -202,6 +264,7 @@ export function start() {
 
   // Fit the rotated footprint inside the space between the header and legend.
   function home() {
+    if (walking.value) walk.leave(true);
     setFlat(false);
     stopFlight();
     const portrait = innerWidth / innerHeight < 0.85;
@@ -260,7 +323,7 @@ export function start() {
     focus.x += dx;
     focus.z += dz;
     const ground = stream.ground(focus.x, focus.z);
-    if (ground !== undefined && controls.getDistance() < 5000) {
+    if (!walking.value && ground !== undefined && controls.getDistance() < 5000) {
       camera.position.y += ground - focus.y;
       focus.y = ground;
     }
@@ -294,6 +357,14 @@ export function start() {
     tween = requestAnimationFrame(frame);
   }
   function zoom(factor: number) {
+    if (walking.value) {
+      if (factor > 1) walk.leave();
+      return;
+    }
+    if (factor < 1 && controls.getDistance() <= 24.1 && !measuring && controls.maxPolarAngle > 0) {
+      walk.enter();
+      return;
+    }
     const target = controls.target.clone();
     const h = stream.ground(target.x, target.z);
     if (h !== undefined) target.y = h;
@@ -308,7 +379,8 @@ export function start() {
   element('#in').onclick = () => zoom(0.55);
   element('#out').onclick = () => zoom(1 / 0.55);
   element('#home').onclick = home;
-  compass.onclick = () => fly(controls.target.clone(), controls.getDistance(), 0);
+  compass.onclick = () =>
+    walking.value ? walk.north() : fly(controls.target.clone(), controls.getDistance(), 0);
   window.addEventListener('keydown', (event) => {
     if (
       dialog.open ||
@@ -433,6 +505,15 @@ export function start() {
       if (measuring) ruler.pick(pickGround(x, y));
     },
     zoom(x, y, factor) {
+      if (
+        factor < 1 &&
+        controls.getDistance() <= 24.1 &&
+        !measuring &&
+        controls.maxPolarAngle > 0
+      ) {
+        walk.enter();
+        return;
+      }
       const distance = controls.getDistance();
       const ratio =
         MathUtils.clamp(distance * factor, controls.minDistance, controls.maxDistance) / distance;

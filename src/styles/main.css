@@ -965,3 +965,138 @@ footer .resolution {
     right: 58px;
   }
 }
+
+main:not([data-city]) #city-credit,
+main:not([data-walking]) #walk-controls,
+main[data-walking]
+  :is(
+    .dock,
+    .lower,
+    #street-names,
+    #measurement-line,
+    .endpoint,
+    #perspective,
+    .zoom,
+    #home,
+    #walk
+  ) {
+  display: none;
+}
+main[data-walking] canvas {
+  cursor: grab;
+}
+main[data-walking] canvas:active {
+  cursor: grabbing;
+}
+#walk-controls {
+  position: absolute;
+  bottom: var(--bottom);
+  left: var(--pad);
+  right: var(--pad);
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  pointer-events: none;
+}
+#walk-controls button {
+  pointer-events: auto;
+}
+#walk-hint {
+  font-size: 13px;
+  padding: 12px 16px;
+  margin-right: auto;
+}
+#walk-actions {
+  display: flex;
+  flex: none;
+  gap: 8px;
+  margin-left: auto;
+  white-space: nowrap;
+}
+#walk-settings {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 10px);
+  width: min(270px, 100%);
+  max-height: calc(100dvh - var(--bottom) - 120px);
+  overflow: auto;
+  padding: 14px 16px 6px;
+  pointer-events: auto;
+}
+#walk-settings span {
+  color: var(--accent);
+  font: 13px var(--mono);
+}
+#walk-settings input {
+  height: 38px;
+  margin: 0;
+}
+#walk-reset {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  gap: 7px;
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+  min-height: 40px;
+}
+#walk-reset svg {
+  width: 16px;
+  color: var(--accent);
+}
+#walk-pad {
+  position: relative;
+  flex: none;
+  border-radius: 50%;
+  width: 98px;
+  height: 98px;
+  touch-action: none;
+  background: radial-gradient(circle, #0c202abc, #142e3dbf);
+  border: 1px solid #e1f8ff7a;
+  display: grid;
+  place-items: center;
+}
+#walk-pad span {
+  width: 38px;
+  height: 38px;
+  background: var(--accent);
+  border-radius: 50%;
+  transform: translate(var(--dx, 0px), var(--dy, 0px));
+  box-shadow: 0 2px 10px #0a1c2d77;
+}
+@media (pointer: fine) {
+  #walk-pad {
+    display: none;
+  }
+}
+@media (max-width: 680px) {
+  #walk-controls {
+    align-items: flex-end;
+    justify-content: space-between;
+  }
+  #walk-hint {
+    position: absolute;
+    bottom: 108px;
+    left: 0;
+    padding: 9px 12px;
+    font-size: 12px;
+  }
+  #walk-actions {
+    flex-direction: column;
+  }
+  #walk-actions .action {
+    font-size: 13px;
+    padding: 0 12px;
+  }
+  #walk-controls:has(#walk-adjust[aria-expanded='true']) #walk-hint {
+    display: none;
+  }
+}
+main[data-walking] {
+  background: linear-gradient(180deg, #80b8dc, #c6dbe6 38%, #c0cfd6 58%, #a7b0aa);
+}
+main[data-walking]::before {
+  display: none;
+}

@@ -1,0 +1,160 @@
+{
+  "NT17NW": {
+    "inferred": 17682,
+    "recorded": 1037,
+    "survey": 2894,
+    "approximate": 307,
+    "mapped": 1,
+    "wall": 11747,
+    "passage": 42,
+    "bridge": 2389
+  },
+  "NT17NE": {
+    "inferred": 25985,
+    "recorded": 874,
+    "survey": 2375,
+    "approximate": 36,
+    "mapped": 1,
+    "wall": 6643,
+    "bridge": 116
+  },
+  "NT27NW": {
+    "inferred": 13213,
+    "recorded": 3943,
+    "survey": 12868,
+    "approximate": 458,
+    "mapped": 89,
+    "wall": 57435,
+    "passage": 117,
+    "bridge": 154
+  },
+  "NT27NE": {
+    "inferred": 6494,
+    "recorded": 4265,
+    "survey": 11182,
+    "mapped": 138,
+    "approximate": 328,
+    "wall": 56644,
+    "passage": 603,
+    "bridge": 423
+  },
+  "NT37NW": {},
+  "NT17SW": {
+    "inferred": 19911,
+    "recorded": 788,
+    "survey": 2756,
+    "approximate": 114,
+    "mapped": 1,
+    "wall": 9983,
+    "passage": 97,
+    "bridge": 702
+  },
+  "NT17SE": {
+    "inferred": 21058,
+    "recorded": 3714,
+    "survey": 12749,
+    "approximate": 260,
+    "mapped": 185,
+    "wall": 42878,
+    "passage": 442,
+    "bridge": 785
+  },
+  "NT27SW": {
+    "inferred": 33729,
+    "recorded": 12804,
+    "survey": 38993,
+    "approximate": 1238,
+    "stadium": 1,
+    "mapped": 64,
+    "mary": 1,
+    "usher": 1,
+    "wall": 173320,
+    "passage": 803,
+    "bridge": 1081
+  },
+  "NT27SE": {
+    "inferred": 29817,
+    "recorded": 11650,
+    "survey": 29021,
+    "academy": 1,
+    "gallery": 1,
+    "waverley": 1,
+    "observatory": 1,
+    "national": 1,
+    "scott": 1,
+    "mapped": 167,
+    "gate": 1,
+    "giles": 1,
+    "hub": 1,
+    "approximate": 781,
+    "college": 1,
+    "castle": 1,
+    "stewart": 1,
+    "nelson": 1,
+    "mcewan": 1,
+    "parliament": 1,
+    "balmoral": 1,
+    "holyrood": 1,
+    "wall": 135419,
+    "passage": 1445,
+    "bridge": 825
+  },
+  "NT37SW": {
+    "inferred": 16286,
+    "recorded": 2637,
+    "survey": 12517,
+    "mapped": 572,
+    "approximate": 849,
+    "wall": 36398,
+    "passage": 142,
+    "bridge": 700
+  },
+  "NT16NW": {
+    "inferred": 20789,
+    "survey": 1119,
+    "approximate": 145,
+    "mapped": 433,
+    "wall": 11628,
+    "passage": 3,
+    "bridge": 126
+  },
+  "NT16NE": {
+    "inferred": 23266,
+    "recorded": 2198,
+    "survey": 6551,
+    "approximate": 135,
+    "mapped": 25,
+    "wall": 17037,
+    "passage": 13,
+    "bridge": 321
+  },
+  "NT26NW": {
+    "inferred": 27140,
+    "recorded": 3438,
+    "survey": 12683,
+    "approximate": 294,
+    "mapped": 45,
+    "wall": 63988,
+    "passage": 9,
+    "bridge": 428
+  },
+  "NT26NE": {
+    "inferred": 23308,
+    "recorded": 2766,
+    "survey": 13660,
+    "approximate": 693,
+    "mapped": 590,
+    "wall": 34182,
+    "passage": 103,
+    "bridge": 150
+  },
+  "NT36NW": {
+    "inferred": 35619,
+    "survey": 10102,
+    "approximate": 378,
+    "mapped": 127,
+    "wall": 14967,
+    "passage": 39,
+    "bridge": 487
+  }
+}

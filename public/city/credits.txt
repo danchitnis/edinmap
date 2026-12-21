@@ -1,0 +1,49 @@
+Edinburgh Map · Buildings and trees · Data release 1
+
+This is an illustrative reconstruction. Estimated trees, roofs, building types,
+landmark details and walking surfaces may differ from present conditions.
+
+Live 3D shading and crown adjustments generated using European Union's
+Copernicus Land Monitoring Service information. Very High Resolution
+Image Mosaic 2021 True Colour (2 m), Europe. Streamed from the EEA WMS.
+https://land.copernicus.eu/en/products/european-image-mosaic/very-high-resolution-image-mosaic-2021-true-colour-2m
+
+Map database and derived cells © OpenStreetMap contributors. Available under
+the Open Database Licence (ODbL) 1.0. Scottish extract by Geofabrik, 19 Dec 2026.
+https://www.openstreetmap.org/copyright
+https://opendatacommons.org/licenses/odbl/1-0/
+https://download.geofabrik.de/europe/united-kingdom/scotland.html
+Machine-readable cells at /city/v1/0.bin through /city/v1/959.bin.
+Format and rebuild instructions in docs/city.md in the EdinMap repository.
+https://github.com/danchitnis/edinmap
+
+Contains modified Scottish Government and Fugro Phase 5 LiDAR data
+© Crown copyright 2020–21, licensed under the Open Government Licence v3.0.
+https://registry.opendata.aws/scottish-lidar/
+https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/
+
+Contains City of Edinburgh Council tree data, Open Government Licence v3.0.
+https://opendata.scot/datasets/city%2Bof%2Bedinburgh%2Bcouncil-trees/
+https://services-eu1.arcgis.com/FgpikkYuSUOuITxp/arcgis/rest/services/Trees/FeatureServer/41
+
+Version 2 High Resolution Canopy Height Maps by WRI and Meta (2026).
+Source imagery for CHM © 2016 Vantor. Accessed 20 December 2026.
+Reprojected, sampled and combined with survey heights for tree estimates.
+https://registry.opendata.aws/dataforgood-fb-forestsv2/
+https://creativecommons.org/licenses/by/4.0/
+
+Architectural references. All geometry and material patterns are generated.
+No original photographs or third-party meshes are included.
+Scott Monument · Gregg M. Erickson · CC BY 3.0
+https://commons.wikimedia.org/wiki/File:The_Scott_Monument,_Edinburgh.jpg
+https://creativecommons.org/licenses/by/3.0/
+The Balmoral · Stuart Caie · CC BY 2.0
+https://commons.wikimedia.org/wiki/File:The_Balmoral.jpg
+https://creativecommons.org/licenses/by/2.0/
+Edinburgh Castle Exterior · CC0
+https://commons.wikimedia.org/wiki/File:Edinburgh_Castle_Exterior.jpg
+https://creativecommons.org/publicdomain/zero/1.0/
+City Art Centre · warehouse windows
+https://www.weewalkingtours.com/post/city-art-centre
+Fruitmarket · contrasting stone and shopfront glazing
+https://www.bdonline.co.uk/reiach-and-hall-beats-carmody-groarke-and-page/park-to-fruitmarket-job/5096487.article

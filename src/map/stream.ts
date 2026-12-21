@@ -12,7 +12,7 @@ import {
   type Result,
 } from './grid.ts';
 import { interpolate } from './slope.ts';
-import { pivot, surface } from './terrain.ts';
+import { pivot, surface, walking } from './terrain.ts';
 
 type Surface = ReturnType<typeof surface>;
 type Task = { patch: Patch; priority: number };
@@ -115,8 +115,18 @@ export function createStream(scene: Scene, refresh: () => void, status: (state: 
 
     function visible(p: Patch, parent?: Surface) {
       const { x, z, size } = bounds(p);
+      if (
+        walking.value &&
+        x < target.x + 110 &&
+        z < target.z + 110 &&
+        x + size > target.x - 110 &&
+        z + size > target.z - 110
+      )
+        return true;
       if (close) {
-        const margin = Math.max(25, radius * Math.max(1.05, camera.aspect * 0.6));
+        const margin = walking.value
+          ? Math.max(260, radius * 1.7)
+          : Math.max(25, radius * Math.max(1.05, camera.aspect * 0.6));
         return (
           x < target.x + margin &&
           z < target.z + margin &&
@@ -143,9 +153,12 @@ export function createStream(scene: Scene, refresh: () => void, status: (state: 
       const pixels = (size * focal) / Math.max(distance, 1);
       const near = box
         .set(new Vector3(x, pivot.value, z), new Vector3(x + size, pivot.value, z + size))
-        .distanceToPoint(camera.position);
+        .distanceToPoint(walking.value ? target : camera.position);
       const projected = (size * focal) / Math.max(near, 1);
-      if ((close || projected > 740) && p.depth < 5 && pinned.size < 100 && item.low <= item.high) {
+      const refine = walking.value
+        ? near < 105 || (near < 370 && p.depth < 3)
+        : close || projected > 740;
+      if (refine && p.depth < 5 && pinned.size < 100 && item.low <= item.high) {
         // Skip an intermediate grid on large zooms, retaining the parent until ready.
         const candidates =
           (close || projected > 2400) && p.depth < 4 ? children(p).flatMap(children) : children(p);
@@ -157,7 +170,7 @@ export function createStream(scene: Scene, refresh: () => void, status: (state: 
         }
       }
       const fine = p.depth === 5 || (!moving && pixels > 200);
-      if (layer === 'dsm') {
+      if (layer === 'dsm' && (!walking.value || !close)) {
         const raised: Patch = { ...p, layer: 'dsm' };
         queue(raised, 20 + distance / 100000);
         const objects = cache.get(key(raised));
@@ -192,7 +205,7 @@ export function createStream(scene: Scene, refresh: () => void, status: (state: 
     waiting.sort((a, b) => a.priority - b.priority);
     for (const task of waiting) {
       if (active.size >= maxRequests || fault) break;
-      if (moving && task.patch.depth > 0) break;
+      if (moving && !walking.value && task.patch.depth > 0) break;
       active.set(key(task.patch), task.patch);
       worker.postMessage({ patch: task.patch });
     }

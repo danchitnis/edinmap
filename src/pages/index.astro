@@ -6,6 +6,7 @@ import { openingView } from '../map/view';
 
 const appName = 'Edinburgh Map';
 const icons = {
+  walk: 'M14 4a1.5 1.5 0 1 0 0-.01 M6 13l1-4 5-2 3 5 4 1 M12 8l-2 6 4 3 1 5 M10 14l-2 5-4 2',
   layers: 'M2 8l10-5 10 5-10 5z M2 12l10 5 10-5 M2 16l10 5 10-5',
   ruler: 'M2 16 16 2l6 6L8 22z M6 12l3 3 M10 8l2 2 M14 4l3 3',
   slope: 'M2 19h20V5L2 19Z M9 14q2 2 2 5',
@@ -113,7 +114,58 @@ const icons = {
         <button id="perspective" class="panel icon" aria-label="Switch to 2D" title="Switch to 2D">
           2D
         </button>
+        <button
+          class="panel icon"
+          id="walk"
+          title="Walk at street level"
+          aria-label="Walk at street level"
+          aria-pressed="false"
+        >
+          <svg>
+            <use href="#i-walk" />
+          </svg>
+        </button>
       </nav>
+      <div id="walk-controls">
+        <button id="walk-pad" class="panel" aria-label="Drag to move">
+          <span></span>
+        </button>
+        <div id="walk-hint" class="panel" role="status"></div>
+        <div id="walk-actions">
+          <button
+            id="walk-adjust"
+            class="panel action"
+            aria-controls="walk-settings"
+            aria-expanded="false"
+          >
+            Speed &amp; height
+            <svg class="chevron" aria-hidden="true">
+              <use href="#i-down" />
+            </svg>
+          </button>
+          <section id="walk-settings" class="panel" aria-label="Walking settings" hidden>
+            <div class="heading">
+              <label for="walk-speed">Walking speed</label>
+              <span id="walk-speed-value"></span>
+            </div>
+            <input type="range" id="walk-speed" min="0.5" max="8" step="0.1" value="2.6" />
+            <div class="heading">
+              <label for="walk-height">Eye height</label>
+              <span id="walk-height-value"></span>
+            </div>
+            <input type="range" id="walk-height" min="0.8" max="2.5" step="0.01" value="1.68" />
+            <button id="walk-reset">
+              <svg aria-hidden="true">
+                <use href="#i-reset" />
+              </svg>
+              Reset to defaults
+            </button>
+          </section>
+          <button id="walk-exit" class="panel action">
+            Back to map
+          </button>
+        </div>
+      </div>
       <div id="status" role="status">
         <span class="spinner"></span>
         <span id="message">Loading terrain</span>
@@ -266,11 +318,17 @@ const icons = {
         </section>
       </div>
       <div class="notices">
+        <button id="city-notice" class="panel" hidden>
+          Some 3D detail unavailable · Retry
+        </button>
         <button id="street-notice" class="panel" hidden>
           Streets unavailable · Retry
         </button>
         <button id="photo-notice" class="panel" hidden>
-          Satellite unavailable · Retry
+          Satellite overview unavailable · Retry
+        </button>
+        <button id="vhr-notice" class="panel" hidden>
+          2 m imagery unavailable · Retry
         </button>
       </div>
       <footer>
@@ -286,6 +344,19 @@ const icons = {
           rel="noopener"
         >
           Contains modified Copernicus Sentinel data (2025)
+        </a>
+        <a
+          id="vhr-credit"
+          hidden
+          href="https://land.copernicus.eu/en/products/european-image-mosaic/very-high-resolution-image-mosaic-2021-true-colour-2m"
+          target="_blank"
+          rel="noopener"
+          title="Generated using European Union’s Copernicus Land Monitoring Service information"
+        >
+          2 m · EU Copernicus Land (2021), modified
+        </a>
+        <a id="city-credit" href="/city/credits.txt" target="_blank">
+          3D sources
         </a>
         <div id="osm" hidden>
           <a href="https://openfreemap.org/" target="_blank" rel="noopener">
@@ -334,6 +405,13 @@ const icons = {
         over longer distances. The ground can differ from the walking surface on bridges, steps and
         underpasses.
       </p>
+      <p>
+        Choose the walking icon to descend near the map centre. Use WASD, arrow keys or the touch
+        pad to move. Drag to look around. Open Speed &amp; height to adjust your pace and eye level.
+        Hold Shift to move faster. Press Q to lower your view or E to raise it. Zoom out or select
+        Back to map to restore the aerial layers. Buildings, trees and crossings are estimates and
+        may differ from current conditions.
+      </p>
       <dl>
         <dt>Rotate and tilt</dt>
         <dd>
@@ -349,16 +427,27 @@ const icons = {
         </dd>
       </dl>
       <p>
-        Satellite colours come from{' '}
-        <a href="https://registry.opendata.aws/sentinel-2-l2a-cogs/">Sentinel-2</a> (16 May 2025, 10
-        m pixels). Close up, the colours are illustrative and shapes come from the 2020–21 LiDAR
-        survey. Blank areas have no valid samples. Data streams directly from the{' '}
+        Satellite switches from{' '}
+        <a href="https://registry.opendata.aws/sentinel-2-l2a-cogs/">Sentinel-2</a>
+        (16 May 2025, 10 m pixels) to the{' '}
+        <a href="https://land.copernicus.eu/en/products/european-image-mosaic/very-high-resolution-image-mosaic-2021-true-colour-2m">
+          2021 European mosaic
+        </a>
+        (2 m pixels) as you zoom in. The close view and 3D materials are generated using European
+        Union’s Copernicus Land Monitoring Service information. Tree outlines and ground colours are
+        estimates. Heights come from the 2020–21 LiDAR survey. Blank areas have no valid samples.
+        LiDAR streams directly from the{' '}
         <a href="https://registry.opendata.aws/scottish-lidar/" target="_blank" rel="noopener">
           public archive
         </a>{' '}
         and stays in memory only while this page is open.
       </p>
       <div class="credits">
+        <a href="/city/credits.txt" target="_blank">
+          3D data, licences and model references
+        </a>{' '}
+        · © OpenStreetMap contributors, City of Edinburgh Council, WRI and Meta.
+        <br />
         <a href="https://www.data.gov.uk/dataset/78daa005-99d9-4f9f-ac0a-29dd52c59d66/lidar-for-scotland-phase-5-dtm">
           Terrain
         </a>{' '}
