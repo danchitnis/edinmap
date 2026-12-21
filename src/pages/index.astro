@@ -127,6 +127,51 @@ const icons = {
           </svg>
         </button>
       </nav>
+      <section id="walk-profile" aria-label="Walking profile" hidden>
+        <dl class="walk-readings">
+          <div>
+            <dt>Gradient</dt>
+            <dd>
+              <svg id="walk-trend" viewBox="0 0 20 20" aria-hidden="true">
+                <path d="M2 10h16m-6-6 6 6-6 6" />
+              </svg>
+              <span id="walk-gradient">—</span>
+            </dd>
+          </div>
+          <div>
+            <dt>Speed</dt>
+            <dd id="walk-pace"><span>0.0</span> <small>m/s</small></dd>
+          </div>
+        </dl>
+        <svg
+          class="walk-chart"
+          viewBox="0 0 220 44"
+          role="img"
+          aria-label="Walking surface up to five metres behind and ahead. The dot marks your position."
+        >
+          <defs>
+            <linearGradient id="walk-shading" x2="0" y2="1">
+              <stop stop-color="currentColor" stop-opacity=".4" />
+              <stop offset="1" stop-color="currentColor" stop-opacity="0" />
+            </linearGradient>
+            <linearGradient id="walk-stroke" gradientUnits="userSpaceOnUse" x1="0" x2="220">
+              <stop offset="50%" stop-color="#eefaff" stop-opacity=".85" />
+              <stop offset="50%" stop-color="currentColor" />
+            </linearGradient>
+          </defs>
+          <path d="M0 22H220" stroke="white" opacity=".45" stroke-dasharray="2 4" stroke-width="1"/>
+          <path d="M0 18V26 M55 20V24 M110 1V43 M165 20V24 M220 18V26" stroke="white" opacity=".7" stroke-width="1"/>
+          <path id="walk-fill" fill="url(#walk-shading)" stroke="none"/>
+          <path id="walk-line" stroke="url(#walk-stroke)" stroke-width="2.4"/>
+          <circle cx="110" cy="22" r="7" fill="currentColor" fill-opacity=".3" stroke="none" />
+          <circle cx="110" cy="22" r="4" fill="white" stroke="#123748" stroke-width="1.5"/>
+        </svg>
+        <div class="walk-scale">
+          <span>−5 m</span>
+          <b>0</b>
+          <span>+5 m</span>
+        </div>
+      </section>
       <div id="walk-controls">
         <button id="walk-pad" class="panel" aria-label="Drag to move">
           <span></span>
@@ -149,7 +194,18 @@ const icons = {
               <label for="walk-speed">Walking speed</label>
               <span id="walk-speed-value"></span>
             </div>
-            <input type="range" id="walk-speed" min="0.5" max="8" step="0.1" value="2.6" />
+            <input
+              type="range"
+              id="walk-speed"
+              aria-describedby="walk-speed-help"
+              min="0.5"
+              max="8"
+              step="0.1"
+              value="2.6"
+            />
+            <div id="walk-speed-help">
+              Sets your pace on level ground. Hills adjust it as you walk.
+            </div>
             <div class="heading">
               <label for="walk-height">Eye height</label>
               <span id="walk-height-value"></span>

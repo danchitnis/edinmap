@@ -1,3 +1,4 @@
+import { castleCell, prepareCastle, type Castle } from './castle.ts';
 import { spanIndex, fitSpans, type Span } from './spans.ts';
 import { deanCell, prepareDecks, localDecks, type DeanData } from './dean.ts';
 import { decode, type Street, type Tile } from './data.ts';
@@ -85,9 +86,17 @@ async function load(id: number, serial: number, detail: DetailLevel, signal: Abo
       missing.push('dean.dat');
     }
   }
+  if (id === castleCell && detail !== 'skyline') {
+    try {
+      prepareCastle(data, await compressed<Castle>('castle.dat', signal));
+    } catch {
+      if (signal.aborted) return;
+      missing.push('castle.dat');
+    }
+  }
   const extras = await Promise.all(
     data.b
-      .filter((b) => b[5])
+      .filter((b) => b[5] && !(data.castle && (b[5] === 'castle' || b[5] === 'gate')))
       .map(async (b) => {
         const name = b[5];
         try {

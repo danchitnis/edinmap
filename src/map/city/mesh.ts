@@ -1,3 +1,5 @@
+import { castleBuildings } from './castle.ts';
+import { castleMesh } from './castleMesh.ts';
 import { stationCell } from './dean.ts';
 import { spanMeshes } from './spans.ts';
 import { deckMeshes } from './deanMesh.ts';
@@ -153,6 +155,8 @@ export function building(
   // The mapped shops form the retaining structure of Victoria Terrace.
   // Their roof is a pavement. Use the same surface datum as the path.
   const shops = id === 85938156 || id === 85935752;
+  // The exposed lower wall beside the bend behind the Castle Gatehouse.
+  const castleWall = id === 610023924;
   const arcade = id === 577562456 || id === 577562476;
   const y = shops ? 86.94 : arcade ? 87 : base / 10;
   m.anchor = y;
@@ -282,7 +286,7 @@ export function building(
       const street =
         ring === outer && !name
           ? grade
-            ? fittedHeight(grade, mx, mz, y)
+            ? fittedHeight(grade, mx, mz, frontage(mx, mz, y))
             : frontage(mx, mz, y)
           : y;
       const cuts = [0, 1];
@@ -329,7 +333,7 @@ export function building(
           [q.x, top, q.y],
           [p.x, top, p.y],
           color,
-          shops ? masonryStyle : extra?.d?.length ? style + 20 : style,
+          shops || castleWall ? masonryStyle : extra?.d?.length ? style + 20 : style,
           (hi - lo) * length,
           (top - street) * scale,
           (floor - street) * scale,
@@ -455,7 +459,9 @@ function plant(m: Batch, t: Tree, detail: boolean) {
 export function geometry(tile: Tile, detail: boolean) {
   const m = new Batch();
   for (const [index, b] of tile.b.entries())
-    building(m, b, tile.p, detail, tile.f?.[index], tile.grade);
+    if (!tile.castle || !castleBuildings.has(b[0]))
+      building(m, b, tile.p, detail, tile.f?.[index], tile.grade);
+  if (tile.castle) castleMesh(m, tile.castle, detail);
   for (const t of tile.t) if (t[9] !== 0) plant(m, t, detail);
   if (tile.id !== undefined) deckMeshes(m, tile.id);
   if (tile.id === stationCell) arches(m, detail, [regent]);

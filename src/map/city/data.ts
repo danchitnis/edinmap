@@ -1,3 +1,4 @@
+import type { Castle } from './castle.ts';
 import { crossingAt } from './forth.ts';
 import { prepareGrade, type Grade } from './grades.ts';
 import { prepareOldTown } from './oldTown.ts';
@@ -70,6 +71,7 @@ export type Edge = [
 export type Tile = {
   v: 1;
   id?: number; // Set on decode for cells with stacked streets.
+  castle?: Castle;
   boardwalk?: Edge[];
   retaining?: Edge[];
   metalWalk?: Edge[];

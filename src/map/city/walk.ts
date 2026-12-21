@@ -1,6 +1,7 @@
 import { MathUtils, Vector3, type PerspectiveCamera } from 'three';
 import type { MapControls } from 'three/addons/controls/MapControls.js';
 import { exaggeration, walking } from '../terrain.ts';
+import { maxStep, paceFactor, profileOverlay, walkProfile } from './walkProfile.ts';
 import { visibility } from './visibility.ts';
 import type { cityLayer } from './layer.ts';
 
@@ -35,6 +36,10 @@ export function walker({
   const sliders = [speed, eyeHeight, distance];
   const main = document.querySelector('main')!;
   const target = controls.target;
+  const overlay = profileOverlay();
+  const surface = (x: number, z: number, previous: number) =>
+    city.floor(x, z, ground(x, z), previous);
+  let lastProfile: { dx: number; dz: number; grade: number | undefined } | undefined;
   const keys = new Set<string>();
   let yaw = 0,
     pitch = 0,
@@ -115,6 +120,8 @@ export function walker({
   }
   function finish() {
     walking.value = false;
+    overlay.hide();
+    lastProfile = undefined;
     returning = ready = false;
     clear();
     controls.enabled = true;
@@ -162,8 +169,8 @@ export function walker({
   function step(dx: number, dz: number) {
     const x = target.x + dx,
       z = target.z + dz;
-    const h = city.floor(x, z, ground(x, z), target.y);
-    if (h === undefined || Math.abs(h - target.y) > 0.54) return false;
+    const h = surface(x, z, target.y);
+    if (h === undefined || Math.abs(h - target.y) > maxStep) return false;
     target.set(x, h, z);
     return true;
   }
@@ -195,24 +202,42 @@ export function walker({
     const held = (a: string, b: string) => Number(keys.has(a) || keys.has(b));
     const f = forward + held('KeyW', 'ArrowUp') - held('KeyS', 'ArrowDown');
     const s = side + held('KeyD', 'ArrowRight') - held('KeyA', 'ArrowLeft');
-    if ((f || s) && blend === 1) {
-      const length = Math.max(1, Math.hypot(f, s));
+    const input = Math.hypot(f, s);
+    const sin = Math.sin(yaw),
+      cos = Math.cos(yaw);
+    const dirX = input ? (s * cos - f * sin) / input : -sin;
+    const dirZ = input ? (-f * cos - s * sin) / input : -cos;
+    const fromX = target.x,
+      fromZ = target.z;
+    if (input && blend === 1 && !returning) {
+      // Reuse the sample taken at the end of the previous frame unless
+      // the player turned, strafed or reversed.
+      const grade =
+        lastProfile?.dx === dirX && lastProfile.dz === dirZ
+          ? lastProfile.grade
+          : walkProfile(target, dirX, dirZ, surface).grade;
       const sprint = keys.has('ShiftLeft') || keys.has('ShiftRight');
-      let distance = dt * speed.valueAsNumber * (sprint ? 5 / Number(speed.defaultValue) : 1);
+      const base = speed.valueAsNumber * (sprint ? 5 / Number(speed.defaultValue) : 1);
+      let distance = dt * base * paceFactor(grade) * Math.min(input, 1);
       let blocked = false;
       while (distance > 0) {
         const stride = Math.min(0.12, distance);
         distance -= stride;
-        const dx = ((s * Math.cos(yaw) - f * Math.sin(yaw)) * stride) / length;
-        const dz = ((-f * Math.cos(yaw) - s * Math.sin(yaw)) * stride) / length;
+        const dx = dirX * stride,
+          dz = dirZ * stride;
         if (!step(dx, dz) && !(dx && step(dx, 0)) && !(dz && step(0, dz))) blocked = true;
       }
       const note = blocked ? 'Route blocked · Try another direction' : hint();
       if (tip.textContent !== note) tip.textContent = note;
       refresh();
     }
-    const floor = city.floor(target.x, target.z, ground(target.x, target.z), target.y);
+    const floor = surface(target.x, target.z, target.y);
     if (floor !== undefined && Math.abs(floor - target.y) < 1.5) target.y = floor;
+    if (blend === 1 && !returning) {
+      const profile = walkProfile(target, dirX, dirZ, surface);
+      lastProfile = { dx: dirX, dz: dirZ, grade: profile.grade };
+      overlay.show(profile, dt ? Math.hypot(target.x - fromX, target.z - fromZ) / dt : 0);
+    }
     exaggeration.value = MathUtils.lerp(scale, 1, blend);
     const start = new Vector3().setFromSphericalCoords(range, polar, yaw);
     const lift = eyeHeight.valueAsNumber;

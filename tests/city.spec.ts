@@ -37,6 +37,8 @@ for (const touch of [false, true]) {
       await expect(page.locator('#vhr-credit')).toBeVisible();
       await expect(page.locator('#status')).toBeHidden();
       await page.waitForTimeout(1200);
+      await expect(page.locator('#walk-profile')).toBeVisible();
+      await expect(page.locator('#walk-pace')).toHaveText('0.0 m/s');
       await page.screenshot({ path: info.outputPath('street.png') });
       const adjust = page.locator('#walk-adjust');
       const speed = page.getByRole('slider', { name: 'Walking speed' });
@@ -132,6 +134,7 @@ for (const touch of [false, true]) {
       await page.locator('#walk-exit').click();
       await expect(page.locator('#walk')).toHaveAttribute('aria-pressed', 'false');
       await expect(page.locator('#buildings')).toHaveAttribute('aria-pressed', String(!touch));
+      await expect(page.locator('#walk-profile')).toBeHidden();
       await expect(page.locator('#scale')).toHaveValue('3');
       expect(errors).toEqual([]);
       await page.close();

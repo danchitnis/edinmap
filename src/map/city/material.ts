@@ -20,6 +20,7 @@ import {
   underpassStyle,
   timberStyle,
   ballastStyle,
+  settStyle,
   type Buffers,
 } from './geometry.ts';
 import { planShader, surfaceUniforms } from './surfaces.ts';
@@ -131,6 +132,15 @@ const material = new ShaderMaterial({
    vec2 gap=.5-abs(fract(pattern)-.5);
    float joint=1.-min(smoothstep(.0,.04+aa.x,gap.x),smoothstep(.0,.04+aa.y,gap.y));
    c*=1.+(.09*(rand(floor(pattern))-.5)-joint*.28)*(1.-smoothstep(.08,.45,max(aa.x,aa.y)));
+ }
+ if(style==${settStyle}.){
+   vec2 block=uvWall*vec2(6.4,3.6);
+   float aa=max(fwidth(block.x),fwidth(block.y));
+   block.y+=.5*mod(floor(block.x),2.)+.18*rand(vec2(floor(block.x),0.));
+   vec2 edge=abs(fract(block)-.5);
+   float joint=smoothstep(.405,.51+aa,length(max(edge-.31,0.))+.31);
+   c*=1.+(.44*(rand(floor(block))-.5)-joint*.58)*(1.-smoothstep(.25,1.,aa));
+   c*=1.+.08*(rand(floor(pos.xz*60.))-.5)*(1.-smoothstep(2.,16.,dist));
  }
  if(style==${underpassStyle}.){
    float along=abs(uvWall.x);

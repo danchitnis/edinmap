@@ -1,3 +1,4 @@
+import { castleBarriers, castleFloor } from './castle.ts';
 import { bridgeFloor, bernardCell, stationCell } from './dean.ts';
 import { bridgeCell, regent, oldTownFloor, terraceCell, terraceEdges } from './oldTown.ts';
 import { contains, edgePoint, origin, span, tileAt, type Tile, type Edge } from './data.ts';
@@ -44,7 +45,8 @@ export function obstacles(tile: Tile) {
         for (const j of [-1, 1]) circle(30858 + i * 50 + j * 12.5, -14022 + j * 50 - i * 12.5, 30);
     } else insert({ rings }, 0, rings[0]!);
   }
-  for (const e of tile.w) insert({ edge: e }, 4, [e[0], e[1], e[2], e[3]]);
+  const walls = tile.castle ? [...tile.w, ...castleBarriers(tile.castle)] : tile.w;
+  for (const e of walls) insert({ edge: e }, 4, [e[0], e[1], e[2], e[3]]);
   for (const e of tile.p) insert({ edge: e, passage: true }, 15, [e[0], e[1], e[2], e[3]]);
   const decks =
     tile.id === terraceCell ? [...tile.d, ...(tile.boardwalk ?? []), ...terraceEdges] : tile.d;
@@ -64,6 +66,10 @@ export function floorAt(
   const id = tileAt(x, z),
     centre = cells.get(id);
   if (!centre || ground === undefined || ground < -100) return;
+  if (centre.data.castle) {
+    const level = castleFloor(centre.data.castle, x, z);
+    if (level !== undefined) return level;
+  }
   // The last four metres of St Bernard's lie across the cell boundary.
   const deckId = id === bernardCell - 40 ? cells.get(bernardCell)?.data.id : centre.data.id;
   if (deckId !== undefined) {

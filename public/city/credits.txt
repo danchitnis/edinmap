@@ -65,6 +65,12 @@ https://creativecommons.org/licenses/by/3.0/
 The Balmoral · Stuart Caie · CC BY 2.0
 https://commons.wikimedia.org/wiki/File:The_Balmoral.jpg
 https://creativecommons.org/licenses/by/2.0/
+Edinburgh Castle · /city/v1/castle.dat · OpenStreetMap and Phase 5 LiDAR as credited above
+Architectural references from Historic Environment Scotland, SM90130 and
+archived descriptions LB28010, LB48217, LB48218, LB48221, LB48226 and LB48227.
+https://portal.historicenvironment.scot/apex/f?p=1505%3A300%3A%3A%3A%3A%3AVIEWTYPE%2CVIEWREF%3Adesignation%2CSM90130
+https://www.edinburghcastle.scot/see-and-do/tours-guides-and-itineraries/royal-route/
+https://www.edinburghcastle.scot/plan-your-visit/access-guide/
 Edinburgh Castle Exterior · CC0
 https://commons.wikimedia.org/wiki/File:Edinburgh_Castle_Exterior.jpg
 https://creativecommons.org/publicdomain/zero/1.0/
