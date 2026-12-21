@@ -8,6 +8,10 @@ import { inspector } from './inspector.ts';
 import type { Point } from './slope.ts';
 import type { Layer } from './grid.ts';
 import { createStream } from './stream.ts';
+import { addWater, waterSample } from './water.ts';
+import { bridgeFloor } from './city/dean.ts';
+import { transport } from './city/transport.ts';
+import { crossingAt, roadFloor } from './city/forth.ts';
 import { cityLayer } from './city/layer.ts';
 import { walker } from './city/walk.ts';
 import { walking, exaggeration, pivot, slopes, satellite, photoMix } from './terrain.ts';
@@ -104,7 +108,6 @@ export function start() {
   const streetNotice = element('#street-notice');
   async function toggleStreets(enabled: boolean) {
     streetsButton.setAttribute('aria-pressed', String(enabled));
-    element('#osm').hidden = !enabled && layer !== 'dsm' && !walking.value;
     streetNotice.hidden = true;
     try {
       if (enabled && !streetsLayer) {
@@ -166,6 +169,21 @@ export function start() {
     requestAnimationFrame(draw);
   }
 
+  void addWater(scene, refresh, exaggeration, pivot, walking).catch((error: unknown) =>
+    console.warn(error),
+  );
+  const network = transport(scene, refresh);
+  function focusGround(x: number, z: number) {
+    for (const id of city.grades.cells.keys()) {
+      const height = bridgeFloor(id, x, z);
+      if (height !== undefined) return height;
+    }
+    const bridge = crossingAt(x, z);
+    if (bridge) return bridge.height(bridge.along(x, z));
+    const sample = waterSample(x, z);
+    if (sample >= 208) return 0;
+    return z < -7500 ? sample : stream.ground(x, z);
+  }
   const city = cityLayer(scene, refresh, element('#city-notice'));
   const walk = walker({
     camera,
@@ -192,7 +210,8 @@ export function start() {
     lastDraw = 0;
   function draw() {
     scheduled = false;
-    // Refine the orbit pivot when a more detailed bare-earth patch arrives.
+    // Apply look/slider changes before deciding which distant cells are visible.
+    if (walking.value && walk.ready()) walk.frame(true);
     const target = controls.target;
     pivot.value = target.y;
     camera.updateMatrixWorld();
@@ -207,6 +226,7 @@ export function start() {
       if (renderer.getPixelRatio() !== ratio) renderer.setPixelRatio(ratio);
     }
     lastDraw = now;
+    network(target.x, target.z, inWalk ? 1 : controls.getDistance(), enabled, inWalk);
     const cityReady = city.update(
       target.x,
       target.z,
@@ -214,19 +234,30 @@ export function start() {
       enabled,
       inWalk,
       innerWidth < 750 || slow > 12,
+      camera,
     );
     if (main.hasAttribute('data-city') !== enabled) main.toggleAttribute('data-city', enabled);
-    element('#osm').hidden = !enabled && streetsButton.getAttribute('aria-pressed') !== 'true';
-    const ready = stream.update(layer, camera, innerHeight, moving, target, ruler.patches);
-    const ground = stream.ground(target.x, target.z);
+    const ready = stream.update(
+      layer,
+      camera,
+      innerHeight,
+      moving,
+      target,
+      ruler.patches,
+      city.grades,
+    );
+    const ground = focusGround(target.x, target.z);
+    // Refine the orbit pivot when a more detailed bare-earth patch arrives.
     if (!inWalk && ground !== undefined && controls.getDistance() < 5000) {
       camera.position.y += ground - target.y;
       target.y = ground;
     }
-    if (inWalk)
+    if (inWalk && !walk.ready())
       walk.frame(
         cityReady &&
-          (stream.groundCell(target.x, target.z, 5) !== undefined || progress.hidden === true),
+          (roadFloor(target.x, target.z) !== undefined ||
+            stream.groundCell(target.x, target.z, 5) !== undefined ||
+            progress.hidden === true),
       );
     pivot.value = target.y;
     camera.updateMatrixWorld();
@@ -285,7 +316,7 @@ export function start() {
       camera.lookAt(controls.target);
       camera.updateMatrixWorld();
       const fits = [-12500, 12500].every((x) =>
-        [-7500, 7500].every((z) => {
+        [-8900, 7500].every((z) => {
           const p = new Vector3(x, 0, z).project(camera);
           return (
             Math.abs(p.x) < (portrait ? 0.9 : 0.856) &&
@@ -317,12 +348,12 @@ export function start() {
   controls.addEventListener('change', () => {
     const focus = controls.target;
     const dx = MathUtils.clamp(focus.x, -12499, 12499) - focus.x;
-    const dz = MathUtils.clamp(focus.z, -7499, 7499) - focus.z;
+    const dz = MathUtils.clamp(focus.z, -8899, 7499) - focus.z;
     camera.position.x += dx;
     camera.position.z += dz;
     focus.x += dx;
     focus.z += dz;
-    const ground = stream.ground(focus.x, focus.z);
+    const ground = focusGround(focus.x, focus.z);
     if (!walking.value && ground !== undefined && controls.getDistance() < 5000) {
       camera.position.y += ground - focus.y;
       focus.y = ground;
@@ -442,6 +473,16 @@ export function start() {
         element('#' + mode).setAttribute('aria-pressed', String(mode === id));
       refresh();
     };
+  for (const choice of dialog.querySelectorAll<HTMLButtonElement>('[data-view]')) {
+    choice.onclick = () => {
+      const view = choice.dataset.view!;
+      dialog.close();
+      if (walking.value) walk.leave(true);
+      showPanel(false);
+      if ((layer === 'dsm') !== (view === 'satellite')) buildings.click();
+      element('#' + view).click();
+    };
+  }
   const slider = element<HTMLInputElement>('#scale');
   function updateScale() {
     const scale = slider.valueAsNumber;
@@ -534,7 +575,20 @@ export function start() {
   if (location.hash !== '#city') {
     atHome = false;
     controls.target.set(...openingView.target);
-    camera.position.setFromSphericalCoords(openingView.distance, tilt, 0).add(controls.target);
+    let distance: number = openingView.distance;
+    let yaw = 0;
+    if (import.meta.env.PUBLIC_CITY_PILOT === '1' && location.hash.startsWith('#pilot=')) {
+      const [east, north, height, bearing = 0, range = 325] = location.hash
+        .slice(7)
+        .split(',')
+        .map(Number);
+      if (east && north && height !== undefined && Number.isFinite(height)) {
+        controls.target.set(east - 322500, height, 672500 - north);
+        distance = Number.isFinite(range) ? MathUtils.clamp(range, 90, 8500) : 325;
+        if (Number.isFinite(bearing)) yaw = bearing;
+      }
+    }
+    camera.position.setFromSphericalCoords(distance, tilt, yaw).add(controls.target);
     controls.update();
   }
 }

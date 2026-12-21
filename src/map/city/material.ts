@@ -7,13 +7,32 @@ import {
   Mesh,
   ShaderMaterial,
 } from 'three';
+import { visibility, fogShader } from './visibility.ts';
 import { exaggeration, pivot, walking } from '../terrain.ts';
 import { mosaicShader, mosaicUniforms } from '../vhr.ts';
-import { foliageStyle, roofStyle, flatRoofStyle, deckStyle, type Buffers } from './geometry.ts';
+import {
+  foliageStyle,
+  roofStyle,
+  flatRoofStyle,
+  deckStyle,
+  masonryStyle,
+  pavingStyle,
+  underpassStyle,
+  timberStyle,
+  ballastStyle,
+  type Buffers,
+} from './geometry.ts';
 import { planShader, surfaceUniforms } from './surfaces.ts';
 
 const material = new ShaderMaterial({
-  uniforms: { ...mosaicUniforms, ...surfaceUniforms, scaleY: exaggeration, focus: pivot, walking },
+  uniforms: {
+    ...mosaicUniforms,
+    ...surfaceUniforms,
+    scaleY: exaggeration,
+    focus: pivot,
+    walking,
+    visibility,
+  },
   side: DoubleSide,
   vertexShader: `
  ${mosaicShader}
@@ -26,7 +45,10 @@ const material = new ShaderMaterial({
  varying vec3 pos;
  void main(){
    pos=position;
-   pos.y+=(params.x-focus)*(scaleY-1.);
+   // Extend buried wall vertices with the terrain exaggeration on steep
+   // slopes. The eaves and roof keep their true height above the anchor.
+   float base=position.y<params.x-19.9?position.y:params.x;
+   pos.y+=(base-focus)*(scaleY-1.);
    colour=mod(floor(params.y/vec3(65536.,256.,1.)),256.)/255.;
    style=ceil(params.z);
    uvWall=facade;
@@ -72,6 +94,7 @@ const material = new ShaderMaterial({
  ${mosaicShader}
  ${planShader}
  uniform bool walking;
+ ${fogShader}
  varying vec3 colour;
  varying vec2 uvWall;
  flat varying float style;
@@ -100,6 +123,41 @@ const material = new ShaderMaterial({
      c*=1.-.21*row*(1.-smoothstep(.45,1.15,aa.y));
    }
  }
+ if(style==${masonryStyle}. || style==${pavingStyle}.){
+   bool wall=style==${masonryStyle}.;
+   vec2 pattern=wall?vec2(abs(n.x)>abs(n.z)?pos.z:pos.x,pos.y)*vec2(1.09,2.55):pos.xz*vec2(1.3,1.85);
+   pattern.x+=mod(floor(pattern.y),2.)*.5;
+   vec2 aa=max(fwidth(pattern),.002);
+   vec2 gap=.5-abs(fract(pattern)-.5);
+   float joint=1.-min(smoothstep(.0,.04+aa.x,gap.x),smoothstep(.0,.04+aa.y,gap.y));
+   c*=1.+(.09*(rand(floor(pattern))-.5)-joint*.28)*(1.-smoothstep(.08,.45,max(aa.x,aa.y)));
+ }
+ if(style==${underpassStyle}.){
+   float along=abs(uvWall.x);
+   float across=abs(uvWall.y);
+   float grain=rand(floor(pos.xz*53.))-.5;
+   c*=.86+.13*grain+.09*(rand(floor(pos.xz*7.))-.5);
+   float aa=clamp(fwidth(across),.001,.07);
+   float stripe=1.-smoothstep(.009,.012+aa,abs(abs(across-.922)-.025));
+   c=mix(c,vec3(.83,.71,.31),stripe*.87);
+   if(mod(uvWall.x,6.)<2.)c=mix(c,vec3(.87,.86,.8),1.-smoothstep(.012,.015+aa,across));
+   c*=.61+.39*smoothstep(6.,14.,along);
+ }
+ if(style==${ballastStyle}.){
+    vec2 aa=max(fwidth(uvWall),vec2(.001));
+    float x=abs(uvWall.y);
+    float tie=abs(fract(uvWall.x/.62)-.5)*.62;
+    float sleeper=(1.-smoothstep(.11,.11+aa.x,tie))*(1.-smoothstep(1.24,1.24+aa.y,x));
+    float rail=1.-smoothstep(.045,.045+aa.y,abs(x-.754));
+    float near=1.-smoothstep(.08,.44,aa.x);
+    c+=.21*near*(rand(floor(uvWall*22.))-.5);
+    c=mix(c,vec3(.23,.2,.18),sleeper*near);
+    c=mix(c,vec3(.74,.73,.69),rail*(1.-smoothstep(.15,.65,aa.y)));
+ }
+ if(style==${timberStyle}.){
+   float grain=rand(floor(uvWall*vec2(7.,43.)))-.5;
+   c*=.9+.22*grain-.28*(1.-smoothstep(.0,.055,fract(uvWall.x*6.)));
+ }
  if(style==${deckStyle}.){
    vec4 road=streetPlan(pos.xz);
    c=mix(c,road.rgb,road.a);
@@ -117,11 +175,13 @@ const material = new ShaderMaterial({
    c*=1.+(.27*(cluster-.5)+.32*(leaves-.5))*(1.-smoothstep(25.,150.,dist));
  }
  if(style>.5 && dist<550.){
-   bool shop=abs(style-8.)<.3||style>9.5;
-   bool arch=abs(style-9.)<.3;
-   bool modern=abs(style-4.)<.3||shop;
-   float w=modern?2.1:(style>2.5?3.45:2.9);
-   float h=style>5.5?3.95:3.25;
+   bool mappedDoors=style>=20.;
+   float facadeKind=mappedDoors?style-20.:style;
+   bool shop=abs(facadeKind-8.)<.3||facadeKind>9.5;
+   bool arch=abs(facadeKind-9.)<.3;
+   bool modern=abs(facadeKind-4.)<.3||shop;
+   float w=modern?2.1:(facadeKind>2.5?3.45:2.9);
+   float h=facadeKind>5.5?3.95:3.25;
    vec2 grid=uvWall/vec2(w,h);
    vec2 local=fract(grid);
    vec2 pane=abs(local-.5);
@@ -131,11 +191,11 @@ const material = new ShaderMaterial({
    stone.x+=mod(floor(stone.y),2.)*.5;
    c+=.047*(rand(floor(stone))-.5);
    c*=.94+.06*smoothstep(0.,.065,min(fract(stone.x),fract(stone.y)));
-   bool door=cell.y==0. && mod(cell.x,5.)==1.;
+   bool door=!mappedDoors && cell.y==0. && mod(cell.x,5.)==1.;
    if(door)pane.y=local.y*.34;
    float width=modern?.412:arch?.308:.19;
    if(arch && local.y>.58)pane.y+=pow(pane.x,2.)*1.8;
-   if((style<4.6||style>5.5)&&uvWall.y>-.03){
+   if((facadeKind<4.6||facadeKind>5.5)&&uvWall.y>-.03){
      if(pane.x<width+.052&&pane.y<.291)c*=1.14;
      if(pane.x<width+.018&&pane.y<.26){
        c=vec3(.19,.19,.18);
@@ -166,7 +226,7 @@ const material = new ShaderMaterial({
    c=mix(c,colour,smoothstep(130.,350.,dist));
  }
  c*=light;
- if(walking)c=mix(c,vec3(.75,.81,.84),smoothstep(75.,490.,dist));
+ if(walking)c=walkFog(c,dist);
  gl_FragColor=vec4(c,1.);
  }`,
 });
@@ -178,5 +238,37 @@ export function mesh({ positions, attributes }: Buffers) {
   g.setAttribute('facade', new InterleavedBufferAttribute(data, 2, 3));
   const obj = new Mesh(g, material);
   obj.frustumCulled = false;
+  return obj;
+}
+
+const skylineMaterial = new ShaderMaterial({
+  uniforms: { visibility },
+  side: DoubleSide,
+  vertexShader: `
+    attribute float packedColour;
+    varying vec3 pos, colour;
+    void main(){
+      pos=(modelMatrix*vec4(position,1.)).xyz;
+      colour=mod(floor(packedColour/vec3(1024.,32.,1.)),32.)/31.;
+      gl_Position=projectionMatrix*viewMatrix*vec4(pos,1.);
+    }`,
+  fragmentShader: `
+    ${fogShader}
+    varying vec3 pos, colour;
+    void main(){
+      vec3 n=normalize(cross(dFdx(pos),dFdy(pos)));
+      float light=.69+.4*max(0.,dot(n,normalize(vec3(-.68,.73,.52))))+.11*n.y;
+      gl_FragColor=vec4(walkFog(colour*light,length(cameraPosition-pos)),1.);
+    }`,
+});
+
+export function skylineMesh(vertices: Int16Array, x: number, z: number) {
+  const g = new BufferGeometry();
+  const data = new InterleavedBuffer(vertices, 4);
+  g.setAttribute('position', new InterleavedBufferAttribute(data, 3, 0));
+  g.setAttribute('packedColour', new InterleavedBufferAttribute(data, 1, 3));
+  const obj = new Mesh(g, skylineMaterial);
+  obj.position.set(x, 0, z);
+  obj.scale.setScalar(0.1);
   return obj;
 }

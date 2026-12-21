@@ -2,6 +2,7 @@
 import '@fontsource-variable/manrope/index.css';
 import '@fontsource/ibm-plex-mono/latin-400.css';
 import '../styles/main.css';
+import { visibility } from '../map/city/visibility';
 import { openingView } from '../map/view';
 
 const appName = 'Edinburgh Map';
@@ -138,7 +139,7 @@ const icons = {
             aria-controls="walk-settings"
             aria-expanded="false"
           >
-            Speed &amp; height
+            Walk settings
             <svg class="chevron" aria-hidden="true">
               <use href="#i-down" />
             </svg>
@@ -154,6 +155,22 @@ const icons = {
               <span id="walk-height-value"></span>
             </div>
             <input type="range" id="walk-height" min="0.8" max="2.5" step="0.01" value="1.68" />
+            <div class="heading">
+              <label for="walk-visibility">Visibility</label>
+              <span id="walk-visibility-value"></span>
+            </div>
+            <input
+              type="range"
+              id="walk-visibility"
+              min="200"
+              max="10000"
+              step="100"
+              value={visibility.value}
+              aria-describedby="walk-visibility-help"
+            />
+            <div id="walk-visibility-help">
+              Move right for less fog. Longer views load more data.
+            </div>
             <button id="walk-reset">
               <svg aria-hidden="true">
                 <use href="#i-reset" />
@@ -358,7 +375,7 @@ const icons = {
         <a id="city-credit" href="/city/credits.txt" target="_blank">
           3D sources
         </a>
-        <div id="osm" hidden>
+        <div id="osm">
           <a href="https://openfreemap.org/" target="_blank" rel="noopener">
             OpenFreeMap
           </a>{' '}
@@ -386,82 +403,92 @@ const icons = {
           <use href="#i-close" />
         </svg>
       </button>
-      <p class="eyebrow">{appName} · 25 × 15 km</p>
-      <h2 id="about-title">Explore the landscape</h2>
-      <p>
-        The map opens in 3D with streets and names over the ground slope heatmap. Colours show the
-        steepest slope in any direction. Zoom in for half-metre contours and slopes calculated over
-        10 m. Open <b>Layers</b> to hide streets, add buildings and trees, adjust terrain scale or
-        switch to elevation or satellite imagery.
-      </p>
-      <p>
-        Choose <b>Measure</b> in any view. Tap a start point and an end point anywhere on the
-        ground, including off-road. The percentage is the average slope from A to B. A 50 cm climb
-        over 10 m is +5%. <b>Reverse</b> swaps the points. Tap again to start a new line or choose{' '}
-        <b>Done</b> to finish.
-      </p>
-      <p>
-        Measurements use true ground heights from the 50 cm grid. The profile uses a coarser grid
-        over longer distances. The ground can differ from the walking surface on bridges, steps and
-        underpasses.
-      </p>
-      <p>
-        Choose the walking icon to descend near the map centre. Use WASD, arrow keys or the touch
-        pad to move. Drag to look around. Open Speed &amp; height to adjust your pace and eye level.
-        Hold Shift to move faster. Press Q to lower your view or E to raise it. Zoom out or select
-        Back to map to restore the aerial layers. Buildings, trees and crossings are estimates and
-        may differ from current conditions.
-      </p>
-      <dl>
-        <dt>Rotate and tilt</dt>
-        <dd>
-          Right-drag or Ctrl + drag. On touchscreens, twist two fingers or slide both vertically.
-        </dd>
-        <dt>Pan</dt>
-        <dd>Drag with one finger or the left mouse button, or use the arrow keys.</dd>
-        <dt>Zoom</dt>
-        <dd>Scroll, pinch, double-click, double-tap, or press + or −.</dd>
-        <dt>Reset</dt>
-        <dd>
-          Select the compass for north, 2D or 3D to change perspective, or Home for the full area.
-        </dd>
-      </dl>
-      <p>
-        Satellite switches from{' '}
-        <a href="https://registry.opendata.aws/sentinel-2-l2a-cogs/">Sentinel-2</a>
-        (16 May 2025, 10 m pixels) to the{' '}
-        <a href="https://land.copernicus.eu/en/products/european-image-mosaic/very-high-resolution-image-mosaic-2021-true-colour-2m">
-          2021 European mosaic
-        </a>
-        (2 m pixels) as you zoom in. The close view and 3D materials are generated using European
-        Union’s Copernicus Land Monitoring Service information. Tree outlines and ground colours are
-        estimates. Heights come from the 2020–21 LiDAR survey. Blank areas have no valid samples.
-        LiDAR streams directly from the{' '}
-        <a href="https://registry.opendata.aws/scottish-lidar/" target="_blank" rel="noopener">
-          public archive
-        </a>{' '}
-        and stays in memory only while this page is open.
-      </p>
-      <div class="credits">
-        <a href="/city/credits.txt" target="_blank">
-          3D data, licences and model references
-        </a>{' '}
-        · © OpenStreetMap contributors, City of Edinburgh Council, WRI and Meta.
-        <br />
-        <a href="https://www.data.gov.uk/dataset/78daa005-99d9-4f9f-ac0a-29dd52c59d66/lidar-for-scotland-phase-5-dtm">
-          Terrain
-        </a>{' '}
-        · Crown copyright Scottish Government and Fugro (2021).
-        <br />
-        <a href="https://www.data.gov.uk/dataset/064854dd-f237-4633-8b83-c419c9c34777/lidar-for-scotland-phase-5-dsm">
-          Surface
-        </a>{' '}
-        · Crown copyright Scottish Government and Fugro (2020).
-        <br />
-        <a href="https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/">
-          Open Government Licence v3.0
-        </a>
+      <p class="eyebrow">{appName}</p>
+      <h2 id="about-title">Choose a map view</h2>
+      <div class="map-views">
+        {[
+          [
+            'slope-view',
+            'slope',
+            'Slope',
+            'Spot steep streets and measure the gradient between two points.',
+          ],
+          [
+            'elevation',
+            'terrain',
+            'Terrain',
+            'Explore hills and valleys with colour-coded heights and contours.',
+          ],
+          [
+            'satellite',
+            'buildings',
+            'Buildings & walk',
+            'Explore the 3D city. Select the walking icon for a street-level view.',
+          ],
+        ].map(([view, preview, title, description]) => (
+          <button data-view={view}>
+            <img
+              src={'/views/' + preview + '.jpg'}
+              width="480"
+              height="320"
+              alt=""
+              loading="lazy"
+            />
+            <span>
+              <strong>{title}</strong>
+              {description}
+            </span>
+            <svg aria-hidden="true">
+              <use href="#i-down" />
+            </svg>
+          </button>
+        ))}
       </div>
+      <details>
+        <summary>Map data and credits</summary>
+        <p>
+          Measure uses surveyed ground heights. Buildings, bridges and the northern bridge landings
+          are reconstructions.
+        </p>
+        <p>
+          Satellite switches from{' '}
+          <a href="https://registry.opendata.aws/sentinel-2-l2a-cogs/">Sentinel-2</a>
+          (16 May 2025, 10 m pixels) to the{' '}
+          <a href="https://land.copernicus.eu/en/products/european-image-mosaic/very-high-resolution-image-mosaic-2021-true-colour-2m">
+            2021 European mosaic
+          </a>
+          (2 m pixels) as you zoom in. The close view and 3D materials are generated using European
+          Union’s Copernicus Land Monitoring Service information. Building shapes combine the
+          2020–21 LiDAR survey with OpenStreetMap. Roofs, windows, doors, tree crowns and road
+          markings are estimates. Blank areas have no valid samples. LiDAR streams directly from the{' '}
+          <a href="https://registry.opendata.aws/scottish-lidar/" target="_blank" rel="noopener">
+            public archive
+          </a>{' '}
+          and stays in memory only while this page is open.
+        </p>
+        <div class="credits">
+          <a href="/city/credits.txt" target="_blank">
+            3D data, licences and model references
+          </a>{' '}
+          · © OpenStreetMap contributors, WRI and Meta.
+          <br />
+          Copyright City of Edinburgh Council, contains Ordnance Survey data © Crown copyright and database right 2026
+          <br />
+          <a href="https://www.data.gov.uk/dataset/78daa005-99d9-4f9f-ac0a-29dd52c59d66/lidar-for-scotland-phase-5-dtm">
+            Terrain
+          </a>{' '}
+          · Crown copyright Scottish Government and Fugro (2021).
+          <br />
+          <a href="https://www.data.gov.uk/dataset/064854dd-f237-4633-8b83-c419c9c34777/lidar-for-scotland-phase-5-dsm">
+            Surface
+          </a>{' '}
+          · Crown copyright Scottish Government and Fugro (2020).
+          <br />
+          <a href="https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/">
+            Open Government Licence v3.0
+          </a>
+        </div>
+      </details>
     </dialog>
     <script>
       import { start } from '../map/app';

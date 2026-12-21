@@ -117,6 +117,16 @@ function drawCell(
   for (const { w, path } of roads) stroke(path, w + 0.42, '#d1c9ba');
   for (const { w, path } of roads) stroke(path, w + 0.12, '#373a3d');
   for (const { w, path, surface } of roads) stroke(path, w, palette[surface]);
+  // Adopted road boundaries refine estimated widths on steep streets.
+  for (const category of ['verge', 'pavement', 'carriageway']) {
+    for (const { kind, surface, path } of paths) {
+      if (kind !== category) continue;
+      ctx.fillStyle = kind === 'pavement' && surface === 'tar' ? '#777a79' : palette[surface];
+      ctx.fill(path, 'evenodd');
+    }
+  }
+  ctx.setLineDash([0.6, 0.5]);
+  for (const { kind, path } of paths) if (kind === 'bay') stroke(path, 0.11, '#dddcd0');
   // Use only tagged lane counts and marked zebra crossings.
   ctx.lineCap = 'butt';
   ctx.setLineDash([2, 4]);
@@ -127,6 +137,27 @@ function drawCell(
   for (const { kind, w, path } of paths)
     if (kind === 'zebra') stroke(path, Math.max(2.4, w), '#e6e4dc');
   ctx.setLineDash([]);
+  // These are paint and flush rails. No change to the ground or obstacle grid.
+  for (const { kind, path, w } of paths) {
+    if (kind === 'kerb') stroke(path, w, '#b7b2a8');
+    if (kind === 'single') stroke(path, 0.11, '#d5b954');
+    if (kind === 'double') {
+      stroke(path, 0.33, '#d5b954');
+      stroke(path, 0.11, palette.tar);
+    }
+    if (kind === 'cross') {
+      ctx.setLineDash([0.26, 0.48]);
+      stroke(path, w + 0.28, '#ebe8db');
+      stroke(path, w, palette.tar);
+      ctx.setLineDash([]);
+    }
+    if (kind === 'rail') {
+      stroke(path, 1.65, '#393939');
+      stroke(path, 1.52, '#b5b4ae');
+      stroke(path, 1.36, '#343637');
+      stroke(path, 1.26, '#777777');
+    }
+  }
 }
 
 function brush(textureSlot: typeof plan, area: typeof planArea) {

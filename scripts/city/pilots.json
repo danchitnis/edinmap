@@ -1,0 +1,32 @@
+[
+  {
+    "name": "Liberton",
+    "east": 327500,
+    "north": 669500,
+    "height": 108
+  },
+  {
+    "name": "Old Town",
+    "east": 325770,
+    "north": 673588,
+    "height": 88
+  },
+  {
+    "name": "New Town",
+    "east": 325240,
+    "north": 674140,
+    "height": 70
+  },
+  {
+    "name": "Leith",
+    "east": 326950,
+    "north": 676620,
+    "height": 6
+  },
+  {
+    "name": "Morningside",
+    "east": 324600,
+    "north": 670700,
+    "height": 95
+  }
+]

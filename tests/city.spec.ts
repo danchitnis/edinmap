@@ -16,7 +16,7 @@ for (const touch of [false, true]) {
       });
       const assets: string[] = [];
       page.on('request', (r) => {
-        if (r.url().includes('/city/v1')) assets.push(r.url());
+        if (r.url().includes('/city/v1/') && !r.url().endsWith('/water.dat')) assets.push(r.url());
       });
       await page.goto('/');
       await expect(page.locator('#status')).toBeHidden();
@@ -41,16 +41,24 @@ for (const touch of [false, true]) {
       const adjust = page.locator('#walk-adjust');
       const speed = page.getByRole('slider', { name: 'Walking speed' });
       const height = page.getByRole('slider', { name: 'Eye height' });
+      const visibility = page.getByRole('slider', { name: 'Visibility' });
       if (touch) await adjust.tap();
       else await adjust.click();
       await expect(speed).toHaveValue('2.6');
       await expect(height).toHaveValue('1.68');
+      await expect(visibility).toHaveAttribute('aria-valuetext', '500 m');
       if (touch) {
+        await visibility.tap({ position: { x: 120, y: 19 } });
+        expect(Number(await visibility.inputValue())).toBeGreaterThan(2000);
         await speed.tap({ position: { x: 18, y: 19 } });
         await height.tap({ position: { x: 210, y: 19 } });
         expect(Number(await speed.inputValue())).toBeLessThan(2.6);
         expect(Number(await height.inputValue())).toBeGreaterThan(1.68);
       } else {
+        await visibility.press('Home');
+        await expect(visibility).toHaveAttribute('aria-valuetext', '200 m');
+        await visibility.press('ArrowRight');
+        await expect(visibility).toHaveValue('300');
         await speed.press('ArrowRight');
         await expect(speed).toHaveAttribute('aria-valuetext', '2.7 m/s');
         await height.press('Home');
@@ -70,6 +78,7 @@ for (const touch of [false, true]) {
       await page.locator('#walk-reset').click();
       await expect(speed).toHaveValue('2.6');
       await expect(height).toHaveValue('1.68');
+      await expect(visibility).toHaveAttribute('aria-valuetext', '500 m');
       await adjust.click();
       await expect(page.locator('#walk-settings')).toBeHidden();
       if (process.env['CITY_BENCHMARK'] && !touch) {

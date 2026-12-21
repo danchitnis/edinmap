@@ -1,6 +1,7 @@
 import { MathUtils, Vector3, type PerspectiveCamera } from 'three';
 import type { MapControls } from 'three/addons/controls/MapControls.js';
 import { exaggeration, walking } from '../terrain.ts';
+import { visibility } from './visibility.ts';
 import type { cityLayer } from './layer.ts';
 
 type Options = {
@@ -30,6 +31,8 @@ export function walker({
   const settings = document.querySelector<HTMLElement>('#walk-settings')!;
   const speed = document.querySelector<HTMLInputElement>('#walk-speed')!;
   const eyeHeight = document.querySelector<HTMLInputElement>('#walk-height')!;
+  const distance = document.querySelector<HTMLInputElement>('#walk-visibility')!;
+  const sliders = [speed, eyeHeight, distance];
   const main = document.querySelector('main')!;
   const target = controls.target;
   const keys = new Set<string>();
@@ -53,9 +56,17 @@ export function walker({
     adjust.setAttribute('aria-expanded', String(open));
   }
   function updateSettings() {
-    for (const input of [speed, eyeHeight]) {
+    visibility.value = distance.valueAsNumber;
+    for (const input of sliders) {
       const value = input.valueAsNumber;
-      const label = input === speed ? value.toFixed(1) + ' m/s' : value.toFixed(2) + ' m';
+      const label =
+        input === speed
+          ? value.toFixed(1) + ' m/s'
+          : input === eyeHeight
+            ? value.toFixed(2) + ' m'
+            : value >= 1000
+              ? value / 1000 + ' km'
+              : value + ' m';
       const fill = (value - Number(input.min)) / (Number(input.max) - Number(input.min));
       input.style.setProperty('--fill', fill * 100 + '%');
       input.setAttribute('aria-valuetext', label);
@@ -66,8 +77,7 @@ export function walker({
   adjust.onclick = () => showSettings(settings.hidden === true);
   settings.oninput = updateSettings;
   document.querySelector('#walk-reset')!.addEventListener('click', () => {
-    speed.value = speed.defaultValue;
-    eyeHeight.value = eyeHeight.defaultValue;
+    for (const input of sliders) input.value = input.defaultValue;
     updateSettings();
   });
   updateSettings();
@@ -171,6 +181,7 @@ export function walker({
       }
       transition = now;
       ready = true;
+      refresh();
       tip.textContent = hint();
     }
     const dt = Math.min(0.08, (now - (previous || now)) / 1000);
@@ -212,7 +223,7 @@ export function walker({
     camera.rotation.set(MathUtils.lerp(polar - Math.PI / 2, pitch, blend), yaw, 0);
     camera.fov = 32 + 39 * blend;
     camera.near = blend > 0.3 ? 0.05 : 2;
-    camera.far = blend > 0.95 ? 1600 : 160000;
+    camera.far = blend > 0.95 ? Math.max(1600, visibility.value + 500) : 160000;
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
     if (t < 1) refresh();
@@ -348,6 +359,7 @@ export function walker({
       yaw = 0;
       refresh();
     },
+    ready: () => ready,
     heading: () => yaw,
   };
 }

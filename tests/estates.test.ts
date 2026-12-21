@@ -1,0 +1,98 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { readFileSync } from 'node:fs';
+import { decode, type Tile } from '../src/map/city/data.ts';
+import { fittedHeight, gradePatch, prepareGrade } from '../src/map/city/grades.ts';
+import { bounds, patchAt, rasterWindow } from '../src/map/grid.ts';
+
+await test('The grade fades to the original ground and keeps the terrain samples for Measure', () => {
+  const patch = patchAt('dtm', 36, 10, 5)!;
+  const { x, z } = bounds(patch);
+  const { left, right, top, bottom } = rasterWindow(patch);
+  const samples = new Float32Array((right - left) * (bottom - top)).fill(109);
+  const node = 10000 * 128 + 100;
+  const tile: Tile = {
+    v: 1,
+    b: [],
+    p: [],
+    t: [],
+    w: [],
+    d: [],
+    land: new Uint8Array(),
+    g: [
+      [0, node, node],
+      [251, node, node],
+    ],
+  };
+  prepareGrade(tile, { x, z });
+  const grade = tile.grade!;
+  assert.equal(fittedHeight(grade, x + 2.5, z, 109), 100);
+  assert.equal(fittedHeight(grade, x + 3.75, z, 109), 104.5);
+  assert.equal(fittedHeight(grade, x + 5, z, 109), 109);
+  assert.equal(fittedHeight(grade, x, z, -9999), -9999);
+  const map = new Map([[0, grade]]);
+  const display = gradePatch({ patch, samples }, map);
+  assert.notEqual(display, samples);
+  assert.equal(Math.min(...display), 100);
+  assert.ok(samples.every((h) => h === 109));
+  assert.equal(gradePatch({ patch, samples }, new Map()), samples);
+  assert.equal(gradePatch({ patch: { ...patch, layer: 'dsm' }, samples }, map), samples);
+});
+
+async function load(id: number) {
+  return decode(new Response(readFileSync('public/city/v1/' + id + '.bin')), id);
+}
+await test('Lochiel Avenue keeps the uphill grade without the old construction ridge', async () => {
+  const t = await load(827);
+  const grid = t.grade!;
+  assert.ok(grid);
+  const line = [
+    [327159.27, 667357.77],
+    [327154.79, 667410.26],
+    [327151.5, 667414.16],
+    [327148.3, 667468.38],
+    [327146.03, 667477.95],
+  ];
+  const h: number[] = [];
+  for (let i = 1; i < line.length; i++) {
+    const [x, y] = line[i - 1] as [number, number],
+      [u, v] = line[i] as [number, number];
+    const n = Math.ceil(Math.hypot(u - x, v - y) * 2);
+    for (let k = 0; k < n; k++) {
+      const east = x + ((u - x) * k) / n,
+        north = y + ((v - y) * k) / n;
+      h.push(
+        fittedHeight(
+          grid,
+          east - 322500,
+          672500 - north,
+          north > 667425 && north < 667465 ? 135.7 : 130,
+        ),
+      );
+    }
+  }
+  const rise = h.at(-1)! - h[0]!;
+  assert.ok(rise > 4 && rise < 6);
+  for (let i = 8; i < h.length; i++) assert.ok(Math.abs(h[i]! - h[i - 8]!) < 0.48);
+  const house = t.b.find((b) => b[0] === 2863608200)!;
+  assert.ok(Math.abs(house[1] / 10 - fittedHeight(grid, 4640.3, 5042.5, 134.4)) < 0.15);
+});
+
+await test('Neighbouring estate grids share every border and leave the castle alone', async () => {
+  const { cells, areas } = JSON.parse(readFileSync('public/city/v1/estates.json', 'utf8')) as {
+    cells: number[];
+    areas: { streets: string[] }[];
+  };
+  assert.ok(areas.some((a) => a.streets.includes('Lochiel Avenue')));
+  assert.ok(!(await load(424)).grade);
+  const grids = new Map<number, Int32Array>();
+  for (const id of cells) grids.set(id, (await load(id)).grade!.nodes);
+  for (const [id, g] of grids) {
+    const east = grids.get(id + 1),
+      south = grids.get(id + 40);
+    for (let k = 0; k <= 250; k++) {
+      if (id % 40 !== 39) assert.equal(g[251 * k + 250], east?.[251 * k] ?? 0);
+      if (id < 920) assert.equal(g[251 * 250 + k], south?.[k] ?? 0);
+    }
+  }
+});

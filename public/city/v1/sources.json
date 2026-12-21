@@ -1,0 +1,2720 @@
+{
+  "bounds27700": [
+    310000,
+    665000,
+    335000,
+    680000
+  ],
+  "credits": "../credits.txt",
+  "files": {
+    "0311332330.tif": {
+      "bytes": 67299901,
+      "cachedUTC": "2026-12-21T02:01:29+00:00",
+      "license": "CC-BY-4.0",
+      "sha256": "041e527a2c302e6c17be01e1b9e3b53bcb6b8e8696f586e5aa248c4260338dc0",
+      "url": "https://dataforgood-fb-data.s3.amazonaws.com/forests/v2/global/dinov3_global_chm_v2_ml3/chm/0311332330.tif"
+    },
+    "0311332331.tif": {
+      "bytes": 13354583,
+      "cachedUTC": "2026-12-21T02:01:06+00:00",
+      "license": "CC-BY-4.0",
+      "sha256": "4519060f48cecbab59b681a8aa685db9f18eefd26e5b138d56cc86dd7de1cdb5",
+      "url": "https://dataforgood-fb-data.s3.amazonaws.com/forests/v2/global/dinov3_global_chm_v2_ml3/chm/0311332331.tif"
+    },
+    "0311332332.tif": {
+      "bytes": 80042848,
+      "cachedUTC": "2026-12-21T02:01:40+00:00",
+      "license": "CC-BY-4.0",
+      "sha256": "871dae8d396297ef32db15385e71899a2aa629ae80d66c6a197cc030a3f9adcc",
+      "url": "https://dataforgood-fb-data.s3.amazonaws.com/forests/v2/global/dinov3_global_chm_v2_ml3/chm/0311332332.tif"
+    },
+    "0311332333.tif": {
+      "bytes": 73698229,
+      "cachedUTC": "2026-12-21T02:01:15+00:00",
+      "license": "CC-BY-4.0",
+      "sha256": "6aedc1ce3c48886954f5594774d79a75dfa1e66d89f4eb0ac657736dfa579e5a",
+      "url": "https://dataforgood-fb-data.s3.amazonaws.com/forests/v2/global/dinov3_global_chm_v2_ml3/chm/0311332333.tif"
+    },
+    "NT1065_4PPM_LAS_PHASE5.laz": {
+      "bytes": 37583608,
+      "cachedUTC": "2026-12-21T02:07:34+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "3e8840e8cab681eecc4ff641e28ce41da347216b206ecb3f5e6d43b44b159f7d",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT1065_4PPM_LAS_PHASE5.laz"
+    },
+    "NT1066_4PPM_LAS_PHASE5.laz": {
+      "bytes": 37095510,
+      "cachedUTC": "2026-12-21T02:07:39+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "87ca71ac84de33bcf70ae4b22a6b5d8f1bde7890b0e89c4004e3051cd2ebda8e",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT1066_4PPM_LAS_PHASE5.laz"
+    },
+    "NT1067_4PPM_LAS_PHASE5.laz": {
+      "bytes": 37557392,
+      "cachedUTC": "2026-12-21T02:07:47+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "c8ced10ac1430cb324f6d984b9a173a2ff3d36411767d46612630c657986c7a3",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT1067_4PPM_LAS_PHASE5.laz"
+    },
+    "NT1068_4PPM_LAS_PHASE5.laz": {
+      "bytes": 37229820,
+      "cachedUTC": "2026-12-21T02:07:46+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "0ed394720750bd2bdc86662a222e91c96c03b11baf27d265e1817ca5788d16f1",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT1068_4PPM_LAS_PHASE5.laz"
+    },
+    "NT1069_4PPM_LAS_PHASE5.laz": {
+      "bytes": 38173831,
+      "cachedUTC": "2026-12-21T02:07:37+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "6692b5f747c9c4632ed4c4f4b757069806d2b25c9b73ee0de47a49dc2ec6b577",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT1069_4PPM_LAS_PHASE5.laz"
+    },
+    "NT1070_4PPM_LAS_PHASE5.laz": {
+      "bytes": 39689931,
+      "cachedUTC": "2026-12-21T02:07:44+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "ed24a6d9b63cb80b379745cfda6a1a523746e636c85a3f2bd44b098f76979877",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT1070_4PPM_LAS_PHASE5.laz"
+    },
+    "NT1071_4PPM_LAS_PHASE5.laz": {
+      "bytes": 36810697,
+      "cachedUTC": "2026-12-21T02:07:41+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "5e77a19570dd86df93b472a589fda19b45de060949bad6d8343938971085f353",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT1071_4PPM_LAS_PHASE5.laz"
+    },
+    "NT1072_4PPM_LAS_PHASE5.laz": {
+      "bytes": 36956944,
+      "cachedUTC": "2026-12-21T02:07:44+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "1d118bafa4e29f8ae4eeeb2a36c53f37d5199e710e4f8723401ddde7caa2aeec",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT1072_4PPM_LAS_PHASE5.laz"
+    },
+    "NT1073_4PPM_LAS_PHASE5.laz": {
+      "bytes": 36640939,
+      "cachedUTC": "2026-12-21T02:07:52+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "610db4bffb4228a12f8a3fdda392a2da5904447d06b48226a4aa725a5c987a44",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT1073_4PPM_LAS_PHASE5.laz"
+    },
+    "NT1074_4PPM_LAS_PHASE5.laz": {
+      "bytes": 36950669,
+      "cachedUTC": "2026-12-21T02:07:53+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "45148554cc33915cd5b6d1b013d5ebd606a9841a1893ac53eb7810a673ea78c3",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT1074_4PPM_LAS_PHASE5.laz"
+    },
+    "NT1075_4PPM_LAS_PHASE5.laz": {
+      "bytes": 38532507,
+      "cachedUTC": "2026-12-21T02:07:48+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "d023a020635c2fb6a47404373f16ce865090794636a503b9d1237e8b83272763",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT1075_4PPM_LAS_PHASE5.laz"
+    },
+    "NT1076_4PPM_LAS_PHASE5.laz": {
+      "bytes": 37516785,
+      "cachedUTC": "2026-12-21T02:07:50+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "2d6dcfe10cba6812d433dddf977afb3ab8286e518316fd437314d71b30d978d9",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT1076_4PPM_LAS_PHASE5.laz"
+    },
+    "NT1077_4PPM_LAS_PHASE5.laz": {
+      "bytes": 38407177,
+      "cachedUTC": "2026-12-21T02:07:51+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "ee6fbe074760423e07d72c1fe129735be468ab40f476ada277902445184919f5",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT1077_4PPM_LAS_PHASE5.laz"
+    },
+    "NT1078_4PPM_LAS_PHASE5.laz": {
+      "bytes": 37954858,
+      "cachedUTC": "2026-12-21T02:07:53+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "168efb11c728c1a0510af6bac817688a9a66fdcd738b3de5d214708906188750",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT1078_4PPM_LAS_PHASE5.laz"
+    },
+    "NT1079_4PPM_LAS_PHASE5.laz": {
+      "bytes": 29070925,
+      "cachedUTC": "2026-12-21T02:07:51+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "a0221dc0187eeefa1693d583b034b9ffa97f67df8597e7ed9c7f54c5f0e9c8dc",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT1079_4PPM_LAS_PHASE5.laz"
+    },
+    "NT1165_4PPM_LAS_PHASE5.laz": {
+      "bytes": 37805156,
+      "cachedUTC": "2026-12-21T02:07:24+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "eba89ebc0fee2acc5467de4ea756f41ffdd03b789ba9453c17e5637d1e4ca583",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT1165_4PPM_LAS_PHASE5.laz"
+    },
+    "NT1166_4PPM_LAS_PHASE5.laz": {
+      "bytes": 38801612,
+      "cachedUTC": "2026-12-21T02:07:26+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "dd151cdb2e087daf2c149c0e128675b59bfee4d17303083bed60d0e09981b914",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT1166_4PPM_LAS_PHASE5.laz"
+    },
+    "NT1167_4PPM_LAS_PHASE5.laz": {
+      "bytes": 37707406,
+      "cachedUTC": "2026-12-21T02:07:20+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "2306450902efa9c6659d62f39b34d9a05e086b4a8138d63b7bc3d9c1a1c625ab",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT1167_4PPM_LAS_PHASE5.laz"
+    },
+    "NT1168_4PPM_LAS_PHASE5.laz": {
+      "bytes": 37527376,
+      "cachedUTC": "2026-12-21T02:07:35+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "090ab611b950ff988e8e47653d0f2c6e58e1a2278e90268bc01dd0630aa2a03b",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT1168_4PPM_LAS_PHASE5.laz"
+    },
+    "NT1169_4PPM_LAS_PHASE5.laz": {
+      "bytes": 37076684,
+      "cachedUTC": "2026-12-21T02:07:22+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "6baff4592a338f3ddd437156b2531c775bfd6dbd9c65d01b6aede24fedd787d4",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT1169_4PPM_LAS_PHASE5.laz"
+    },
+    "NT1170_4PPM_LAS_PHASE5.laz": {
+      "bytes": 38428358,
+      "cachedUTC": "2026-12-21T02:07:25+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "fbc2938310f8fd47684c9dbdb7d0aa16b67455f29228b24657af47188756e456",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT1170_4PPM_LAS_PHASE5.laz"
+    },
+    "NT1171_4PPM_LAS_PHASE5.laz": {
+      "bytes": 37933172,
+      "cachedUTC": "2026-12-21T02:07:28+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "42e3aecfb4cbbaf96940ddf3322414dcbde2505d38b3521b274adc53d90159e7",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT1171_4PPM_LAS_PHASE5.laz"
+    },
+    "NT1172_4PPM_LAS_PHASE5.laz": {
+      "bytes": 36180101,
+      "cachedUTC": "2026-12-21T02:07:29+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "eb1e29ae6e5b88f85911713bfe44cb67a39c01588c8aa9979acdfd1b00aa0492",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT1172_4PPM_LAS_PHASE5.laz"
+    },
+    "NT1173_4PPM_LAS_PHASE5.laz": {
+      "bytes": 36733550,
+      "cachedUTC": "2026-12-21T02:07:31+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "2aba5842bffee7fe19efc420849fb506e4f80d9a335841d0126720a2f5c29fcd",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT1173_4PPM_LAS_PHASE5.laz"
+    },
+    "NT1174_4PPM_LAS_PHASE5.laz": {
+      "bytes": 37622410,
+      "cachedUTC": "2026-12-21T02:07:35+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "a9243a0d3a55772d78aa9ed32076eeb04044e73e081df934acd31f29060d4aec",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT1174_4PPM_LAS_PHASE5.laz"
+    },
+    "NT1175_4PPM_LAS_PHASE5.laz": {
+      "bytes": 39256844,
+      "cachedUTC": "2026-12-21T02:07:30+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "2bfed1547b639742f3c7d12e21d2ebadc2037115727d0bb776d6a149542a2303",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT1175_4PPM_LAS_PHASE5.laz"
+    },
+    "NT1176_4PPM_LAS_PHASE5.laz": {
+      "bytes": 38333757,
+      "cachedUTC": "2026-12-21T02:07:40+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "b4a7b25ba251258dccb53ac8f38da151c14064744aecf50f18803982ee8b8de5",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT1176_4PPM_LAS_PHASE5.laz"
+    },
+    "NT1177_4PPM_LAS_PHASE5.laz": {
+      "bytes": 38141897,
+      "cachedUTC": "2026-12-21T02:07:34+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "0da3e6dc0809a23a6ba17a17d8551fc8eabbae244c25872c7824cd780012db1b",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT1177_4PPM_LAS_PHASE5.laz"
+    },
+    "NT1178_4PPM_LAS_PHASE5.laz": {
+      "bytes": 37147805,
+      "cachedUTC": "2026-12-21T02:07:32+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "1452892b281f91f7ff4ae80f593727cc03ca9f8cbf39868ad571087d828df91d",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT1178_4PPM_LAS_PHASE5.laz"
+    },
+    "NT1179_4PPM_LAS_PHASE5.laz": {
+      "bytes": 28949082,
+      "cachedUTC": "2026-12-21T02:07:38+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "68345d62e1a55d3040874f0cee142a733272c354c2c30a600cd08d19e098b35a",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT1179_4PPM_LAS_PHASE5.laz"
+    },
+    "NT1265_4PPM_LAS_PHASE5.laz": {
+      "bytes": 36209439,
+      "cachedUTC": "2026-12-21T02:07:05+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "3357d5e6efe968c75ae9de895803fbd700caf1168a7a7bff6ff4c99aa6b81547",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT1265_4PPM_LAS_PHASE5.laz"
+    },
+    "NT1266_4PPM_LAS_PHASE5.laz": {
+      "bytes": 38357972,
+      "cachedUTC": "2026-12-21T02:07:10+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "4ee888ab1091a9e5df87f53caecc887ed989fc62dc6c4994627ad5039d816c07",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT1266_4PPM_LAS_PHASE5.laz"
+    },
+    "NT1267_4PPM_LAS_PHASE5.laz": {
+      "bytes": 37544737,
+      "cachedUTC": "2026-12-21T02:07:10+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "0997221d6c3dce3090f5dae8f8b0af1c5a6f376c7d33c684955a829eb299c78f",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT1267_4PPM_LAS_PHASE5.laz"
+    },
+    "NT1268_4PPM_LAS_PHASE5.laz": {
+      "bytes": 38263556,
+      "cachedUTC": "2026-12-21T02:07:06+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "0572bce316af91cf9facab73eb21c3607693befcf4cc1d67acf5e61394449a1f",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT1268_4PPM_LAS_PHASE5.laz"
+    },
+    "NT1269_4PPM_LAS_PHASE5.laz": {
+      "bytes": 37706254,
+      "cachedUTC": "2026-12-21T02:07:16+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "e60ab09cc3fa3d3127757a8aef23a330419e635b636a1f8900da7df7e024267b",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT1269_4PPM_LAS_PHASE5.laz"
+    },
+    "NT1270_4PPM_LAS_PHASE5.laz": {
+      "bytes": 37971141,
+      "cachedUTC": "2026-12-21T02:07:11+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "5d679d391ed33900cdde890849e33f35487efc3f2c6c2ce803029dfe4209ea52",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT1270_4PPM_LAS_PHASE5.laz"
+    },
+    "NT1271_4PPM_LAS_PHASE5.laz": {
+      "bytes": 40018959,
+      "cachedUTC": "2026-12-21T02:07:10+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "149f76831d3ea0b76b24116cf154cf42e508bcd338a062ebc8eaea9367af6a98",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT1271_4PPM_LAS_PHASE5.laz"
+    },
+    "NT1272_4PPM_LAS_PHASE5.laz": {
+      "bytes": 37126784,
+      "cachedUTC": "2026-12-21T02:07:17+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "28fd4fb45ddd363fa614487c87574d13109c53a365af2c051d0ca8c9a390c7b7",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT1272_4PPM_LAS_PHASE5.laz"
+    },
+    "NT1273_4PPM_LAS_PHASE5.laz": {
+      "bytes": 36912026,
+      "cachedUTC": "2026-12-21T02:07:23+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "ddffef146420ab28922634731ad1fc75760d479ead1a754212f83cdc14fba20a",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT1273_4PPM_LAS_PHASE5.laz"
+    },
+    "NT1274_4PPM_LAS_PHASE5.laz": {
+      "bytes": 38285751,
+      "cachedUTC": "2026-12-21T02:07:18+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "7cb36bed33dcd729cb9b9171180fb3cd0e0fbe07f96c4063e850bb9ade39c5cc",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT1274_4PPM_LAS_PHASE5.laz"
+    },
+    "NT1275_4PPM_LAS_PHASE5.laz": {
+      "bytes": 39667903,
+      "cachedUTC": "2026-12-21T02:07:15+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "09f17106cd16061165c46c6a298a9d686a38ac70d4d51c9e0c7005f16f487a6b",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT1275_4PPM_LAS_PHASE5.laz"
+    },
+    "NT1276_4PPM_LAS_PHASE5.laz": {
+      "bytes": 37039082,
+      "cachedUTC": "2026-12-21T02:07:13+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "755b283d46391dbd2264bde1a9fe367a206316f5d3bbc93b2b39b7bce2429362",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT1276_4PPM_LAS_PHASE5.laz"
+    },
+    "NT1277_4PPM_LAS_PHASE5.laz": {
+      "bytes": 38054512,
+      "cachedUTC": "2026-12-21T02:07:25+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "3494db8534dae97ee7907654d9f8e59199915baf5d0c9408afc1f0ec3e17f447",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT1277_4PPM_LAS_PHASE5.laz"
+    },
+    "NT1278_4PPM_LAS_PHASE5.laz": {
+      "bytes": 34762627,
+      "cachedUTC": "2026-12-21T02:07:17+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "9b1efdbb62fdaa2021df8f5c60681cdcca1a0d36ef3798b3f0e7bdf7e19a78d7",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT1278_4PPM_LAS_PHASE5.laz"
+    },
+    "NT1279_4PPM_LAS_PHASE5.laz": {
+      "bytes": 28755879,
+      "cachedUTC": "2026-12-21T02:07:19+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "6edb13b030e8f9eec0bbcdc7773ae36746e10b64c89fe09824037feaefb13aa5",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT1279_4PPM_LAS_PHASE5.laz"
+    },
+    "NT1365_4PPM_LAS_PHASE5.laz": {
+      "bytes": 37303074,
+      "cachedUTC": "2026-12-21T02:06:48+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "87257c1b9596a6b7e47cef635e1bb8ce5a98ac18604c3797d0fefdc4b56ff232",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT1365_4PPM_LAS_PHASE5.laz"
+    },
+    "NT1366_4PPM_LAS_PHASE5.laz": {
+      "bytes": 36988813,
+      "cachedUTC": "2026-12-21T02:06:55+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "5b3a0eba95253db4012f7ef402f6911547dd15ee9a6112c6401c5ae61365c377",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT1366_4PPM_LAS_PHASE5.laz"
+    },
+    "NT1367_4PPM_LAS_PHASE5.laz": {
+      "bytes": 37817500,
+      "cachedUTC": "2026-12-21T02:06:48+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "fedd02177376359372ad513f105aec402ac8d9457ff38876e62bea3ed5779cc7",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT1367_4PPM_LAS_PHASE5.laz"
+    },
+    "NT1368_4PPM_LAS_PHASE5.laz": {
+      "bytes": 38083026,
+      "cachedUTC": "2026-12-21T02:06:54+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "83f269438c2843d6aa725fcbfc51142f443270041b443b088ea6c89223a5fb8b",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT1368_4PPM_LAS_PHASE5.laz"
+    },
+    "NT1369_4PPM_LAS_PHASE5.laz": {
+      "bytes": 37530372,
+      "cachedUTC": "2026-12-21T02:06:55+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "6ea6aa92be7ccf9b0887c562c9c6126253a49698ed4efeeb135dcb73f6549c92",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT1369_4PPM_LAS_PHASE5.laz"
+    },
+    "NT1370_4PPM_LAS_PHASE5.laz": {
+      "bytes": 38195568,
+      "cachedUTC": "2026-12-21T02:06:55+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "b5ce37416c69a1e56a48ecaf934df70b50f595476a6b29d527894b7bf9fce9d6",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT1370_4PPM_LAS_PHASE5.laz"
+    },
+    "NT1371_4PPM_LAS_PHASE5.laz": {
+      "bytes": 40833887,
+      "cachedUTC": "2026-12-21T02:07:00+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "ef70b0f5895fee2bd3836a5d37cd4c6c1079c4f1d4b02b982733c4f58297bc3e",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT1371_4PPM_LAS_PHASE5.laz"
+    },
+    "NT1372_4PPM_LAS_PHASE5.laz": {
+      "bytes": 38611229,
+      "cachedUTC": "2026-12-21T02:06:55+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "1b6b3ff777e0cd3d01f12549227739e6b6ef8b8d53302afa8a28fb511f63136e",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT1372_4PPM_LAS_PHASE5.laz"
+    },
+    "NT1373_4PPM_LAS_PHASE5.laz": {
+      "bytes": 35226660,
+      "cachedUTC": "2026-12-21T02:07:03+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "66e4788b28d6c464651d18f53afb9e6802570d0de78aedf55e5e322b953265e6",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT1373_4PPM_LAS_PHASE5.laz"
+    },
+    "NT1374_4PPM_LAS_PHASE5.laz": {
+      "bytes": 38171467,
+      "cachedUTC": "2026-12-21T02:07:02+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "633ad6103114a16f63120187267fd58f14ed77ad88bd27e1bc31eec1bb7cfebd",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT1374_4PPM_LAS_PHASE5.laz"
+    },
+    "NT1375_4PPM_LAS_PHASE5.laz": {
+      "bytes": 37664032,
+      "cachedUTC": "2026-12-21T02:07:08+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "83ed70137e84a3f2f5c60b7845943c1804d30a1df6fe58a4416311dbabbe18b7",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT1375_4PPM_LAS_PHASE5.laz"
+    },
+    "NT1376_4PPM_LAS_PHASE5.laz": {
+      "bytes": 37176549,
+      "cachedUTC": "2026-12-21T02:07:01+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "5f13820ce2471efa06499360a5e06f0cd9a99cf0dbb0612a8670caa1311ee0ab",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT1376_4PPM_LAS_PHASE5.laz"
+    },
+    "NT1377_4PPM_LAS_PHASE5.laz": {
+      "bytes": 37371920,
+      "cachedUTC": "2026-12-21T02:07:10+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "386c43e1fa30ed32827d564c4cb1cb5028826f62fbd3c3aa45bf82c501eefb25",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT1377_4PPM_LAS_PHASE5.laz"
+    },
+    "NT1378_4PPM_LAS_PHASE5.laz": {
+      "bytes": 33095780,
+      "cachedUTC": "2026-12-21T02:07:05+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "1c58e76888e865cc81de6c59bc26747634e9bf1d1a26233e8b103394fff48508",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT1378_4PPM_LAS_PHASE5.laz"
+    },
+    "NT1379_4PPM_LAS_PHASE5.laz": {
+      "bytes": 29678381,
+      "cachedUTC": "2026-12-21T02:07:04+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "0018be69906c8fe8a6c37adb5801dcfb44713bb7ddaad9d97c2d4342d0d57477",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT1379_4PPM_LAS_PHASE5.laz"
+    },
+    "NT1465_4PPM_LAS_PHASE5.laz": {
+      "bytes": 37541104,
+      "cachedUTC": "2026-12-21T02:06:32+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "0972c4c56098763aadd6c558fea278420b129bf975c2a937ef1497fcfe0a9ba6",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT1465_4PPM_LAS_PHASE5.laz"
+    },
+    "NT1466_4PPM_LAS_PHASE5.laz": {
+      "bytes": 37448633,
+      "cachedUTC": "2026-12-21T02:06:39+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "677a4ba9e2db049b837a2f47b0bed7529cc152d1a3255128bc013671f33eceea",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT1466_4PPM_LAS_PHASE5.laz"
+    },
+    "NT1467_4PPM_LAS_PHASE5.laz": {
+      "bytes": 38446715,
+      "cachedUTC": "2026-12-21T02:06:33+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "1902b0c924005ad3214a0e93291eace12a6088284dc783b71ac231b81aa1c5c4",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT1467_4PPM_LAS_PHASE5.laz"
+    },
+    "NT1468_4PPM_LAS_PHASE5.laz": {
+      "bytes": 37328333,
+      "cachedUTC": "2026-12-21T02:06:45+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "1e7a869e69d56e562554db867b818645d16797028a412260f848207c46de9a98",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT1468_4PPM_LAS_PHASE5.laz"
+    },
+    "NT1469_4PPM_LAS_PHASE5.laz": {
+      "bytes": 37740179,
+      "cachedUTC": "2026-12-21T02:06:45+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "a416764333a14c85d8c3b66fc01a847acf2fd5ab987062d81d53088c0596e8ca",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT1469_4PPM_LAS_PHASE5.laz"
+    },
+    "NT1470_4PPM_LAS_PHASE5.laz": {
+      "bytes": 38024654,
+      "cachedUTC": "2026-12-21T02:06:39+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "8aaa8fd38e6e8d352f1de5bc839eafc5a536701478ca1993fbdfa7c04e443321",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT1470_4PPM_LAS_PHASE5.laz"
+    },
+    "NT1471_4PPM_LAS_PHASE5.laz": {
+      "bytes": 38370709,
+      "cachedUTC": "2026-12-21T02:06:35+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "cc1b220f2b00ca7aab6ab73cca66d9eaeae72d55eabfd85fc70c45214ebdc939",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT1471_4PPM_LAS_PHASE5.laz"
+    },
+    "NT1472_4PPM_LAS_PHASE5.laz": {
+      "bytes": 39948746,
+      "cachedUTC": "2026-12-21T02:06:36+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "2efe14aed9df49517340ddb98e9c1e614eff3dedee3bd4ac1d7e2f17be400dd5",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT1472_4PPM_LAS_PHASE5.laz"
+    },
+    "NT1473_4PPM_LAS_PHASE5.laz": {
+      "bytes": 35837830,
+      "cachedUTC": "2026-12-21T02:06:38+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "e628f756a5966456443965280fda93048e70fa6c3e80d84beac5e645b2fe794b",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT1473_4PPM_LAS_PHASE5.laz"
+    },
+    "NT1474_4PPM_LAS_PHASE5.laz": {
+      "bytes": 38486591,
+      "cachedUTC": "2026-12-21T02:06:50+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "1f83cb34c3d4b7c5965784b51948d4076d97fc874d86e4bf2b8f79b48dff8c13",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT1474_4PPM_LAS_PHASE5.laz"
+    },
+    "NT1475_4PPM_LAS_PHASE5.laz": {
+      "bytes": 37020723,
+      "cachedUTC": "2026-12-21T02:06:51+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "983693472efbddb4c924e63f35cf338bd3df735da9ee40a7cc388ccd9a58cc2f",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT1475_4PPM_LAS_PHASE5.laz"
+    },
+    "NT1476_4PPM_LAS_PHASE5.laz": {
+      "bytes": 36447644,
+      "cachedUTC": "2026-12-21T02:06:44+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "889291ecf86a678d021fd158ce9bd9c3ba38244595494563d56e532c9be7c44a",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT1476_4PPM_LAS_PHASE5.laz"
+    },
+    "NT1477_4PPM_LAS_PHASE5.laz": {
+      "bytes": 37330874,
+      "cachedUTC": "2026-12-21T02:06:43+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "6f2db5fe0fab9ea2ced6fce3049971143ca62ef900491b5e3c1f4f3720f3f86f",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT1477_4PPM_LAS_PHASE5.laz"
+    },
+    "NT1478_4PPM_LAS_PHASE5.laz": {
+      "bytes": 36190876,
+      "cachedUTC": "2026-12-21T02:06:46+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "de229b309cb80c9e9b883dd189236a9b0756883b1ae05a9e85338f68c2961009",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT1478_4PPM_LAS_PHASE5.laz"
+    },
+    "NT1479_4PPM_LAS_PHASE5.laz": {
+      "bytes": 25238633,
+      "cachedUTC": "2026-12-21T02:06:49+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "3f6608e9c3f230fcfe980954251be1a74aed04abf005216d23380962df223a05",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT1479_4PPM_LAS_PHASE5.laz"
+    },
+    "NT1565_4PPM_LAS_PHASE5.laz": {
+      "bytes": 37448246,
+      "cachedUTC": "2026-12-21T02:06:17+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "c47b67db135a1e99fc2ef7d4c7137cd1d656b714fe1ab464a9d3ee701051eee5",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT1565_4PPM_LAS_PHASE5.laz"
+    },
+    "NT1566_4PPM_LAS_PHASE5.laz": {
+      "bytes": 39011824,
+      "cachedUTC": "2026-12-21T02:06:26+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "56a33ba1a6f2f24b2f6e9923e6a95823f085d169b58f74e4a083b2a4c83724bc",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT1566_4PPM_LAS_PHASE5.laz"
+    },
+    "NT1567_4PPM_LAS_PHASE5.laz": {
+      "bytes": 37977262,
+      "cachedUTC": "2026-12-21T02:06:29+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "945f8be3723e12b730a94e09fcf6181338edf132bcdc4629b841effe15772fb0",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT1567_4PPM_LAS_PHASE5.laz"
+    },
+    "NT1568_4PPM_LAS_PHASE5.laz": {
+      "bytes": 37707014,
+      "cachedUTC": "2026-12-21T02:06:19+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "48862fdead76398ebdb7a180a0dd5934a757e64791a39105ec05f1902a5eb4a6",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT1568_4PPM_LAS_PHASE5.laz"
+    },
+    "NT1569_4PPM_LAS_PHASE5.laz": {
+      "bytes": 37917239,
+      "cachedUTC": "2026-12-21T02:06:27+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "566f561e7d661272bc401cd319da847746ffb08cde8065f4b2c293271307124d",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT1569_4PPM_LAS_PHASE5.laz"
+    },
+    "NT1570_4PPM_LAS_PHASE5.laz": {
+      "bytes": 37704627,
+      "cachedUTC": "2026-12-21T02:06:20+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "2b841bedfb5c1d4d054f6152cf1710d931e7d0e2364b669213430a0912c9c757",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT1570_4PPM_LAS_PHASE5.laz"
+    },
+    "NT1571_4PPM_LAS_PHASE5.laz": {
+      "bytes": 38391820,
+      "cachedUTC": "2026-12-21T02:06:21+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "f2468257a5f698b4ab9cfe5150b5dba21ce0987b55b756a9c553c964a3394551",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT1571_4PPM_LAS_PHASE5.laz"
+    },
+    "NT1572_4PPM_LAS_PHASE5.laz": {
+      "bytes": 38938484,
+      "cachedUTC": "2026-12-21T02:06:31+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "1c185adc75a06ddab3602824fec6e914c2a94b23ddfd2fa289a0a22df6c557d9",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT1572_4PPM_LAS_PHASE5.laz"
+    },
+    "NT1573_4PPM_LAS_PHASE5.laz": {
+      "bytes": 38224139,
+      "cachedUTC": "2026-12-21T02:06:22+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "dfbb9a8ba7217481ce8c710158640dee4795e4491f515861cbd02875286fa688",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT1573_4PPM_LAS_PHASE5.laz"
+    },
+    "NT1574_4PPM_LAS_PHASE5.laz": {
+      "bytes": 37849406,
+      "cachedUTC": "2026-12-21T02:06:25+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "db0bc60fdccbe7581901623824e238f73e8787e6ec364e9f68aa4f28ea865812",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT1574_4PPM_LAS_PHASE5.laz"
+    },
+    "NT1575_4PPM_LAS_PHASE5.laz": {
+      "bytes": 36377663,
+      "cachedUTC": "2026-12-21T02:06:33+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "262c9cd10f536f394485a58701720aeee357c90d0d214585990ff90f28759744",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT1575_4PPM_LAS_PHASE5.laz"
+    },
+    "NT1576_4PPM_LAS_PHASE5.laz": {
+      "bytes": 37559238,
+      "cachedUTC": "2026-12-21T02:06:27+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "5129f4f564a6b9172810ca8f31b19fecb6450fd854bd4491271ee60db6b7f0fd",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT1576_4PPM_LAS_PHASE5.laz"
+    },
+    "NT1577_4PPM_LAS_PHASE5.laz": {
+      "bytes": 37225881,
+      "cachedUTC": "2026-12-21T02:06:40+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "904be797f2fe19d588e3e14258b066fc5907b9ec779af7642151b928033bb76e",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT1577_4PPM_LAS_PHASE5.laz"
+    },
+    "NT1578_4PPM_LAS_PHASE5.laz": {
+      "bytes": 38417783,
+      "cachedUTC": "2026-12-21T02:06:30+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "0ce07d5360ef1cfadd803f084164197f21e23fd9f9da4890310529bfd6bc147a",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT1578_4PPM_LAS_PHASE5.laz"
+    },
+    "NT1579_4PPM_LAS_PHASE5.laz": {
+      "bytes": 33917374,
+      "cachedUTC": "2026-12-21T02:06:33+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "12c2cb2abca4451d13655e8c7d6b565cfd35c7f47efc355db57369a33aa7900a",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT1579_4PPM_LAS_PHASE5.laz"
+    },
+    "NT1665_4PPM_LAS_PHASE5.laz": {
+      "bytes": 38203549,
+      "cachedUTC": "2026-12-21T02:06:03+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "b0d8ce0f46a6369567c5949f7402fedf963f57cfb7419b338953b301f3402f92",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT1665_4PPM_LAS_PHASE5.laz"
+    },
+    "NT1666_4PPM_LAS_PHASE5.laz": {
+      "bytes": 39043035,
+      "cachedUTC": "2026-12-21T02:06:03+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "d5b8c725ba086cee3b1d30822562b9ccbd6066d4ee8ed508bc1c3a07bee7806e",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT1666_4PPM_LAS_PHASE5.laz"
+    },
+    "NT1667_4PPM_LAS_PHASE5.laz": {
+      "bytes": 38161191,
+      "cachedUTC": "2026-12-21T02:06:08+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "88e3dc3081b14ca1bdf8c5cb34e3f8edc458c8bf8b7d21346d2cf7ea073ad006",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT1667_4PPM_LAS_PHASE5.laz"
+    },
+    "NT1668_4PPM_LAS_PHASE5.laz": {
+      "bytes": 36831765,
+      "cachedUTC": "2026-12-21T02:06:05+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "c6cf0409bd3355a6ff7f496ebd98fcf998fcbd9ea778f0d5c5986f7ec5ae9da3",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT1668_4PPM_LAS_PHASE5.laz"
+    },
+    "NT1669_4PPM_LAS_PHASE5.laz": {
+      "bytes": 37857555,
+      "cachedUTC": "2026-12-21T02:06:12+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "70ccdc6d51592d5caa0fb73ecfdc0af60f850e8cf9a8b81bb18b22a9ca42e840",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT1669_4PPM_LAS_PHASE5.laz"
+    },
+    "NT1670_4PPM_LAS_PHASE5.laz": {
+      "bytes": 38153624,
+      "cachedUTC": "2026-12-21T02:06:06+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "7c50656e2fd3f9d80403b3ab73e9397671033d7fddb9aaea2a8b4ea0466722b7",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT1670_4PPM_LAS_PHASE5.laz"
+    },
+    "NT1671_4PPM_LAS_PHASE5.laz": {
+      "bytes": 37852462,
+      "cachedUTC": "2026-12-21T02:06:15+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "35e4fc237103443d6b50c55ca71dab3699e6cc8004f9fd2b3a1fa594a9faf0e6",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT1671_4PPM_LAS_PHASE5.laz"
+    },
+    "NT1672_4PPM_LAS_PHASE5.laz": {
+      "bytes": 38294100,
+      "cachedUTC": "2026-12-21T02:06:11+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "eeb42ad5f84ea79af7aa37993471b5ea02d184696ec25506cae11d601a7da390",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT1672_4PPM_LAS_PHASE5.laz"
+    },
+    "NT1673_4PPM_LAS_PHASE5.laz": {
+      "bytes": 39103197,
+      "cachedUTC": "2026-12-21T02:06:14+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "b602245cc935d685be00fad42873e71a10cfe53c70c2fa4ecd0eb247bf4b0913",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT1673_4PPM_LAS_PHASE5.laz"
+    },
+    "NT1674_4PPM_LAS_PHASE5.laz": {
+      "bytes": 38367274,
+      "cachedUTC": "2026-12-21T02:06:12+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "cea402a3f061369fbd7252af17640b2f0450be09e5d8fa07270874806dbf13f4",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT1674_4PPM_LAS_PHASE5.laz"
+    },
+    "NT1675_4PPM_LAS_PHASE5.laz": {
+      "bytes": 36963547,
+      "cachedUTC": "2026-12-21T02:06:15+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "265e686969d453b5dc706e743cc99819a70c0527b4d2b62193db665c840b33b7",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT1675_4PPM_LAS_PHASE5.laz"
+    },
+    "NT1676_4PPM_LAS_PHASE5.laz": {
+      "bytes": 36681734,
+      "cachedUTC": "2026-12-21T02:06:16+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "aa6853a2064a5f0c06893f9bb7ae802ee6038b0ca45399cfec6568fe87458477",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT1676_4PPM_LAS_PHASE5.laz"
+    },
+    "NT1677_4PPM_LAS_PHASE5.laz": {
+      "bytes": 38116713,
+      "cachedUTC": "2026-12-21T02:06:19+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "e0d15941b097926be5818cc25d43860266acc0598ecce19521dc9450db71e63b",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT1677_4PPM_LAS_PHASE5.laz"
+    },
+    "NT1678_4PPM_LAS_PHASE5.laz": {
+      "bytes": 34790588,
+      "cachedUTC": "2026-12-21T02:06:17+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "c63bc7e04206d36cd5e794a503936f2dad73d13ab2236ec22ce7775003405dc0",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT1678_4PPM_LAS_PHASE5.laz"
+    },
+    "NT1679_4PPM_LAS_PHASE5.laz": {
+      "bytes": 23169025,
+      "cachedUTC": "2026-12-21T02:06:15+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "b354e2a549cf3478c7fdd84de3de89c99bf58a8e23224f984e3c41cfd27b8cc0",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT1679_4PPM_LAS_PHASE5.laz"
+    },
+    "NT16NE_50CM_DSM_PHASE5.tif": {
+      "bytes": 416261874,
+      "cachedUTC": "2026-12-21T02:09:29+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "27a21b45b0ce05112516211acb0049b18b49218b10c4b22e7e51f608130754db",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/dsm/27700/gridded/NT16NE_50CM_DSM_PHASE5.tif"
+    },
+    "NT16NE_50CM_DTM_PHASE5.tif": {
+      "bytes": 410662137,
+      "cachedUTC": "2026-12-21T02:08:51+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "5b6fd3dd0ed9413147ed62e60d965332186d566bd3fcd29f3be7ad6d4028fb4b",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/dtm/27700/gridded/NT16NE_50CM_DTM_PHASE5.tif"
+    },
+    "NT16NW_50CM_DSM_PHASE5.tif": {
+      "bytes": 402698938,
+      "cachedUTC": "2026-12-21T02:08:43+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "af032f8ef90e238fa42696afea911b43900ba00d34d9633f5f20fb73eb0ec13e",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/dsm/27700/gridded/NT16NW_50CM_DSM_PHASE5.tif"
+    },
+    "NT16NW_50CM_DTM_PHASE5.tif": {
+      "bytes": 397765990,
+      "cachedUTC": "2026-12-21T02:08:36+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "4170c520db0ec7c9e8d0d3ef363d453e538afcfbdac23c2bca533355ee86407c",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/dtm/27700/gridded/NT16NW_50CM_DTM_PHASE5.tif"
+    },
+    "NT1765_4PPM_LAS_PHASE5.laz": {
+      "bytes": 37352435,
+      "cachedUTC": "2026-12-21T02:05:48+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "434ce6d7c7f970474c72f5db1a8096f5a12b6f792f0a34e0226ae84f684652f4",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT1765_4PPM_LAS_PHASE5.laz"
+    },
+    "NT1766_4PPM_LAS_PHASE5.laz": {
+      "bytes": 37618074,
+      "cachedUTC": "2026-12-21T02:05:54+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "b01784299b5cff2ec0e1b241c00a45af5adfa26ee3d873f3ff55aeabf5ee8a8b",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT1766_4PPM_LAS_PHASE5.laz"
+    },
+    "NT1767_4PPM_LAS_PHASE5.laz": {
+      "bytes": 38515105,
+      "cachedUTC": "2026-12-21T02:05:58+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "b0b9ee16fff455f7ae7eda357888fbc5551aef8760fca4926da92741aa2498e8",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT1767_4PPM_LAS_PHASE5.laz"
+    },
+    "NT1768_4PPM_LAS_PHASE5.laz": {
+      "bytes": 38383410,
+      "cachedUTC": "2026-12-21T02:05:52+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "3e5a403b1fcb42098e731c0b6c108c7ffc3dfe7c70861be0de4708f019274cc3",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT1768_4PPM_LAS_PHASE5.laz"
+    },
+    "NT1769_4PPM_LAS_PHASE5.laz": {
+      "bytes": 38650578,
+      "cachedUTC": "2026-12-21T02:06:05+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "5fdafaf63da995436e9bd1f435d97dad72f863dc5e602c49b0dd207b894ed7d7",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT1769_4PPM_LAS_PHASE5.laz"
+    },
+    "NT1770_4PPM_LAS_PHASE5.laz": {
+      "bytes": 38174022,
+      "cachedUTC": "2026-12-21T02:05:52+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "a4c79ca3c2a968545b48e5b9398c81cf6401dcfcc1556eab5c13f2302c8f5f5b",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT1770_4PPM_LAS_PHASE5.laz"
+    },
+    "NT1771_4PPM_LAS_PHASE5.laz": {
+      "bytes": 38183755,
+      "cachedUTC": "2026-12-21T02:05:55+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "17e609f8a8332c899c92426105d2ac31baa035b1afcd9f72350b175dd8f52f45",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT1771_4PPM_LAS_PHASE5.laz"
+    },
+    "NT1772_4PPM_LAS_PHASE5.laz": {
+      "bytes": 37737071,
+      "cachedUTC": "2026-12-21T02:05:58+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "bf1700012c23ce4a1a489e81f67ea67e14b6b8d1b3bf28cfb6a798c844c1c375",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT1772_4PPM_LAS_PHASE5.laz"
+    },
+    "NT1773_4PPM_LAS_PHASE5.laz": {
+      "bytes": 39530424,
+      "cachedUTC": "2026-12-21T02:05:55+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "8c012543a7bb4e3dd8e45cc0290aad98e32544d1fc9ac9cb2828c563c95df765",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT1773_4PPM_LAS_PHASE5.laz"
+    },
+    "NT1774_4PPM_LAS_PHASE5.laz": {
+      "bytes": 40296973,
+      "cachedUTC": "2026-12-21T02:06:00+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "7ef62957845a226b19e59dbaec14a72aa1a4742ad0a6fcd1aaefc95f014996ff",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT1774_4PPM_LAS_PHASE5.laz"
+    },
+    "NT1775_4PPM_LAS_PHASE5.laz": {
+      "bytes": 37234572,
+      "cachedUTC": "2026-12-21T02:05:57+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "c210899386e80d05b234eedf0701b744df612f2d2c9dfff2136beda04bbd6f51",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT1775_4PPM_LAS_PHASE5.laz"
+    },
+    "NT1776_4PPM_LAS_PHASE5.laz": {
+      "bytes": 37643616,
+      "cachedUTC": "2026-12-21T02:06:08+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "ee36a9f9533dc0fc28e37a96abe3a68dcea2fa7fec823483bf0e88d425e0d193",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT1776_4PPM_LAS_PHASE5.laz"
+    },
+    "NT1777_4PPM_LAS_PHASE5.laz": {
+      "bytes": 34431465,
+      "cachedUTC": "2026-12-21T02:05:59+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "8e71150ec052955af0616e3c699c9ea740032fa9bfb68d3aa74b8d9969e28808",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT1777_4PPM_LAS_PHASE5.laz"
+    },
+    "NT1778_4PPM_LAS_PHASE5.laz": {
+      "bytes": 24202173,
+      "cachedUTC": "2026-12-21T02:06:04+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "0f27a12a0329cbe87293f1978932b5f17055247bac7a6cf01c90f6a2ce2c53f7",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT1778_4PPM_LAS_PHASE5.laz"
+    },
+    "NT1779_4PPM_LAS_PHASE5.laz": {
+      "bytes": 21548602,
+      "cachedUTC": "2026-12-21T02:06:06+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "44637b85e33ec82878359ee78a95fcd75698c274c5e0e82339d8827f5604b792",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT1779_4PPM_LAS_PHASE5.laz"
+    },
+    "NT17NE_50CM_DSM_PHASE5.tif": {
+      "bytes": 407742050,
+      "cachedUTC": "2026-12-21T02:02:18+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "b7b28bd2bacc683b6396e09acebd5eae5169876b83d77f51e1602ed19a4b758e",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/dsm/27700/gridded/NT17NE_50CM_DSM_PHASE5.tif"
+    },
+    "NT17NE_50CM_DTM_PHASE5.tif": {
+      "bytes": 418838197,
+      "cachedUTC": "2026-12-21T02:03:06+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "2bb678ccbf97667b83b05be8975bbdac33ce2b30545fc842b047455b4af6a33b",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/dtm/27700/gridded/NT17NE_50CM_DTM_PHASE5.tif"
+    },
+    "NT17NW_50CM_DSM_PHASE5.tif": {
+      "bytes": 393341187,
+      "cachedUTC": "2026-12-21T02:02:08+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "f1db8a286d0384537a1f356dc7c568052dd4541410e8fdd3ffa5dc2ef0788c13",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/dsm/27700/gridded/NT17NW_50CM_DSM_PHASE5.tif"
+    },
+    "NT17NW_50CM_DTM_PHASE5.tif": {
+      "bytes": 399359081,
+      "cachedUTC": "2026-12-21T02:01:52+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "5f3c1363b3c16c98a7e403ecf7462691da6501f418799a74d2703006550c2f6f",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/dtm/27700/gridded/NT17NW_50CM_DTM_PHASE5.tif"
+    },
+    "NT17SE_50CM_DSM_PHASE5.tif": {
+      "bytes": 401456559,
+      "cachedUTC": "2026-12-21T02:06:42+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "c8452ab1fbc81270c2e607c8fe34c22ac1d11806ec40acf86de32744ddfad2a9",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/dsm/27700/gridded/NT17SE_50CM_DSM_PHASE5.tif"
+    },
+    "NT17SE_50CM_DTM_PHASE5.tif": {
+      "bytes": 402464414,
+      "cachedUTC": "2026-12-21T02:04:43+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "ff6d800c2d4909758e2c763bdbdeb717284719211bd141256496f8761cdaaefd",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/dtm/27700/gridded/NT17SE_50CM_DTM_PHASE5.tif"
+    },
+    "NT17SW_50CM_DSM_PHASE5.tif": {
+      "bytes": 395652514,
+      "cachedUTC": "2026-12-21T02:04:02+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "9b9a1898dd541f3fd9049536a63b6d0f34eaf75978add956815a9206bbf12892",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/dsm/27700/gridded/NT17SW_50CM_DSM_PHASE5.tif"
+    },
+    "NT17SW_50CM_DTM_PHASE5.tif": {
+      "bytes": 401564081,
+      "cachedUTC": "2026-12-21T02:03:31+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "cac80c4273c2f63438f1f564bad28612527f77fdbe28778ccb604993a40888f7",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/dtm/27700/gridded/NT17SW_50CM_DTM_PHASE5.tif"
+    },
+    "NT1865_4PPM_LAS_PHASE5.laz": {
+      "bytes": 37463667,
+      "cachedUTC": "2026-12-21T02:05:24+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "3beaa2a500e88fbfb947fd49610df05b53ee9332f99938e03f03f4a432eaa560",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT1865_4PPM_LAS_PHASE5.laz"
+    },
+    "NT1866_4PPM_LAS_PHASE5.laz": {
+      "bytes": 37159327,
+      "cachedUTC": "2026-12-21T02:05:34+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "fead60944be3af29daca0a8302f68bdbd6e21623ae1623f71b92dae2f34a35a8",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT1866_4PPM_LAS_PHASE5.laz"
+    },
+    "NT1867_4PPM_LAS_PHASE5.laz": {
+      "bytes": 38024683,
+      "cachedUTC": "2026-12-21T02:05:37+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "13c511669e07576f731faddeabfdd492fccc95bb4daa990b57cb664ae4204b4d",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT1867_4PPM_LAS_PHASE5.laz"
+    },
+    "NT1868_4PPM_LAS_PHASE5.laz": {
+      "bytes": 38172836,
+      "cachedUTC": "2026-12-21T02:05:27+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "3e7876e3e2d6d2fb0fa61ae74d44b1cedac657d2155bb637ae249a40f1e19fca",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT1868_4PPM_LAS_PHASE5.laz"
+    },
+    "NT1869_4PPM_LAS_PHASE5.laz": {
+      "bytes": 37355312,
+      "cachedUTC": "2026-12-21T02:05:27+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "8a6f4c4473acc9b571b60398ded84f63405d4d1e7e2c8c670cb429720d29356a",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT1869_4PPM_LAS_PHASE5.laz"
+    },
+    "NT1870_4PPM_LAS_PHASE5.laz": {
+      "bytes": 37952974,
+      "cachedUTC": "2026-12-21T02:05:29+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "cf21cf36a75c50cd3c564ef0a1241d4bb795771992cca3d8f0685bf9bb0bf573",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT1870_4PPM_LAS_PHASE5.laz"
+    },
+    "NT1871_4PPM_LAS_PHASE5.laz": {
+      "bytes": 37620075,
+      "cachedUTC": "2026-12-21T02:05:36+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "e3867fa21fa320e42d4fc6acf3605bcbf16a67264dabb96091cf9eede67a5cac",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT1871_4PPM_LAS_PHASE5.laz"
+    },
+    "NT1872_4PPM_LAS_PHASE5.laz": {
+      "bytes": 38209783,
+      "cachedUTC": "2026-12-21T02:05:39+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "306246c392b55794fa2acd207eda95dffa458670a0be29ef5fa8709f48604265",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT1872_4PPM_LAS_PHASE5.laz"
+    },
+    "NT1873_4PPM_LAS_PHASE5.laz": {
+      "bytes": 40361990,
+      "cachedUTC": "2026-12-21T02:05:31+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "a170c2134d2d0e91926576154692e2804a93494ce3c1f04eac37cd2ba85d7ee0",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT1873_4PPM_LAS_PHASE5.laz"
+    },
+    "NT1874_4PPM_LAS_PHASE5.laz": {
+      "bytes": 39661449,
+      "cachedUTC": "2026-12-21T02:05:34+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "cf849a786a1f27e510c5c945c41fb59c2f7dd3cf6e63f4e8dea56501412f6c17",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT1874_4PPM_LAS_PHASE5.laz"
+    },
+    "NT1875_4PPM_LAS_PHASE5.laz": {
+      "bytes": 38912324,
+      "cachedUTC": "2026-12-21T02:05:34+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "f4529a5de8fd8d2d71c442fb7c4611e8110e4622b69acdfc955fcb5e83544e94",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT1875_4PPM_LAS_PHASE5.laz"
+    },
+    "NT1876_4PPM_LAS_PHASE5.laz": {
+      "bytes": 37293409,
+      "cachedUTC": "2026-12-21T02:05:37+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "8632c5041666ab9e62eedd9e217edb6a3e93ac0948ba49c50eaca325d9f4583f",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT1876_4PPM_LAS_PHASE5.laz"
+    },
+    "NT1877_4PPM_LAS_PHASE5.laz": {
+      "bytes": 28980646,
+      "cachedUTC": "2026-12-21T02:05:42+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "c04d8ae295c2d3218b59b7e38003fb4c9d34e7efceb8f431a49c29f66601e8bd",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT1877_4PPM_LAS_PHASE5.laz"
+    },
+    "NT1878_4PPM_LAS_PHASE5.laz": {
+      "bytes": 23884182,
+      "cachedUTC": "2026-12-21T02:05:41+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "547aca76dbebf2c509bf2b83d5ee5959b4b0f6e2fd23b83b1526ed303ea08378",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT1878_4PPM_LAS_PHASE5.laz"
+    },
+    "NT1879_4PPM_LAS_PHASE5.laz": {
+      "bytes": 22895784,
+      "cachedUTC": "2026-12-21T02:05:38+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "3a7d93cc66277035cf5edc784235595153a65c96effcab55d79ed65015eafb49",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT1879_4PPM_LAS_PHASE5.laz"
+    },
+    "NT1965_4PPM_LAS_PHASE5.laz": {
+      "bytes": 37534111,
+      "cachedUTC": "2026-12-21T02:05:09+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "1bcaa3c01cb199992e4e8b42aa5882592bdc1f41b0f4d676d83a3af2f1465474",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT1965_4PPM_LAS_PHASE5.laz"
+    },
+    "NT1966_4PPM_LAS_PHASE5.laz": {
+      "bytes": 36973586,
+      "cachedUTC": "2026-12-21T02:05:01+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "359c98ddc9ed5f66b6bfb2d55791e463d51e1ef64f87dbaa462bf7bfa06c45f1",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT1966_4PPM_LAS_PHASE5.laz"
+    },
+    "NT1967_4PPM_LAS_PHASE5.laz": {
+      "bytes": 37252037,
+      "cachedUTC": "2026-12-21T02:05:11+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "8df013ae7582749c7edc404a18c85f938239b8ba7f1a096a4bafe193e0bbb068",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT1967_4PPM_LAS_PHASE5.laz"
+    },
+    "NT1968_4PPM_LAS_PHASE5.laz": {
+      "bytes": 38430063,
+      "cachedUTC": "2026-12-21T02:05:05+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "40d6ab96a10909feb055eb565405eb55ed9eb14e394bbb3ce5efc568fde03974",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT1968_4PPM_LAS_PHASE5.laz"
+    },
+    "NT1969_4PPM_LAS_PHASE5.laz": {
+      "bytes": 38698227,
+      "cachedUTC": "2026-12-21T02:05:10+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "5b7600d4efd2fa2427d73a09a15b720cf906c0f23ef7f46e208da01d16d2ef9b",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT1969_4PPM_LAS_PHASE5.laz"
+    },
+    "NT1970_4PPM_LAS_PHASE5.laz": {
+      "bytes": 38052455,
+      "cachedUTC": "2026-12-21T02:05:02+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "03e6e9d3e2ff49aa04b79a795ae5cd9dbc99ed1f84e6c419e773a259f2957405",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT1970_4PPM_LAS_PHASE5.laz"
+    },
+    "NT1971_4PPM_LAS_PHASE5.laz": {
+      "bytes": 37745360,
+      "cachedUTC": "2026-12-21T02:05:04+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "a0fb93f10f76475bdd6705fc8f7c84cc1eff1fa3590189ee81ba50d5b1e63292",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT1971_4PPM_LAS_PHASE5.laz"
+    },
+    "NT1972_4PPM_LAS_PHASE5.laz": {
+      "bytes": 38982130,
+      "cachedUTC": "2026-12-21T02:05:07+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "c6f18dfc013abcba51536cf50c13adcb8035cb6366df8d5f02fa009968aa7efd",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT1972_4PPM_LAS_PHASE5.laz"
+    },
+    "NT1973_4PPM_LAS_PHASE5.laz": {
+      "bytes": 40078515,
+      "cachedUTC": "2026-12-21T02:05:17+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "4756101bf8d02111b89c6d9f7e87765e3426947442a10c58afc286f03a718303",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT1973_4PPM_LAS_PHASE5.laz"
+    },
+    "NT1974_4PPM_LAS_PHASE5.laz": {
+      "bytes": 39015249,
+      "cachedUTC": "2026-12-21T02:05:12+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "4625a21b17b91f41fee8ecdf187ebec60aac39b6710e526fe484524d293e59e3",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT1974_4PPM_LAS_PHASE5.laz"
+    },
+    "NT1975_4PPM_LAS_PHASE5.laz": {
+      "bytes": 40493396,
+      "cachedUTC": "2026-12-21T02:05:10+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "eacf9b31afa7cb11c544352c75cf788c451b5624fc3aa0c231d9e5839c56e306",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT1975_4PPM_LAS_PHASE5.laz"
+    },
+    "NT1976_4PPM_LAS_PHASE5.laz": {
+      "bytes": 37642543,
+      "cachedUTC": "2026-12-21T02:05:21+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "323e2aba3ffb7b0b1456367f2a86f273e955e87679095cc684aa5dcd585b039f",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT1976_4PPM_LAS_PHASE5.laz"
+    },
+    "NT1977_4PPM_LAS_PHASE5.laz": {
+      "bytes": 26253801,
+      "cachedUTC": "2026-12-21T02:05:16+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "766a85062314c32d3e885c2f68cb892e711f97d0021f35f435e0b5d55684fe40",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT1977_4PPM_LAS_PHASE5.laz"
+    },
+    "NT1978_4PPM_LAS_PHASE5.laz": {
+      "bytes": 25889894,
+      "cachedUTC": "2026-12-21T02:05:13+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "d1dfa24c381bd0e8f161a1b6e2eaef03c3c8decd66a5e2d6adef4380612f87a3",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT1978_4PPM_LAS_PHASE5.laz"
+    },
+    "NT1979_4PPM_LAS_PHASE5.laz": {
+      "bytes": 20366424,
+      "cachedUTC": "2026-12-21T02:05:13+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "3ef43fe248e494ec1a340e4a66df240771d09c589a755d506c953187892656fe",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT1979_4PPM_LAS_PHASE5.laz"
+    },
+    "NT2065_4PPM_LAS_PHASE5.laz": {
+      "bytes": 39334098,
+      "cachedUTC": "2026-12-21T02:05:24+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "9d60c5d8b52ccb5dc7f4b86d74fdd04371c1022c37e96d38f29c92c3df4e1e45",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT2065_4PPM_LAS_PHASE5.laz"
+    },
+    "NT2066_4PPM_LAS_PHASE5.laz": {
+      "bytes": 36645955,
+      "cachedUTC": "2026-12-21T02:04:49+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "f8ab3e514a9804b9d153667cddb14bf1df2810072a8fd3831a68208bba64c8e9",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT2066_4PPM_LAS_PHASE5.laz"
+    },
+    "NT2067_4PPM_LAS_PHASE5.laz": {
+      "bytes": 38337498,
+      "cachedUTC": "2026-12-21T02:04:36+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "1ad09cffcb242be1178a6e59d1603d80253fa1d17435ebca28d071ca984f5710",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT2067_4PPM_LAS_PHASE5.laz"
+    },
+    "NT2068_4PPM_LAS_PHASE5.laz": {
+      "bytes": 38883304,
+      "cachedUTC": "2026-12-21T02:04:48+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "55fee158296e9f588dd579b5f490a0f4d596cfa61fd87c19446f7f272ca5143c",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT2068_4PPM_LAS_PHASE5.laz"
+    },
+    "NT2069_4PPM_LAS_PHASE5.laz": {
+      "bytes": 38782722,
+      "cachedUTC": "2026-12-21T02:04:39+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "ea46874abc99adbc45c2143d19be1781b509a20f88231c757f4809c8ecc8809e",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT2069_4PPM_LAS_PHASE5.laz"
+    },
+    "NT2070_4PPM_LAS_PHASE5.laz": {
+      "bytes": 38295295,
+      "cachedUTC": "2026-12-21T02:04:50+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "6d93192694d4ed714e04e2001541f41ae4be22ab830440e438681ab8775464c4",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT2070_4PPM_LAS_PHASE5.laz"
+    },
+    "NT2071_4PPM_LAS_PHASE5.laz": {
+      "bytes": 38272250,
+      "cachedUTC": "2026-12-21T02:04:38+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "a6177407ca338971989816f9485a6e94486f99ca6433caadf4afe96bba1ec91c",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT2071_4PPM_LAS_PHASE5.laz"
+    },
+    "NT2072_4PPM_LAS_PHASE5.laz": {
+      "bytes": 40166724,
+      "cachedUTC": "2026-12-21T02:04:39+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "e94056cb8cf029e0c3adccadc2593885251715fb775e5417c61e6906f63dfd21",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT2072_4PPM_LAS_PHASE5.laz"
+    },
+    "NT2073_4PPM_LAS_PHASE5.laz": {
+      "bytes": 40369454,
+      "cachedUTC": "2026-12-21T02:04:54+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "63114e89d2922d98537787c6d7250bdce906f796ca6ac6d8103282a9db12453d",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT2073_4PPM_LAS_PHASE5.laz"
+    },
+    "NT2074_4PPM_LAS_PHASE5.laz": {
+      "bytes": 40011256,
+      "cachedUTC": "2026-12-21T02:04:41+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "a6f26b04d272fcf7997e997152fa4eb499a2e406db8e6cac16d3ab22c3cda7bd",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT2074_4PPM_LAS_PHASE5.laz"
+    },
+    "NT2075_4PPM_LAS_PHASE5.laz": {
+      "bytes": 39993153,
+      "cachedUTC": "2026-12-21T02:04:52+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "b28cd9d4fa8a43e80e10b0ad7e8839cfd41d6c5e87eee03b53e855ed71d62362",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT2075_4PPM_LAS_PHASE5.laz"
+    },
+    "NT2076_4PPM_LAS_PHASE5.laz": {
+      "bytes": 38379480,
+      "cachedUTC": "2026-12-21T02:04:54+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "06404e447614df4374656fbb94fdc09b630253fe7f4f8145f5e7d7640a5740df",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT2076_4PPM_LAS_PHASE5.laz"
+    },
+    "NT2077_4PPM_LAS_PHASE5.laz": {
+      "bytes": 24626495,
+      "cachedUTC": "2026-12-21T02:04:57+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "e40a8c19bb416b248569d20d436da2f870bc700805915bbc1a85db2425c1d19d",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT2077_4PPM_LAS_PHASE5.laz"
+    },
+    "NT2078_4PPM_LAS_PHASE5.laz": {
+      "bytes": 20080642,
+      "cachedUTC": "2026-12-21T02:04:50+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "79339ee7c28d557359862b316dd5576e3c1f456fb35d539d08c091a8d9af2089",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT2078_4PPM_LAS_PHASE5.laz"
+    },
+    "NT2079_4PPM_LAS_PHASE5.laz": {
+      "bytes": 2528999,
+      "cachedUTC": "2026-12-21T02:05:10+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "b46759c01d9796be6e55d6bbca6a28f50b7db9d352d0117d6dc9e0af3fc7015e",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT2079_4PPM_LAS_PHASE5.laz"
+    },
+    "NT2165_4PPM_LAS_PHASE5.laz": {
+      "bytes": 38457579,
+      "cachedUTC": "2026-12-21T02:05:18+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "6af3f6c36269df1ded2d2032e4864b6a6afc2cb48f07bdbeb84e60fed8a22be6",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT2165_4PPM_LAS_PHASE5.laz"
+    },
+    "NT2166_4PPM_LAS_PHASE5.laz": {
+      "bytes": 38687212,
+      "cachedUTC": "2026-12-21T02:04:43+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "76db754b908864f2fb93de4a5ad25c611a44c0b6c0f4515c614d1c9627cdaade",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT2166_4PPM_LAS_PHASE5.laz"
+    },
+    "NT2167_4PPM_LAS_PHASE5.laz": {
+      "bytes": 40143009,
+      "cachedUTC": "2026-12-21T02:04:11+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "b2bcadd9b1a57fbe3f0119dc228ff61e361d8b9cfbbe5e244412dc02029c4523",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT2167_4PPM_LAS_PHASE5.laz"
+    },
+    "NT2168_4PPM_LAS_PHASE5.laz": {
+      "bytes": 39681080,
+      "cachedUTC": "2026-12-21T02:04:05+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "7e291bcc91b13bb987ca66c31ada1b4aa746276a273868836e3e2860fdc0c5f5",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT2168_4PPM_LAS_PHASE5.laz"
+    },
+    "NT2169_4PPM_LAS_PHASE5.laz": {
+      "bytes": 39361474,
+      "cachedUTC": "2026-12-21T02:04:08+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "a5e2fb7959ace4faf02f0f8dfdd96e0db5da7eb3a5c885f031de349778fed002",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT2169_4PPM_LAS_PHASE5.laz"
+    },
+    "NT2170_4PPM_LAS_PHASE5.laz": {
+      "bytes": 38860506,
+      "cachedUTC": "2026-12-21T02:04:05+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "faffd35b410a6d6e0a7eea26d32adcaaae9e4b17f600c896192a5281c1ae1dad",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT2170_4PPM_LAS_PHASE5.laz"
+    },
+    "NT2171_4PPM_LAS_PHASE5.laz": {
+      "bytes": 38194530,
+      "cachedUTC": "2026-12-21T02:04:08+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "541c23cc77a14785dc341b5b8694185d400f32fd244f24005277d1ae95aa8c42",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT2171_4PPM_LAS_PHASE5.laz"
+    },
+    "NT2172_4PPM_LAS_PHASE5.laz": {
+      "bytes": 39917321,
+      "cachedUTC": "2026-12-21T02:04:16+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "a49d0b0d534b1d555add9898108ce86c4c1f451cc76ba6011f14a5e80f44aa91",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT2172_4PPM_LAS_PHASE5.laz"
+    },
+    "NT2173_4PPM_LAS_PHASE5.laz": {
+      "bytes": 39107201,
+      "cachedUTC": "2026-12-21T02:04:17+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "f07405df0d15efb8d7d04576f7bb6bffd001e5818927f06f9bddf06616c3f35f",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT2173_4PPM_LAS_PHASE5.laz"
+    },
+    "NT2174_4PPM_LAS_PHASE5.laz": {
+      "bytes": 39246037,
+      "cachedUTC": "2026-12-21T02:04:23+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "ad31635ef00ead118d48ea502c65ccf9fc2d4dd1e58f74ead456bdf1f9e1be42",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT2174_4PPM_LAS_PHASE5.laz"
+    },
+    "NT2175_4PPM_LAS_PHASE5.laz": {
+      "bytes": 38718697,
+      "cachedUTC": "2026-12-21T02:04:24+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "fb1d2b29137c596836897ee72a8bfc8e43fc455765a4aa656ed4e60cccb28988",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT2175_4PPM_LAS_PHASE5.laz"
+    },
+    "NT2176_4PPM_LAS_PHASE5.laz": {
+      "bytes": 39985427,
+      "cachedUTC": "2026-12-21T02:04:24+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "52cb0d62ee209baa71cfa1113a4d1ed37b4b61b435de294620e2e2cddac497ba",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT2176_4PPM_LAS_PHASE5.laz"
+    },
+    "NT2177_4PPM_LAS_PHASE5.laz": {
+      "bytes": 21582273,
+      "cachedUTC": "2026-12-21T02:04:18+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "24fc7e6835ea440f3ccff8a7499f0b40e08d81f3c7efa19906e795c6320d688c",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT2177_4PPM_LAS_PHASE5.laz"
+    },
+    "NT2178_4PPM_LAS_PHASE5.laz": {
+      "bytes": 368686,
+      "cachedUTC": "2026-12-21T02:04:45+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "80d884a6bffc3007f58644c83d56874e497302303a8a2994a77eabd1280afc5e",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT2178_4PPM_LAS_PHASE5.laz"
+    },
+    "NT2179_4PPM_LAS_PHASE5.laz": {
+      "bytes": 426309,
+      "cachedUTC": "2026-12-21T02:05:10+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "2410bfd0cb2ef728a27efd309c9ad8eeb1376db9abb8bfa4f678472e86543a05",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT2179_4PPM_LAS_PHASE5.laz"
+    },
+    "NT2265_4PPM_LAS_PHASE5.laz": {
+      "bytes": 37176075,
+      "cachedUTC": "2026-12-21T02:04:59+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "6c8883553ad3b7da7d330d84094d511cc92939ee125966cf1df06adf7afd6d61",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT2265_4PPM_LAS_PHASE5.laz"
+    },
+    "NT2266_4PPM_LAS_PHASE5.laz": {
+      "bytes": 39972680,
+      "cachedUTC": "2026-12-21T02:04:45+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "6ee11c8fd2603668572c4c616ae431f20913219137dff3ed02257ebe86afc390",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT2266_4PPM_LAS_PHASE5.laz"
+    },
+    "NT2267_4PPM_LAS_PHASE5.laz": {
+      "bytes": 40177383,
+      "cachedUTC": "2026-12-21T02:04:20+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "4c98d126a2b0785a4e29cde491ae06379c16c2deb0a951fd0c16e7c421628815",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT2267_4PPM_LAS_PHASE5.laz"
+    },
+    "NT2268_4PPM_LAS_PHASE5.laz": {
+      "bytes": 39704154,
+      "cachedUTC": "2026-12-21T02:03:31+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "21ffd183436ff38e9f6667c714b51fa9f903a2663b35efa567371d391afd1721",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT2268_4PPM_LAS_PHASE5.laz"
+    },
+    "NT2269_4PPM_LAS_PHASE5.laz": {
+      "bytes": 38376007,
+      "cachedUTC": "2026-12-21T02:03:30+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "6861eaa2d181013d6c2e71ce066d46d85bea25b380fa8c3365e017ce2a9cfd35",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT2269_4PPM_LAS_PHASE5.laz"
+    },
+    "NT2270_4PPM_LAS_PHASE5.laz": {
+      "bytes": 39012008,
+      "cachedUTC": "2026-12-21T02:03:33+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "5e8e8d6db4b5a261a576b6fbbff17cb9625993b96833df42fd65290fe3964327",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT2270_4PPM_LAS_PHASE5.laz"
+    },
+    "NT2271_4PPM_LAS_PHASE5.laz": {
+      "bytes": 38561896,
+      "cachedUTC": "2026-12-21T02:03:27+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "324ba7ae9307fb7a84fccb62b243f0257e4055435deeaf20f9ae39f3c921686b",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT2271_4PPM_LAS_PHASE5.laz"
+    },
+    "NT2272_4PPM_LAS_PHASE5.laz": {
+      "bytes": 39410154,
+      "cachedUTC": "2026-12-21T02:03:28+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "9bc170b1c3f82d413e26497ae56457b7dec5e8cc8dbc4834e1ce70f097d0fd44",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT2272_4PPM_LAS_PHASE5.laz"
+    },
+    "NT2273_4PPM_LAS_PHASE5.laz": {
+      "bytes": 38862124,
+      "cachedUTC": "2026-12-21T02:03:48+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "2c5e52f1ccd1a83272b684a4d8788b3e9d1e5667dd26dae44d69c66b24db5117",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT2273_4PPM_LAS_PHASE5.laz"
+    },
+    "NT2274_4PPM_LAS_PHASE5.laz": {
+      "bytes": 38766427,
+      "cachedUTC": "2026-12-21T02:03:48+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "d0d34450804b54428142867def0283799f33d9ce2e30848f72e0bf9e3f6248ab",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT2274_4PPM_LAS_PHASE5.laz"
+    },
+    "NT2275_4PPM_LAS_PHASE5.laz": {
+      "bytes": 38244016,
+      "cachedUTC": "2026-12-21T02:03:43+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "c6636348231a9f79bf39175425e016298a00b713f72a1372686a8a91bd191486",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT2275_4PPM_LAS_PHASE5.laz"
+    },
+    "NT2276_4PPM_LAS_PHASE5.laz": {
+      "bytes": 38454084,
+      "cachedUTC": "2026-12-21T02:03:49+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "3f076734759a78e10e87693a0f2cbcbac549916384acf30eb5b7ee2c0269089a",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT2276_4PPM_LAS_PHASE5.laz"
+    },
+    "NT2277_4PPM_LAS_PHASE5.laz": {
+      "bytes": 31787528,
+      "cachedUTC": "2026-12-21T02:04:17+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "322f6fbaae5ba6ff9ee43daf558f66ec5baad7b506c1758e6cff706af7f722a4",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT2277_4PPM_LAS_PHASE5.laz"
+    },
+    "NT2278_4PPM_LAS_PHASE5.laz": {
+      "bytes": 1948617,
+      "cachedUTC": "2026-12-21T02:04:45+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "88c1e62f76d9c0b49a6fb1d94c3e1c08636cdf015d3d54fad52f8d2f328dc6c6",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT2278_4PPM_LAS_PHASE5.laz"
+    },
+    "NT2365_4PPM_LAS_PHASE5.laz": {
+      "bytes": 37494455,
+      "cachedUTC": "2026-12-21T02:04:20+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "d1b4aa1f555915cbe77ca2117b006eb10fe4c2301d5a6c063529a6ace6e3d419",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT2365_4PPM_LAS_PHASE5.laz"
+    },
+    "NT2366_4PPM_LAS_PHASE5.laz": {
+      "bytes": 38460514,
+      "cachedUTC": "2026-12-21T02:04:25+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "3437fdb6ae275920a3bf5673715fc5ff92d386f6594f58e67aceb98f549276f6",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT2366_4PPM_LAS_PHASE5.laz"
+    },
+    "NT2367_4PPM_LAS_PHASE5.laz": {
+      "bytes": 41046220,
+      "cachedUTC": "2026-12-21T02:04:11+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "bcddff06bd9ed5cae6f2cba4780b31ebaf1656f2a25d5bffe1991646bdd2220e",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT2367_4PPM_LAS_PHASE5.laz"
+    },
+    "NT2368_4PPM_LAS_PHASE5.laz": {
+      "bytes": 39235636,
+      "cachedUTC": "2026-12-21T02:03:40+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "d4b811a7e59b562e41d18e66222c7aba88dec2e00f621c89394cbd6834e812bc",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT2368_4PPM_LAS_PHASE5.laz"
+    },
+    "NT2369_4PPM_LAS_PHASE5.laz": {
+      "bytes": 39013331,
+      "cachedUTC": "2026-12-21T02:03:04+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "464e38870d42be071cf3a8757ed222c738086c37be978ea68b19e35ede8b69ec",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT2369_4PPM_LAS_PHASE5.laz"
+    },
+    "NT2370_4PPM_LAS_PHASE5.laz": {
+      "bytes": 39531473,
+      "cachedUTC": "2026-12-21T02:03:00+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "51386c0abab82af63f95eb2fa77abb98f2d873f4bee0a13f875a2c39e7c95423",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT2370_4PPM_LAS_PHASE5.laz"
+    },
+    "NT2371_4PPM_LAS_PHASE5.laz": {
+      "bytes": 39854919,
+      "cachedUTC": "2026-12-21T02:02:55+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "b20c58ba1a68e92130c37e6823c44cf4ad4552aca4a1639e9fbbfa8b87934409",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT2371_4PPM_LAS_PHASE5.laz"
+    },
+    "NT2372_4PPM_LAS_PHASE5.laz": {
+      "bytes": 39054373,
+      "cachedUTC": "2026-12-21T02:03:08+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "4b5e0cd2ae0f321971046fd934e75057d99968bd1480572bdb8c3f4b4cb153cb",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT2372_4PPM_LAS_PHASE5.laz"
+    },
+    "NT2373_4PPM_LAS_PHASE5.laz": {
+      "bytes": 39179192,
+      "cachedUTC": "2026-12-21T02:03:10+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "2b78cc7f97becc0a6bcf85de222ba1b958ee1f79c9661cd69ac64caafd1d527d",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT2373_4PPM_LAS_PHASE5.laz"
+    },
+    "NT2374_4PPM_LAS_PHASE5.laz": {
+      "bytes": 38629918,
+      "cachedUTC": "2026-12-21T02:03:14+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "d444525ae05218422759cd3d003173e082341d849dfbd495d27e3b537e0f2abd",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT2374_4PPM_LAS_PHASE5.laz"
+    },
+    "NT2375_4PPM_LAS_PHASE5.laz": {
+      "bytes": 38173819,
+      "cachedUTC": "2026-12-21T02:03:25+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "d875b6446e9c72d92b70653f322d9d50fb8e708ff64c945433baf73ec148e48d",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT2375_4PPM_LAS_PHASE5.laz"
+    },
+    "NT2376_4PPM_LAS_PHASE5.laz": {
+      "bytes": 38245169,
+      "cachedUTC": "2026-12-21T02:03:37+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "f8eda2b61ab712cf41c0d7048857651f5bbe25fbb34a2402165df67abf496c24",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT2376_4PPM_LAS_PHASE5.laz"
+    },
+    "NT2377_4PPM_LAS_PHASE5.laz": {
+      "bytes": 32872234,
+      "cachedUTC": "2026-12-21T02:04:16+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "70e3c2f986ad950d4229fb291e6bae9dc2594004af9d4f5b3038295547c3243b",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT2377_4PPM_LAS_PHASE5.laz"
+    },
+    "NT2378_4PPM_LAS_PHASE5.laz": {
+      "bytes": 5733627,
+      "cachedUTC": "2026-12-21T02:04:12+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "10e5a5d8125a18dc0435eeea86571ae5946ddfa475fea239ddfacef5e089c364",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT2378_4PPM_LAS_PHASE5.laz"
+    },
+    "NT2465_4PPM_LAS_PHASE5.laz": {
+      "bytes": 38235490,
+      "cachedUTC": "2026-12-21T02:04:21+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "f6edf1a7dedabd308d565fa9b3cb5e0ade55b161c6bbd0c7f9cef74f6a093ede",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT2465_4PPM_LAS_PHASE5.laz"
+    },
+    "NT2466_4PPM_LAS_PHASE5.laz": {
+      "bytes": 39581733,
+      "cachedUTC": "2026-12-21T02:03:47+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "4c491875c95ec3b20a1606299f97f239a3db760d4e575a5461a09fb118a6732b",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT2466_4PPM_LAS_PHASE5.laz"
+    },
+    "NT2467_4PPM_LAS_PHASE5.laz": {
+      "bytes": 41235028,
+      "cachedUTC": "2026-12-21T02:03:49+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "86ed66b1619d62bcc00a5c0a5503eb22a64efda37995c065c7f038929eadbcd1",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT2467_4PPM_LAS_PHASE5.laz"
+    },
+    "NT2468_4PPM_LAS_PHASE5.laz": {
+      "bytes": 40351367,
+      "cachedUTC": "2026-12-21T02:03:41+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "393728676eacc32131e654223186a9998f5fecd84bb16061b093b99c08411c35",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT2468_4PPM_LAS_PHASE5.laz"
+    },
+    "NT2469_4PPM_LAS_PHASE5.laz": {
+      "bytes": 39229063,
+      "cachedUTC": "2026-12-21T02:03:01+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "05ad2cf4ccce4ecbb068305d06dc5f2bf9be9404d4787525844ef7459dc11e07",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT2469_4PPM_LAS_PHASE5.laz"
+    },
+    "NT2470_4PPM_LAS_PHASE5.laz": {
+      "bytes": 39506886,
+      "cachedUTC": "2026-12-21T02:02:31+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "9b0a3edcfbda37e5593a23ada2253a964804c09fc4ac608b0e1a39e7b912f511",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT2470_4PPM_LAS_PHASE5.laz"
+    },
+    "NT2471_4PPM_LAS_PHASE5.laz": {
+      "bytes": 40890778,
+      "cachedUTC": "2026-12-21T02:02:43+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "d8d9a38fa21eeb3ba268717fb2a898a64f92a31a83328cb0752a834c6c536a42",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT2471_4PPM_LAS_PHASE5.laz"
+    },
+    "NT2472_4PPM_LAS_PHASE5.laz": {
+      "bytes": 38344208,
+      "cachedUTC": "2026-12-21T02:02:56+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "f3499d3bd77e90af4c9a4af76b91eb4cd648cf1310c621aedc8c25cc5cae5986",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT2472_4PPM_LAS_PHASE5.laz"
+    },
+    "NT2473_4PPM_LAS_PHASE5.laz": {
+      "bytes": 38494964,
+      "cachedUTC": "2026-12-21T02:02:34+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "550c65bad5dc07051ccc79ee3964d3dddefb59f177d9ded07e3fd570c12a21a6",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT2473_4PPM_LAS_PHASE5.laz"
+    },
+    "NT2474_4PPM_LAS_PHASE5.laz": {
+      "bytes": 38774935,
+      "cachedUTC": "2026-12-21T02:02:45+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "78ea2c826504d136aa6cb8e1d62fcee12afce2879a780340390a6c4da1adebaa",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT2474_4PPM_LAS_PHASE5.laz"
+    },
+    "NT2475_4PPM_LAS_PHASE5.laz": {
+      "bytes": 38448673,
+      "cachedUTC": "2026-12-21T02:02:58+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "1b005497ca1f64a1eb0628a450096ef9602c9401caf18b87d72aaa3724260170",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT2475_4PPM_LAS_PHASE5.laz"
+    },
+    "NT2476_4PPM_LAS_PHASE5.laz": {
+      "bytes": 38827727,
+      "cachedUTC": "2026-12-21T02:03:34+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "8208cdd469177036aed84bbe102b9f9581b6923eb69fc1f5cfaa3c6b8633cd88",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT2476_4PPM_LAS_PHASE5.laz"
+    },
+    "NT2477_4PPM_LAS_PHASE5.laz": {
+      "bytes": 26508288,
+      "cachedUTC": "2026-12-21T02:03:36+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "b9c9856b64da5471fe50bbafb658bceeecebfc9e7b2e809911b62cd33bb9f9a7",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT2477_4PPM_LAS_PHASE5.laz"
+    },
+    "NT2478_4PPM_LAS_PHASE5.laz": {
+      "bytes": 12962578,
+      "cachedUTC": "2026-12-21T02:03:36+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "d28488de10d5b84f55a52ce614a3b3d68a96ed4c68cd234707ea31d4b1362e4c",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT2478_4PPM_LAS_PHASE5.laz"
+    },
+    "NT2565_4PPM_LAS_PHASE5.laz": {
+      "bytes": 38414260,
+      "cachedUTC": "2026-12-21T02:04:27+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "9e7642c1dc6283d4af87123eb91d5f6d632e3419c19bd679e345851323bb00ef",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT2565_4PPM_LAS_PHASE5.laz"
+    },
+    "NT2566_4PPM_LAS_PHASE5.laz": {
+      "bytes": 38047970,
+      "cachedUTC": "2026-12-21T02:03:53+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "5fd8f35535b04b5afbb2d4ba14ad0a6caaf949929cf1658058ceda0a579c43e3",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT2566_4PPM_LAS_PHASE5.laz"
+    },
+    "NT2567_4PPM_LAS_PHASE5.laz": {
+      "bytes": 40021065,
+      "cachedUTC": "2026-12-21T02:03:34+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "b2073decca3369471d5b805f4b39a1d34b6422c46b3da84e0695740753c6e371",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT2567_4PPM_LAS_PHASE5.laz"
+    },
+    "NT2568_4PPM_LAS_PHASE5.laz": {
+      "bytes": 42442858,
+      "cachedUTC": "2026-12-21T02:03:18+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "134d31de8c3c873539ef0a6348e9c2bd0b52c651bafb8d86e0855aad5829890d",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT2568_4PPM_LAS_PHASE5.laz"
+    },
+    "NT2569_4PPM_LAS_PHASE5.laz": {
+      "bytes": 38812184,
+      "cachedUTC": "2026-12-21T02:02:57+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "64cbd9599d30d27373b1de08f5bed341075423cc97d9bb466b7015ce31e71cac",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT2569_4PPM_LAS_PHASE5.laz"
+    },
+    "NT2570_4PPM_LAS_PHASE5.laz": {
+      "bytes": 39393492,
+      "cachedUTC": "2026-12-21T02:02:38+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "f09c97e4531216610e4523037dd8981baba49fa42b3b2ac4014a7a92992263cc",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT2570_4PPM_LAS_PHASE5.laz"
+    },
+    "NT2571_4PPM_LAS_PHASE5.laz": {
+      "bytes": 39728351,
+      "cachedUTC": "2026-12-21T02:02:47+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "d5ebce8740f490a903a7e4764f920078832d83e92f90dae865f0eeb2235498f5",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT2571_4PPM_LAS_PHASE5.laz"
+    },
+    "NT2572_4PPM_LAS_PHASE5.laz": {
+      "bytes": 38750747,
+      "cachedUTC": "2026-12-21T02:02:53+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "207758037298b1e1031e571f5c8060b942d1bf76c367d893138acb747cad5787",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT2572_4PPM_LAS_PHASE5.laz"
+    },
+    "NT2573_4PPM_LAS_PHASE5.laz": {
+      "bytes": 38485640,
+      "cachedUTC": "2026-12-21T02:02:33+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "1c6ac4bb6000df623d85546fa85caec396bb944e206e8603136f427961d5d630",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT2573_4PPM_LAS_PHASE5.laz"
+    },
+    "NT2574_4PPM_LAS_PHASE5.laz": {
+      "bytes": 38671632,
+      "cachedUTC": "2026-12-21T02:02:40+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "6eceef8a5cf1ca9f3ce3cc6fe491a8efcca0cb5977b8239cdb4c1496652f6417",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT2574_4PPM_LAS_PHASE5.laz"
+    },
+    "NT2575_4PPM_LAS_PHASE5.laz": {
+      "bytes": 38747774,
+      "cachedUTC": "2026-12-21T02:03:03+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "af54b5f0766724d4c6c4c2b7e05899cf25a974c82f4f4dff107fb77f3ffd95bc",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT2575_4PPM_LAS_PHASE5.laz"
+    },
+    "NT2576_4PPM_LAS_PHASE5.laz": {
+      "bytes": 39158364,
+      "cachedUTC": "2026-12-21T02:03:03+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "d342a1978385b097e769e78f1180fb3a4f65f5a2374766e3902d9bd939fa2cb7",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT2576_4PPM_LAS_PHASE5.laz"
+    },
+    "NT2577_4PPM_LAS_PHASE5.laz": {
+      "bytes": 30451739,
+      "cachedUTC": "2026-12-21T02:03:02+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "fcc0a76f0ddca8e694b5a21a87ae0f976f758b3b58866d11ea0fd5435e8c6dc3",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT2577_4PPM_LAS_PHASE5.laz"
+    },
+    "NT2578_4PPM_LAS_PHASE5.laz": {
+      "bytes": 3270965,
+      "cachedUTC": "2026-12-21T02:03:11+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "b204fa023afb9ae09f710968a24b228869c102116df498587a5b604c795fe805",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT2578_4PPM_LAS_PHASE5.laz"
+    },
+    "NT2665_4PPM_LAS_PHASE5.laz": {
+      "bytes": 38747799,
+      "cachedUTC": "2026-12-21T02:04:27+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "cb83c03de849bb5104d3ca1c511a693ada07b00019b882c592e36f8032b868fb",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT2665_4PPM_LAS_PHASE5.laz"
+    },
+    "NT2666_4PPM_LAS_PHASE5.laz": {
+      "bytes": 38380566,
+      "cachedUTC": "2026-12-21T02:03:53+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "1ff3a91d681ac521637c3fce8fc29100a2a840f9c8e0918e8c17a1bd4852c6d1",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT2666_4PPM_LAS_PHASE5.laz"
+    },
+    "NT2667_4PPM_LAS_PHASE5.laz": {
+      "bytes": 40293412,
+      "cachedUTC": "2026-12-21T02:03:16+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "6389bc44c8420fc4c98332f563043e64665e96ff56f4e4686451459435fdb940",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT2667_4PPM_LAS_PHASE5.laz"
+    },
+    "NT2668_4PPM_LAS_PHASE5.laz": {
+      "bytes": 42680603,
+      "cachedUTC": "2026-12-21T02:02:41+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "ce5f05b797e51776f465a6e429b9a5ed4be8c36697acf2dd86b4df9cf23ecc66",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT2668_4PPM_LAS_PHASE5.laz"
+    },
+    "NT2669_4PPM_LAS_PHASE5.laz": {
+      "bytes": 39852565,
+      "cachedUTC": "2026-12-21T02:02:44+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "6b8dfd2846fa1264aa2fb287c5f665e9ee728988f8fea725ab5eaf06972bc374",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT2669_4PPM_LAS_PHASE5.laz"
+    },
+    "NT2670_4PPM_LAS_PHASE5.laz": {
+      "bytes": 38734178,
+      "cachedUTC": "2026-12-21T02:02:47+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "90c225663bc06a3d0fd4be232dc1eb31c5ddef13d21194a55743ebc115e64f8c",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT2670_4PPM_LAS_PHASE5.laz"
+    },
+    "NT2671_4PPM_LAS_PHASE5.laz": {
+      "bytes": 39218149,
+      "cachedUTC": "2026-12-21T02:03:13+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "aac745910e85c2545ac03a677872a9e08a3abeffd62bf4bec6d68904095d7dda",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT2671_4PPM_LAS_PHASE5.laz"
+    },
+    "NT2672_4PPM_LAS_PHASE5.laz": {
+      "bytes": 39098058,
+      "cachedUTC": "2026-12-21T02:02:49+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "f1a24a168539aef9f54bbf38726a18c7a88cbb55f289ee0eddd6b0de9d4c3f25",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT2672_4PPM_LAS_PHASE5.laz"
+    },
+    "NT2673_4PPM_LAS_PHASE5.laz": {
+      "bytes": 38778791,
+      "cachedUTC": "2026-12-21T02:02:37+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "abbe500a1e03b08b7fe671cc915c725a277e90c3b16436eca04a906fc5a367f7",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT2673_4PPM_LAS_PHASE5.laz"
+    },
+    "NT2674_4PPM_LAS_PHASE5.laz": {
+      "bytes": 38921993,
+      "cachedUTC": "2026-12-21T02:02:43+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "f870ad3d32110f6dcbe7af41c97be4ed4a45a6d6ad37d0aa0081ab1a3839fb23",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT2674_4PPM_LAS_PHASE5.laz"
+    },
+    "NT2675_4PPM_LAS_PHASE5.laz": {
+      "bytes": 38369002,
+      "cachedUTC": "2026-12-21T02:02:51+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "e6479382694cd5d4506e458a19d5b7d80163825f853841e0768df8a4f67785dd",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT2675_4PPM_LAS_PHASE5.laz"
+    },
+    "NT2676_4PPM_LAS_PHASE5.laz": {
+      "bytes": 37064986,
+      "cachedUTC": "2026-12-21T02:02:35+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "a2ab4b46691b227b8726ce2bc77da8d2bddf8251843ed67bff08b8d594b49fa5",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT2676_4PPM_LAS_PHASE5.laz"
+    },
+    "NT2677_4PPM_LAS_PHASE5.laz": {
+      "bytes": 30020798,
+      "cachedUTC": "2026-12-21T02:02:36+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "212c1216c443749a8bbdca84bade3902f6fcf1f3e42681dd37e4833742c9c6be",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT2677_4PPM_LAS_PHASE5.laz"
+    },
+    "NT2678_4PPM_LAS_PHASE5.laz": {
+      "bytes": 14927787,
+      "cachedUTC": "2026-12-21T02:03:12+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "2f46d5448fd43df93e7c13e5d2a0153727f8df8b749b6394d166cd37cc6ea01e",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT2678_4PPM_LAS_PHASE5.laz"
+    },
+    "NT26NE_50CM_DSM_PHASE5.tif": {
+      "bytes": 425796104,
+      "cachedUTC": "2026-12-21T02:09:31+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "a8d67b342b004162cda6359faa91ee6815fddf84f65c1401f8d2adef133b6338",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/dsm/27700/gridded/NT26NE_50CM_DSM_PHASE5.tif"
+    },
+    "NT26NE_50CM_DTM_PHASE5.tif": {
+      "bytes": 418705009,
+      "cachedUTC": "2026-12-21T02:09:24+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "bd468d342ecf7b33d14108c14fcb38a04e9f67195f2e490fb66a6969f7460da6",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/dtm/27700/gridded/NT26NE_50CM_DTM_PHASE5.tif"
+    },
+    "NT26NW_50CM_DSM_PHASE5.tif": {
+      "bytes": 440152767,
+      "cachedUTC": "2026-12-21T02:09:25+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "1f8ed63a74796aa5f36ae83d46c49b7b7cf2c7d62fe146672bcb1d3bbea01694",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/dsm/27700/gridded/NT26NW_50CM_DSM_PHASE5.tif"
+    },
+    "NT26NW_50CM_DTM_PHASE5.tif": {
+      "bytes": 434915544,
+      "cachedUTC": "2026-12-21T02:09:03+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "b016f2be17129874707c702a82f222f33284f0ef14771406e55700ffdd927869",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/dtm/27700/gridded/NT26NW_50CM_DTM_PHASE5.tif"
+    },
+    "NT2765_4PPM_LAS_PHASE5.laz": {
+      "bytes": 38167871,
+      "cachedUTC": "2026-12-21T02:04:29+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "5b3d739176d8324db60e9520a50ab6cdb1bbdef3e6fe480b4d263ca9566afdfd",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT2765_4PPM_LAS_PHASE5.laz"
+    },
+    "NT2766_4PPM_LAS_PHASE5.laz": {
+      "bytes": 39370437,
+      "cachedUTC": "2026-12-21T02:04:03+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "fca341356aa27ad1cd420eb4ca5e5361858f04dff3951a4261e1992d92405220",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT2766_4PPM_LAS_PHASE5.laz"
+    },
+    "NT2767_4PPM_LAS_PHASE5.laz": {
+      "bytes": 38926492,
+      "cachedUTC": "2026-12-21T02:03:20+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "37e88ae0ceb92288202178f8bbeff3386d3e50800ae04012d376474c2ebb8844",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT2767_4PPM_LAS_PHASE5.laz"
+    },
+    "NT2768_4PPM_LAS_PHASE5.laz": {
+      "bytes": 40220589,
+      "cachedUTC": "2026-12-21T02:02:49+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "42aec7d10a463d624a4aa49e66d1eec830b125c4bd9dba0de0723bacaf0f2dc1",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT2768_4PPM_LAS_PHASE5.laz"
+    },
+    "NT2769_4PPM_LAS_PHASE5.laz": {
+      "bytes": 38951548,
+      "cachedUTC": "2026-12-21T02:01:07+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "224886f11a8e2a5197c7269f4234ef0805e9a6724a48681aa0867bc3416b5079",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT2769_4PPM_LAS_PHASE5.laz"
+    },
+    "NT2770_4PPM_LAS_PHASE5.laz": {
+      "bytes": 39008452,
+      "cachedUTC": "2026-12-21T02:02:53+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "6155e0af8606e90c34dd13bea58a2da15c88e682b872608e81a0c02a19d075c1",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT2770_4PPM_LAS_PHASE5.laz"
+    },
+    "NT2771_4PPM_LAS_PHASE5.laz": {
+      "bytes": 38727030,
+      "cachedUTC": "2026-12-21T02:03:18+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "64e48c92dc8b56d7e6ffd126f184836ccf108f18dd1fe6111d436076334415d8",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT2771_4PPM_LAS_PHASE5.laz"
+    },
+    "NT2772_4PPM_LAS_PHASE5.laz": {
+      "bytes": 38750620,
+      "cachedUTC": "2026-12-21T02:03:15+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "c8d26aa980833fc408a92a8b4bf5ca8a80a8a9b4fce533519db24d0dae803920",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT2772_4PPM_LAS_PHASE5.laz"
+    },
+    "NT2773_4PPM_LAS_PHASE5.laz": {
+      "bytes": 38088625,
+      "cachedUTC": "2026-12-21T02:03:12+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "63ff262f61e53229af70ddc0e0d7f980bee93e1452deef3918e1f18473194507",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT2773_4PPM_LAS_PHASE5.laz"
+    },
+    "NT2774_4PPM_LAS_PHASE5.laz": {
+      "bytes": 38290608,
+      "cachedUTC": "2026-12-21T02:03:08+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "5d5a19069975087495828f70a201372cc435d2202c4da7f8d7f237fa661d1b23",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT2774_4PPM_LAS_PHASE5.laz"
+    },
+    "NT2775_4PPM_LAS_PHASE5.laz": {
+      "bytes": 38244960,
+      "cachedUTC": "2026-12-21T02:02:58+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "938e82d15eb7fe92ab6d4c12537ae7f9619df21d397a392483f326218f414fde",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT2775_4PPM_LAS_PHASE5.laz"
+    },
+    "NT2776_4PPM_LAS_PHASE5.laz": {
+      "bytes": 34741381,
+      "cachedUTC": "2026-12-21T02:02:31+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "7513d019b2c866162281b89de554dad65c4f5735150ebb66d3cb5be8fc655292",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT2776_4PPM_LAS_PHASE5.laz"
+    },
+    "NT2777_4PPM_LAS_PHASE5.laz": {
+      "bytes": 29570938,
+      "cachedUTC": "2026-12-21T02:02:36+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "e43087638c00cdf9b0c8d1396e2ebb6f4223197bf7a159bd1f899a9204e92d92",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT2777_4PPM_LAS_PHASE5.laz"
+    },
+    "NT2778_4PPM_LAS_PHASE5.laz": {
+      "bytes": 11761005,
+      "cachedUTC": "2026-12-21T02:03:11+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "99f6c4d869cff75decebe21c5eccdb0b3a84954dacfe5fc77722b6160302f6af",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT2778_4PPM_LAS_PHASE5.laz"
+    },
+    "NT27NE_50CM_DSM_PHASE5.tif": {
+      "bytes": 254678407,
+      "cachedUTC": "2026-12-21T02:02:34+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "bacbc31058af617d53c4d182ccde2d4e67799d3294e627c10823a04444e18d60",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/dsm/27700/gridded/NT27NE_50CM_DSM_PHASE5.tif"
+    },
+    "NT27NE_50CM_DTM_PHASE5.tif": {
+      "bytes": 263316073,
+      "cachedUTC": "2026-12-21T02:02:06+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "746d572fb3451a7ccf3f0841d5dce6ee404c6fe5f57cf58b52c0ebf17fe9e713",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/dtm/27700/gridded/NT27NE_50CM_DTM_PHASE5.tif"
+    },
+    "NT27NW_50CM_DSM_PHASE5.tif": {
+      "bytes": 296475997,
+      "cachedUTC": "2026-12-21T02:01:26+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "246fd9e7da9c55a6aa381fe57faf3ca85a46f89bb4c45d3630e0db5151b346ff",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/dsm/27700/gridded/NT27NW_50CM_DSM_PHASE5.tif"
+    },
+    "NT27NW_50CM_DTM_PHASE5.tif": {
+      "bytes": 299092410,
+      "cachedUTC": "2026-12-21T02:01:40+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "86458138d366e52f836aeaacc306768e21c02a5f3a742621a391343c4c3457fd",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/dtm/27700/gridded/NT27NW_50CM_DTM_PHASE5.tif"
+    },
+    "NT27SE_50CM_DSM_PHASE5.tif": {
+      "bytes": 424140424,
+      "cachedUTC": "2026-12-21T02:08:00+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "f0ecc9c6c863a90a3605ec12a49ed2078f1f8d72dec43baece1bbd16fb0f5aed",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/dsm/27700/gridded/NT27SE_50CM_DSM_PHASE5.tif"
+    },
+    "NT27SE_50CM_DTM_PHASE5.tif": {
+      "bytes": 433961715,
+      "cachedUTC": "2026-12-21T02:06:54+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "28cccb22ed69805e2be61dd9ffc31382e8085eae3942c7512170ebd939def6b0",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/dtm/27700/gridded/NT27SE_50CM_DTM_PHASE5.tif"
+    },
+    "NT27SW_50CM_DSM_PHASE5.tif": {
+      "bytes": 425812207,
+      "cachedUTC": "2026-12-21T02:07:42+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "438b8032b64b7dba1699de44b80e476222fc33a510f28cc8256fb4ba73846a68",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/dsm/27700/gridded/NT27SW_50CM_DSM_PHASE5.tif"
+    },
+    "NT27SW_50CM_DTM_PHASE5.tif": {
+      "bytes": 431260283,
+      "cachedUTC": "2026-12-21T02:05:55+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "386965853c94f98ec935c4ae76a341800a1f8808285868e465a94b249f88f0af",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/dtm/27700/gridded/NT27SW_50CM_DTM_PHASE5.tif"
+    },
+    "NT2865_4PPM_LAS_PHASE5.laz": {
+      "bytes": 38991222,
+      "cachedUTC": "2026-12-21T02:04:33+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "7967ee4185a5acfec56dde4bd160a86066fb274fabc680d0c413a20d8ca5811b",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT2865_4PPM_LAS_PHASE5.laz"
+    },
+    "NT2866_4PPM_LAS_PHASE5.laz": {
+      "bytes": 38016390,
+      "cachedUTC": "2026-12-21T02:03:54+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "3a59247a08625fd4247305a9d8d41728de0ddfcaad5e1df227c82f47e028e21c",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT2866_4PPM_LAS_PHASE5.laz"
+    },
+    "NT2867_4PPM_LAS_PHASE5.laz": {
+      "bytes": 38290874,
+      "cachedUTC": "2026-12-21T02:03:18+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "f9fcfa6707c0fb1f834e3bd66cd6883a3eed81859689f8d19128c3062329b70f",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT2867_4PPM_LAS_PHASE5.laz"
+    },
+    "NT2868_4PPM_LAS_PHASE5.laz": {
+      "bytes": 40026508,
+      "cachedUTC": "2026-12-21T02:02:46+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "6bcacde790e39d2cb91c87dc769ae433ec78a557c677beee7d18e7adfadbdb8b",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT2868_4PPM_LAS_PHASE5.laz"
+    },
+    "NT2869_4PPM_LAS_PHASE5.laz": {
+      "bytes": 38640535,
+      "cachedUTC": "2026-12-21T02:02:52+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "26a00b0431e10aa72be2fe0b3791c7bddc716ae5025102c9410ae7288f90da85",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT2869_4PPM_LAS_PHASE5.laz"
+    },
+    "NT2870_4PPM_LAS_PHASE5.laz": {
+      "bytes": 39210843,
+      "cachedUTC": "2026-12-21T02:02:48+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "e99fae7896c0d7d1204052cdc5b409f48037cd426fab7e087f7811f22a897986",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT2870_4PPM_LAS_PHASE5.laz"
+    },
+    "NT2871_4PPM_LAS_PHASE5.laz": {
+      "bytes": 38941028,
+      "cachedUTC": "2026-12-21T02:03:29+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "6cf3e7a303fd16ebf5aef71821f6d2177474b2f089fbd56536592425afcba9d7",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT2871_4PPM_LAS_PHASE5.laz"
+    },
+    "NT2872_4PPM_LAS_PHASE5.laz": {
+      "bytes": 36861059,
+      "cachedUTC": "2026-12-21T02:03:39+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "3adab84d66a9d9b1e39440f4e9f33f4be4dbefcc4ed23712bc0c6c6a610229e0",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT2872_4PPM_LAS_PHASE5.laz"
+    },
+    "NT2873_4PPM_LAS_PHASE5.laz": {
+      "bytes": 38667957,
+      "cachedUTC": "2026-12-21T02:03:52+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "4e3610aba0a0624a34cd576e89a1731178591d584bd011ee1c27cee3904cf8b9",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT2873_4PPM_LAS_PHASE5.laz"
+    },
+    "NT2874_4PPM_LAS_PHASE5.laz": {
+      "bytes": 38523520,
+      "cachedUTC": "2026-12-21T02:03:37+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "afa1945abd4d41e65c372fb94eab614a496a075a272535c63441d2b2730b70c1",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT2874_4PPM_LAS_PHASE5.laz"
+    },
+    "NT2875_4PPM_LAS_PHASE5.laz": {
+      "bytes": 37762001,
+      "cachedUTC": "2026-12-21T02:03:10+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "87fa62abb70579bed3d0f7ce8a93faa6cbf33bc993faa5505676a1a50c8b51c5",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT2875_4PPM_LAS_PHASE5.laz"
+    },
+    "NT2876_4PPM_LAS_PHASE5.laz": {
+      "bytes": 27025408,
+      "cachedUTC": "2026-12-21T02:03:08+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "8e49f23a0272a4bd67115a993e044e22ab864ff25adcb2a045f4ec82f9bdd0ad",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT2876_4PPM_LAS_PHASE5.laz"
+    },
+    "NT2877_4PPM_LAS_PHASE5.laz": {
+      "bytes": 22265120,
+      "cachedUTC": "2026-12-21T02:03:04+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "fcb4564281f9c10ea5c11521011868b5417a6c29dc3ddfa3489c2f363d7166be",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT2877_4PPM_LAS_PHASE5.laz"
+    },
+    "NT2878_4PPM_LAS_PHASE5.laz": {
+      "bytes": 5310863,
+      "cachedUTC": "2026-12-21T02:03:11+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "0b7a61bf8905656ba55ccec9707be7d0d152da3c00d2605f91d742a00f4d2a94",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT2878_4PPM_LAS_PHASE5.laz"
+    },
+    "NT2965_4PPM_LAS_PHASE5.laz": {
+      "bytes": 38786644,
+      "cachedUTC": "2026-12-21T02:04:26+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "bf3675c30f3f76091a6d58e978740902cfe0401878cf5913d33edc9dd1ad7692",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT2965_4PPM_LAS_PHASE5.laz"
+    },
+    "NT2966_4PPM_LAS_PHASE5.laz": {
+      "bytes": 37569534,
+      "cachedUTC": "2026-12-21T02:03:56+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "f47bf1d889acad1fcc1c87396eeaf58c107383e327756e3172dbaa960b555417",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT2966_4PPM_LAS_PHASE5.laz"
+    },
+    "NT2967_4PPM_LAS_PHASE5.laz": {
+      "bytes": 38390086,
+      "cachedUTC": "2026-12-21T02:03:31+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "9361a1f9fd97036254d0fe704793c2245d3bc4949368d6b431554785ed9c7156",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT2967_4PPM_LAS_PHASE5.laz"
+    },
+    "NT2968_4PPM_LAS_PHASE5.laz": {
+      "bytes": 38800103,
+      "cachedUTC": "2026-12-21T02:03:22+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "a13cb215dacf8e99964cf1ac85182437d882d6a606ed0c53d06e4207186837e4",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT2968_4PPM_LAS_PHASE5.laz"
+    },
+    "NT2969_4PPM_LAS_PHASE5.laz": {
+      "bytes": 40680481,
+      "cachedUTC": "2026-12-21T02:03:24+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "4aa7534d608f510c1f543c4055df8d6f29f25950bbe2aa55e79f170a72633a6a",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT2969_4PPM_LAS_PHASE5.laz"
+    },
+    "NT2970_4PPM_LAS_PHASE5.laz": {
+      "bytes": 39792351,
+      "cachedUTC": "2026-12-21T02:03:23+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "9c2562a0fad695ae1b40e53c6d8f284f719ce323f6658e27e67309896ec7a852",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT2970_4PPM_LAS_PHASE5.laz"
+    },
+    "NT2971_4PPM_LAS_PHASE5.laz": {
+      "bytes": 38567291,
+      "cachedUTC": "2026-12-21T02:03:25+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "1ccccde6cab75c164675fe39393c896dee0c2de755a982b614a3bd048b3d471f",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT2971_4PPM_LAS_PHASE5.laz"
+    },
+    "NT2972_4PPM_LAS_PHASE5.laz": {
+      "bytes": 38856044,
+      "cachedUTC": "2026-12-21T02:03:55+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "7075f0f2a72f73f9db9ebdd0e001a5a76f8fe6ca2f673378e6d33bb37e6504ab",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT2972_4PPM_LAS_PHASE5.laz"
+    },
+    "NT2973_4PPM_LAS_PHASE5.laz": {
+      "bytes": 38974383,
+      "cachedUTC": "2026-12-21T02:04:07+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "69ed6074484579ea91cdb6110f91b78ce23259492ff1966c350cf6194e3db72c",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT2973_4PPM_LAS_PHASE5.laz"
+    },
+    "NT2974_4PPM_LAS_PHASE5.laz": {
+      "bytes": 38513515,
+      "cachedUTC": "2026-12-21T02:03:38+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "b74d825a71099620da57cdd56a12f44fca10b670aa865a0fb778726f4af3dfe8",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT2974_4PPM_LAS_PHASE5.laz"
+    },
+    "NT2975_4PPM_LAS_PHASE5.laz": {
+      "bytes": 28796452,
+      "cachedUTC": "2026-12-21T02:03:46+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "4b94f09186ab094abc014d735388298209924704c61053b70939d5936bf2d069",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT2975_4PPM_LAS_PHASE5.laz"
+    },
+    "NT2976_4PPM_LAS_PHASE5.laz": {
+      "bytes": 13212073,
+      "cachedUTC": "2026-12-21T02:03:42+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "689f4ae3a64bbeb1a043329c9810b703d7aa34adaa281929a992adc83ec66cb6",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT2976_4PPM_LAS_PHASE5.laz"
+    },
+    "NT2977_4PPM_LAS_PHASE5.laz": {
+      "bytes": 1001221,
+      "cachedUTC": "2026-12-21T02:03:38+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "c0a16a002eae296ba5f750b2ee30202e8cf4a1247c21ff319aa41804d5338f43",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT2977_4PPM_LAS_PHASE5.laz"
+    },
+    "NT3065_4PPM_LAS_PHASE5.laz": {
+      "bytes": 38921340,
+      "cachedUTC": "2026-12-21T02:04:28+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "5b49e82c37e102233601efe91aa5ba47c560904c3b79eac94d78ece6e4b3e66e",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT3065_4PPM_LAS_PHASE5.laz"
+    },
+    "NT3066_4PPM_LAS_PHASE5.laz": {
+      "bytes": 39905670,
+      "cachedUTC": "2026-12-21T02:04:05+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "584a38289b80c469440e6154317b4970d821fa90b6615acdb78b812b9e25d2b1",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT3066_4PPM_LAS_PHASE5.laz"
+    },
+    "NT3067_4PPM_LAS_PHASE5.laz": {
+      "bytes": 37429583,
+      "cachedUTC": "2026-12-21T02:03:58+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "764ce2ce23d75d26cb9cec36304e232ccd5ac9d43e3ac9455b1a7b91425c8059",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT3067_4PPM_LAS_PHASE5.laz"
+    },
+    "NT3068_4PPM_LAS_PHASE5.laz": {
+      "bytes": 38157015,
+      "cachedUTC": "2026-12-21T02:03:56+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "a6a6baf66d9f1ef3e206e3492442cf7540c688726fedcdf7156e52fc5fd7669a",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT3068_4PPM_LAS_PHASE5.laz"
+    },
+    "NT3069_4PPM_LAS_PHASE5.laz": {
+      "bytes": 40135767,
+      "cachedUTC": "2026-12-21T02:04:01+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "18b7cb09bff5b27f28bd093f11c09e1d674b7273ba0b418334de970f69eb56b8",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT3069_4PPM_LAS_PHASE5.laz"
+    },
+    "NT3070_4PPM_LAS_PHASE5.laz": {
+      "bytes": 41777303,
+      "cachedUTC": "2026-12-21T02:04:10+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "e8cb19c4807b35e293d3ff4c3aa916ff8cd1c4e9754d29e0fc91a35ce9834986",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT3070_4PPM_LAS_PHASE5.laz"
+    },
+    "NT3071_4PPM_LAS_PHASE5.laz": {
+      "bytes": 41722746,
+      "cachedUTC": "2026-12-21T02:04:00+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "06fa47ed1bc6c097550430a04cf4488d9b4043c2d18a9e4d7b759bf95b8173da",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT3071_4PPM_LAS_PHASE5.laz"
+    },
+    "NT3072_4PPM_LAS_PHASE5.laz": {
+      "bytes": 39982178,
+      "cachedUTC": "2026-12-21T02:04:05+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "f1c8f3c17147981842b0dba577c24887d32a144a0b69cf362bf205a7b35041ed",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT3072_4PPM_LAS_PHASE5.laz"
+    },
+    "NT3073_4PPM_LAS_PHASE5.laz": {
+      "bytes": 38710289,
+      "cachedUTC": "2026-12-21T02:04:14+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "bff6f4acc295a42d242617b9e33476b28b6388da87063cf1aba77a08c0aefca6",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT3073_4PPM_LAS_PHASE5.laz"
+    },
+    "NT3074_4PPM_LAS_PHASE5.laz": {
+      "bytes": 29411841,
+      "cachedUTC": "2026-12-21T02:04:15+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "6e2f020fd49bd757e98fdfc6bd6728672d067d77bce88f28aa36d585697401e1",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT3074_4PPM_LAS_PHASE5.laz"
+    },
+    "NT3075_4PPM_LAS_PHASE5.laz": {
+      "bytes": 13858304,
+      "cachedUTC": "2026-12-21T02:04:16+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "a708f3748d3f3f649f53a24ff3e9102f5fc803b1ea715262dd674fa5dc14c071",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT3075_4PPM_LAS_PHASE5.laz"
+    },
+    "NT3076_4PPM_LAS_PHASE5.laz": {
+      "bytes": 169249,
+      "cachedUTC": "2026-12-21T02:04:16+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "cf9f16248422c4300f602700dda7e4e512a9e5e7e6a1c5126df1bf9c390cb20b",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT3076_4PPM_LAS_PHASE5.laz"
+    },
+    "NT3165_4PPM_LAS_PHASE5.laz": {
+      "bytes": 38561802,
+      "cachedUTC": "2026-12-21T02:04:36+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "e929e0e3a40fccdb983b09f4f430f056af75943e94e150637c283afeb26d1ae8",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT3165_4PPM_LAS_PHASE5.laz"
+    },
+    "NT3166_4PPM_LAS_PHASE5.laz": {
+      "bytes": 38951735,
+      "cachedUTC": "2026-12-21T02:04:35+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "07adaaed63e0358608ef8463653e9f8a6f5e6918c1cd4342cdb4bcfa3f5c591e",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT3166_4PPM_LAS_PHASE5.laz"
+    },
+    "NT3167_4PPM_LAS_PHASE5.laz": {
+      "bytes": 39590485,
+      "cachedUTC": "2026-12-21T02:04:29+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "dbad6d94de80fcbeef157317479704147f08ce66ccfa00e27b16ab83cdb35033",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT3167_4PPM_LAS_PHASE5.laz"
+    },
+    "NT3168_4PPM_LAS_PHASE5.laz": {
+      "bytes": 37512152,
+      "cachedUTC": "2026-12-21T02:04:30+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "a559f9cf7d80997a2bc8a377da4a4d4436e84fa75ef528ac57707845485b3b04",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT3168_4PPM_LAS_PHASE5.laz"
+    },
+    "NT3169_4PPM_LAS_PHASE5.laz": {
+      "bytes": 38136532,
+      "cachedUTC": "2026-12-21T02:04:32+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "54057b031e28312ce816a716b51fcf25fd89e98dd84a4a98a23b72f750a207fb",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT3169_4PPM_LAS_PHASE5.laz"
+    },
+    "NT3170_4PPM_LAS_PHASE5.laz": {
+      "bytes": 39946213,
+      "cachedUTC": "2026-12-21T02:04:35+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "949acbf1868a5c9685e87ee57511d7ce2d7cb43b507d9b489f700456ca6d8249",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT3170_4PPM_LAS_PHASE5.laz"
+    },
+    "NT3171_4PPM_LAS_PHASE5.laz": {
+      "bytes": 41756641,
+      "cachedUTC": "2026-12-21T02:04:47+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "de576dfa2353c67129e9d52567e16d4aba87a223f3388d3f9add874ccc669c65",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT3171_4PPM_LAS_PHASE5.laz"
+    },
+    "NT3172_4PPM_LAS_PHASE5.laz": {
+      "bytes": 39344642,
+      "cachedUTC": "2026-12-21T02:04:38+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "f761d4bc57bc1d89a607bea10ce3b1bd2986aae07aa3a81d7c8bb0cc32f7f776",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT3172_4PPM_LAS_PHASE5.laz"
+    },
+    "NT3173_4PPM_LAS_PHASE5.laz": {
+      "bytes": 34271471,
+      "cachedUTC": "2026-12-21T02:04:34+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "2963e45600a2331a838e19bb3db4e935b159c5810382b992048d04884b3ec960",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT3173_4PPM_LAS_PHASE5.laz"
+    },
+    "NT3174_4PPM_LAS_PHASE5.laz": {
+      "bytes": 17304993,
+      "cachedUTC": "2026-12-21T02:04:46+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "90c02a5fce393899f4cdc7ba89940b6382a5fed437d73fdaa6679fba6f661fc6",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT3174_4PPM_LAS_PHASE5.laz"
+    },
+    "NT3175_4PPM_LAS_PHASE5.laz": {
+      "bytes": 205169,
+      "cachedUTC": "2026-12-21T02:04:47+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "8435fa6c91656e5b58d3826326bc01d881b9fdddfcb6e9e2d2b023092e4fea9e",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT3175_4PPM_LAS_PHASE5.laz"
+    },
+    "NT3265_4PPM_LAS_PHASE5.laz": {
+      "bytes": 39066218,
+      "cachedUTC": "2026-12-21T02:04:51+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "4cda45bfd981f734e577c2c1c24c531ef962310b270b99ae2466db23b709f187",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT3265_4PPM_LAS_PHASE5.laz"
+    },
+    "NT3266_4PPM_LAS_PHASE5.laz": {
+      "bytes": 39358540,
+      "cachedUTC": "2026-12-21T02:04:54+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "781797d7dc0039aa0e87ffb448b409c568f134bf2c6cd2f3685ba2094f1a5a33",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT3266_4PPM_LAS_PHASE5.laz"
+    },
+    "NT3267_4PPM_LAS_PHASE5.laz": {
+      "bytes": 40498909,
+      "cachedUTC": "2026-12-21T02:04:54+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "8d298bc5f2685fc2804571fe88ad255e684dcfc1f70abca252292c9ba153d869",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT3267_4PPM_LAS_PHASE5.laz"
+    },
+    "NT3268_4PPM_LAS_PHASE5.laz": {
+      "bytes": 39007333,
+      "cachedUTC": "2026-12-21T02:04:58+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "530cf36777ec73af9666d61381924c50e6b1ee9c3a78bf87abdaf5ff8f1e271f",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT3268_4PPM_LAS_PHASE5.laz"
+    },
+    "NT3269_4PPM_LAS_PHASE5.laz": {
+      "bytes": 37288346,
+      "cachedUTC": "2026-12-21T02:05:04+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "518cdd155a7d775057f18ff24d7aeb0455f7fa12b8feece5eeb6b3b3cf786519",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT3269_4PPM_LAS_PHASE5.laz"
+    },
+    "NT3270_4PPM_LAS_PHASE5.laz": {
+      "bytes": 37679777,
+      "cachedUTC": "2026-12-21T02:05:06+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "5a07709c28f4b53de47d32948f849d6b520c11950baf397ec024f898e4bbdc23",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT3270_4PPM_LAS_PHASE5.laz"
+    },
+    "NT3271_4PPM_LAS_PHASE5.laz": {
+      "bytes": 41099057,
+      "cachedUTC": "2026-12-21T02:05:00+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "8c22d887ef03cd9237e96559371aeb7b248d6062f188c34f0e9c7765eaa868c2",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT3271_4PPM_LAS_PHASE5.laz"
+    },
+    "NT3272_4PPM_LAS_PHASE5.laz": {
+      "bytes": 38887766,
+      "cachedUTC": "2026-12-21T02:04:58+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "701d5d4a27a360c8716b6092f4377560e873fd58f6b572eed121c0d289a08647",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT3272_4PPM_LAS_PHASE5.laz"
+    },
+    "NT3273_4PPM_LAS_PHASE5.laz": {
+      "bytes": 26711669,
+      "cachedUTC": "2026-12-21T02:05:00+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "120ee6cdb4c5dfbeaa012b907d8f03e168136e6bda4098ec019903337995a407",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT3273_4PPM_LAS_PHASE5.laz"
+    },
+    "NT3274_4PPM_LAS_PHASE5.laz": {
+      "bytes": 3242840,
+      "cachedUTC": "2026-12-21T02:05:00+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "5d41e768f3c06adca5b37d8af88c73109309ceccc75e342dcf05520cc331e7e5",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT3274_4PPM_LAS_PHASE5.laz"
+    },
+    "NT3365_4PPM_LAS_PHASE5.laz": {
+      "bytes": 38555919,
+      "cachedUTC": "2026-12-21T02:05:15+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "8db83cbc62d76f20ac9bc9403b463b6b1e2fc875337fea68fa42a5ee930a0c0a",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT3365_4PPM_LAS_PHASE5.laz"
+    },
+    "NT3366_4PPM_LAS_PHASE5.laz": {
+      "bytes": 39825971,
+      "cachedUTC": "2026-12-21T02:05:18+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "b5721b884a9bf15c33369bd1130d7011f1dc566e9e7fa9700e3170cbbdc792a4",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT3366_4PPM_LAS_PHASE5.laz"
+    },
+    "NT3367_4PPM_LAS_PHASE5.laz": {
+      "bytes": 39723592,
+      "cachedUTC": "2026-12-21T02:05:21+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "3cfdc809a493154241e23e8b997f9e495241d75ba80932643e0297f074a310ab",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT3367_4PPM_LAS_PHASE5.laz"
+    },
+    "NT3368_4PPM_LAS_PHASE5.laz": {
+      "bytes": 39781743,
+      "cachedUTC": "2026-12-21T02:05:21+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "676d0bead4f815361d4cb59c3539ae74aa82c4393f7d8f84c7def6a716107368",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT3368_4PPM_LAS_PHASE5.laz"
+    },
+    "NT3369_4PPM_LAS_PHASE5.laz": {
+      "bytes": 37214511,
+      "cachedUTC": "2026-12-21T02:05:28+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "194bb607a941d3fe0c8b2906cb453790cedbe81b608b933dbad29b0fe7ec7f71",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT3369_4PPM_LAS_PHASE5.laz"
+    },
+    "NT3370_4PPM_LAS_PHASE5.laz": {
+      "bytes": 37282909,
+      "cachedUTC": "2026-12-21T02:05:20+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "764abd4077246d5469bcd8fad1a267e233e991bf0495566b6af3c45851c8a4fe",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT3370_4PPM_LAS_PHASE5.laz"
+    },
+    "NT3371_4PPM_LAS_PHASE5.laz": {
+      "bytes": 38933426,
+      "cachedUTC": "2026-12-21T02:05:25+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "3474d943bb5939dbe2996ec4c4ca78a86d8beed53fd180036246af89fa771ddb",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT3371_4PPM_LAS_PHASE5.laz"
+    },
+    "NT3372_4PPM_LAS_PHASE5.laz": {
+      "bytes": 26273228,
+      "cachedUTC": "2026-12-21T02:05:24+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "afc26590e88d9505cfabcc9d26abd9afd7f1e5bc4af1401a4b913387a6efa1a6",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT3372_4PPM_LAS_PHASE5.laz"
+    },
+    "NT3373_4PPM_LAS_PHASE5.laz": {
+      "bytes": 17906858,
+      "cachedUTC": "2026-12-21T02:05:27+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "ce0f712cb9ce10a436cdd1dd4264c3267a5e68e502557502a35573b4224320e0",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT3373_4PPM_LAS_PHASE5.laz"
+    },
+    "NT3374_4PPM_LAS_PHASE5.laz": {
+      "bytes": 1143563,
+      "cachedUTC": "2026-12-21T02:05:22+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "d86d0b038b9aa60447853e0be78647936648ae17d22bfda5bc9e004c5e2df781",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT3374_4PPM_LAS_PHASE5.laz"
+    },
+    "NT3465_4PPM_LAS_PHASE5.laz": {
+      "bytes": 38465232,
+      "cachedUTC": "2026-12-21T02:05:46+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "4be03e37efa00595570858d5fc182b8fb9a3a28ca5c35ceee73697c0f483d2f3",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT3465_4PPM_LAS_PHASE5.laz"
+    },
+    "NT3466_4PPM_LAS_PHASE5.laz": {
+      "bytes": 38542500,
+      "cachedUTC": "2026-12-21T02:05:49+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "400124aa275d327978771b7460c1946af422c580ac39ac6ea4502b859911cef6",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT3466_4PPM_LAS_PHASE5.laz"
+    },
+    "NT3467_4PPM_LAS_PHASE5.laz": {
+      "bytes": 38569436,
+      "cachedUTC": "2026-12-21T02:05:43+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "1d51b8a2db5fee81552f2152b3da3559abf6af6c29928835b3369ff8fdd00de5",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT3467_4PPM_LAS_PHASE5.laz"
+    },
+    "NT3468_4PPM_LAS_PHASE5.laz": {
+      "bytes": 37815892,
+      "cachedUTC": "2026-12-21T02:05:42+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "7747930b65451557b804b4511c199a357e3c6c9616a6a9c251560bc26efe922d",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT3468_4PPM_LAS_PHASE5.laz"
+    },
+    "NT3469_4PPM_LAS_PHASE5.laz": {
+      "bytes": 37644352,
+      "cachedUTC": "2026-12-21T02:05:45+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "2ecae4650e46141abda5e7d7b5327780f5b1f98466d8c8afdd1cfaa2ed8ce73c",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT3469_4PPM_LAS_PHASE5.laz"
+    },
+    "NT3470_4PPM_LAS_PHASE5.laz": {
+      "bytes": 38020572,
+      "cachedUTC": "2026-12-21T02:05:48+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "10c3623c60d62f557a1800c86650819118ae4a0c3c92468fe3a5468bc60fbb27",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT3470_4PPM_LAS_PHASE5.laz"
+    },
+    "NT3471_4PPM_LAS_PHASE5.laz": {
+      "bytes": 38033292,
+      "cachedUTC": "2026-12-21T02:05:51+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "13ac48e9977bb21a65770b73bf694878be8aa178c94d496abab1373affc4aef7",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT3471_4PPM_LAS_PHASE5.laz"
+    },
+    "NT3472_4PPM_LAS_PHASE5.laz": {
+      "bytes": 29566475,
+      "cachedUTC": "2026-12-21T02:05:44+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "4b004df0e3167367aae79766af309bca8a1330d34b5656d0aca18a8a21eed826",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT3472_4PPM_LAS_PHASE5.laz"
+    },
+    "NT3473_4PPM_LAS_PHASE5.laz": {
+      "bytes": 20609,
+      "cachedUTC": "2026-12-21T02:05:45+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "e98d31817a3bf086d3a4cd51d7c8f8a05c54ce8e0961e9055528c537c8f32e3c",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/laz/27700/gridded/NT3473_4PPM_LAS_PHASE5.laz"
+    },
+    "NT36NW_50CM_DSM_PHASE5.tif": {
+      "bytes": 418817955,
+      "cachedUTC": "2026-12-21T02:09:48+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "7f539f712a77459dceebc4d4304c137bb18e523fa30b7bd4e527a660939eeb45",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/dsm/27700/gridded/NT36NW_50CM_DSM_PHASE5.tif"
+    },
+    "NT36NW_50CM_DTM_PHASE5.tif": {
+      "bytes": 422807430,
+      "cachedUTC": "2026-12-21T02:09:40+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "e2831e7f609ee66f53f25659d1320f1d7ef097acdae7416e15874f7c8e834973",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/dtm/27700/gridded/NT36NW_50CM_DTM_PHASE5.tif"
+    },
+    "NT37NW_50CM_DSM_PHASE5.tif": {
+      "bytes": 19220267,
+      "cachedUTC": "2026-12-21T02:02:09+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "529d3022bae6665af72cba1d5c665ff6bd9379f7a665de17538a85b39923dcd2",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/dsm/27700/gridded/NT37NW_50CM_DSM_PHASE5.tif"
+    },
+    "NT37NW_50CM_DTM_PHASE5.tif": {
+      "bytes": 19215853,
+      "cachedUTC": "2026-12-21T02:02:08+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "42105b273bf5c06efec393f317cd6e2952d203feb84d814b7792e24acc0daeb4",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/dtm/27700/gridded/NT37NW_50CM_DTM_PHASE5.tif"
+    },
+    "NT37SW_50CM_DSM_PHASE5.tif": {
+      "bytes": 341268958,
+      "cachedUTC": "2026-12-21T02:08:22+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "dc244500a0a50db6a979ea50afe2c013ae9458f62a611de52fd2512aa7fcf9e9",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/dsm/27700/gridded/NT37SW_50CM_DSM_PHASE5.tif"
+    },
+    "NT37SW_50CM_DTM_PHASE5.tif": {
+      "bytes": 345985735,
+      "cachedUTC": "2026-12-21T02:08:09+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "60ac7a15e79c4ba80c3413b5b65ba3f60d605117f067a7cb3783e03439a3da79",
+      "url": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/dtm/27700/gridded/NT37SW_50CM_DTM_PHASE5.tif"
+    },
+    "markings.json": {
+      "bytes": 11034470,
+      "cachedUTC": "2026-12-21T02:03:22+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "3f31627039960931a7795f6a8ba97886ce2fb1094861c0b8239f0c51c938f08d",
+      "url": "https://edinburghcouncilmaps.info/arcgis/rest/services/Misc/INSPIRE/MapServer/10/query"
+    },
+    "rails.json": {
+      "bytes": 623644,
+      "cachedUTC": "2026-12-21T02:03:18+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "c68edf374f557cdf2a9a17fd0d275f6ecddf0726b1f188cc76729fb5421f4066",
+      "url": "https://edinburghcouncilmaps.info/arcgis/rest/services/Misc/INSPIRE/MapServer/8/query"
+    },
+    "scotland.osm.pbf": {
+      "bytes": 331858485,
+      "cachedUTC": "2026-12-21T02:08:00+00:00",
+      "license": "ODbL-1.0",
+      "sha256": "f36e057f96344fd94472f710a971e89e50c596ce36fb2a9da3b26e739afc0ef4",
+      "url": "https://download.geofabrik.de/europe/united-kingdom/scotland/scotland-261219.osm.pbf"
+    },
+    "trees.json": {
+      "bytes": 8321134,
+      "cachedUTC": "2026-12-21T02:01:14+00:00",
+      "license": "OGL-UK-3.0",
+      "sha256": "fd604155b6119579d2cadbe82347f1cdd0d3edbc7f0378634be332bb87751b4e",
+      "url": "https://services-eu1.arcgis.com/FgpikkYuSUOuITxp/arcgis/rest/services/Trees/FeatureServer/41/query"
+    }
+  },
+  "inputCRS": {
+    "canopy": "EPSG:3857",
+    "council": "EPSG:27700",
+    "lidar": "EPSG:27700",
+    "osm": "EPSG:4326"
+  },
+  "mode": "all",
+  "survey": "Phase 5 (2020\u201321)",
+  "unlistedKilometreSquares": [
+    "NT2279",
+    "NT2379",
+    "NT2479",
+    "NT2579",
+    "NT2679",
+    "NT2779",
+    "NT2879",
+    "NT2978",
+    "NT2979",
+    "NT3077",
+    "NT3078",
+    "NT3079",
+    "NT3176",
+    "NT3177",
+    "NT3178",
+    "NT3179",
+    "NT3275",
+    "NT3276",
+    "NT3277",
+    "NT3278",
+    "NT3279",
+    "NT3375",
+    "NT3376",
+    "NT3377",
+    "NT3378",
+    "NT3379",
+    "NT3474",
+    "NT3475",
+    "NT3476",
+    "NT3477",
+    "NT3478",
+    "NT3479"
+  ]
+}

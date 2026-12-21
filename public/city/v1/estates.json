@@ -1,0 +1,955 @@
+{
+  "crs": "EPSG:27700",
+  "cells": [
+    82,
+    84,
+    122,
+    124,
+    165,
+    185,
+    186,
+    226,
+    227,
+    228,
+    258,
+    259,
+    268,
+    324,
+    332,
+    333,
+    364,
+    372,
+    373,
+    392,
+    411,
+    412,
+    452,
+    511,
+    513,
+    555,
+    556,
+    557,
+    581,
+    591,
+    592,
+    597,
+    598,
+    621,
+    632,
+    633,
+    636,
+    637,
+    639,
+    672,
+    673,
+    674,
+    675,
+    676,
+    677,
+    680,
+    711,
+    713,
+    714,
+    715,
+    720,
+    721,
+    722,
+    723,
+    750,
+    751,
+    787,
+    789,
+    790,
+    791,
+    808,
+    827,
+    828,
+    829,
+    834,
+    837,
+    868,
+    874,
+    908,
+    945,
+    954,
+    955,
+    958
+  ],
+  "areas": [
+    {
+      "footprints": 460,
+      "bounds": [
+        309996,
+        668386,
+        310714,
+        668957
+      ],
+      "streets": [
+        "Adair Lane",
+        "Adam Drive",
+        "Ainslie Road",
+        "Allerdice Road",
+        "Armstrong Crescent",
+        "Baillie Crescent",
+        "Balfour Drive",
+        "Baxter Road",
+        "Bissett Square",
+        "Blair Road",
+        "Borthwick Drive",
+        "Brodie Place",
+        "Bruce Way",
+        "Buchan Square",
+        "Cameron Gardens",
+        "Sandilands Lane"
+      ]
+    },
+    {
+      "footprints": 235,
+      "bounds": [
+        329212,
+        667678,
+        329608,
+        668163
+      ],
+      "streets": [
+        "Bannerman Cruick",
+        "Bannerman Terrace",
+        "Bannerman Way",
+        "Beale Drive",
+        "Beale Green",
+        "Carter Drive",
+        "Clarkson Terrace",
+        "Ferrier Cruick",
+        "Ferrier Medway",
+        "Florence McNeill Lane",
+        "Florence McNeill Street",
+        "Lumsden Square",
+        "Lumsden Wynd",
+        "Moodie Place",
+        "Newbyth Mews",
+        "Newbyth Road",
+        "O'Donnel Road",
+        "O'Donnel Street"
+      ]
+    },
+    {
+      "footprints": 208,
+      "bounds": [
+        326932,
+        667361,
+        327269,
+        667657
+      ],
+      "streets": [
+        "Arkaig Gardens",
+        "Banchor Crescent",
+        "Catchilraw Drive",
+        "Dunnikier Lane",
+        "Dunnikier Way",
+        "Greenwell Wynd",
+        "Herdrigg Place",
+        "Lochiel Avenue",
+        "Lochiel Crossway",
+        "Lochiel Gardens",
+        "MacMath Gait",
+        "Printonan Crescent",
+        "Wilkinson Drive",
+        "Wilkinson Lane"
+      ]
+    },
+    {
+      "footprints": 198,
+      "bounds": [
+        333355,
+        670925,
+        333717,
+        671229
+      ],
+      "streets": [
+        "Craighall Avenue",
+        "Craighall Drive",
+        "Craighall Gardens",
+        "Craighall Grove"
+      ]
+    },
+    {
+      "footprints": 145,
+      "bounds": [
+        330098,
+        670773,
+        330488,
+        671093
+      ],
+      "streets": [
+        "Aspen Road",
+        "Bowes Place",
+        "Duntreath Crescent",
+        "Duntreath Road",
+        "Duntreath Terrace",
+        "Kane Neuk",
+        "Milligan Drive",
+        "Milligan Road",
+        "Nealands Road",
+        "Raith Drive",
+        "Raith Gait",
+        "Raith Gardens",
+        "Smeaton Gardens",
+        "Smeaton Wynd"
+      ]
+    },
+    {
+      "footprints": 125,
+      "bounds": [
+        331678,
+        665231,
+        332103,
+        665579
+      ],
+      "streets": [
+        "Burnhead Road",
+        "Friesian Place",
+        "Galloway Walk",
+        "Gladstone's Gait",
+        "Guernsey Way",
+        "Jersey Drive",
+        "Machrihanish Way",
+        "Millholm Gardens",
+        "Silverheugh Drive"
+      ]
+    },
+    {
+      "footprints": 92,
+      "bounds": [
+        329175,
+        668099,
+        329625,
+        668454
+      ],
+      "streets": [
+        "Affleck Way",
+        "Brocken Brigg End",
+        "Brocken Brigg Road",
+        "Brosie Road",
+        "Brosie Wynd",
+        "Carter Drive",
+        "Carter Mews",
+        "Clarkson Terrace",
+        "Cove Crescent",
+        "Lugton Terrace",
+        "Nisbett Walk"
+      ]
+    },
+    {
+      "footprints": 82,
+      "bounds": [
+        313199,
+        677117,
+        313484,
+        677284
+      ],
+      "streets": [
+        "Briggers Brae",
+        "Briggers Walk",
+        "Briggers Wynd",
+        "Carswell Crescent",
+        "Carswell Loan",
+        "Carswell Walk",
+        "Grubb Gardens"
+      ]
+    },
+    {
+      "footprints": 80,
+      "bounds": [
+        331059,
+        669064,
+        331290,
+        669326
+      ],
+      "streets": [
+        "Campview Crescent",
+        "Carnie Crescent",
+        "Fernwood Drive",
+        "Loft View"
+      ]
+    },
+    {
+      "footprints": 80,
+      "bounds": [
+        327989,
+        667186,
+        328203,
+        667428
+      ],
+      "streets": [
+        "Eliza Wigham Bow",
+        "Eliza Wigham Place",
+        "Jane Smeal Crescent",
+        "Jane Smeal Lane"
+      ]
+    },
+    {
+      "footprints": 70,
+      "bounds": [
+        329650,
+        670905,
+        329858,
+        671185
+      ],
+      "streets": [
+        "Egan Terrace",
+        "Greendykes Road",
+        "Milligan Gait",
+        "Milligan Street",
+        "Princess Mary Road",
+        "Pringle Gait",
+        "Pringle Street",
+        "Sandilands Road",
+        "Sandilands View",
+        "St Aiden's Place",
+        "St Aiden's Road",
+        "St Aiden's Terrace"
+      ]
+    },
+    {
+      "footprints": 69,
+      "bounds": [
+        330021,
+        673816,
+        330224,
+        674009
+      ],
+      "streets": [
+        "Baileyfield Crescent",
+        "Cunningham Square"
+      ]
+    },
+    {
+      "footprints": 66,
+      "bounds": [
+        311474,
+        678065,
+        311660,
+        678347
+      ],
+      "streets": [
+        "Friars Croft Crook",
+        "Friars Croft Road",
+        "Sentry Knowe Place",
+        "Sentry Knowe Row",
+        "Whinny Gait",
+        "Whinny Row"
+      ]
+    },
+    {
+      "footprints": 64,
+      "bounds": [
+        328285,
+        667338,
+        328487,
+        667684
+      ],
+      "streets": [
+        "Damselfly View",
+        "Goldeneye Drive",
+        "Hedgehog Crescent",
+        "Hedgehog Walk"
+      ]
+    },
+    {
+      "footprints": 60,
+      "bounds": [
+        325650,
+        665001,
+        325903,
+        665152
+      ],
+      "streets": [
+        "Gardyveen Court",
+        "Reeforts Avenue"
+      ]
+    },
+    {
+      "footprints": 59,
+      "bounds": [
+        328907,
+        667670,
+        329166,
+        667852
+      ],
+      "streets": [
+        "Fordell Road",
+        "Harper Place",
+        "Innes Crescent",
+        "Innes Road",
+        "Pincott Drive",
+        "Pincott Parkway",
+        "Torrance Place",
+        "Torrance Row",
+        "Torrance Way"
+      ]
+    },
+    {
+      "footprints": 54,
+      "bounds": [
+        318043,
+        674547,
+        318298,
+        674728
+      ],
+      "streets": [
+        "Comfrey Way",
+        "Meadowsweet Drive",
+        "Poppy Cruik",
+        "Umbrella Pine Terrace",
+        "Wellingtonia Crescent",
+        "Yarrow Place"
+      ]
+    },
+    {
+      "footprints": 53,
+      "bounds": [
+        321565,
+        676024,
+        321768,
+        676155
+      ],
+      "streets": [
+        "Griffin Road",
+        "Macmillan Crescent",
+        "Macmillan Terrace",
+        "Muirhouse Crescent",
+        "Muirhouse Drive",
+        "Muirhouse Loan",
+        "Pennywell Gardens",
+        "Pennywell Medway"
+      ]
+    },
+    {
+      "footprints": 53,
+      "bounds": [
+        312766,
+        674361,
+        312978,
+        674540
+      ],
+      "streets": [
+        "Foxhall Gait",
+        "Foxhall View",
+        "Parliament Loan",
+        "Parliament Way",
+        "Temple Drive",
+        "Temple Place",
+        "Wellflats Road"
+      ]
+    },
+    {
+      "footprints": 51,
+      "bounds": [
+        328715,
+        667684,
+        328864,
+        667872
+      ],
+      "streets": [
+        "Bain Rigg",
+        "Bain Street",
+        "Combe Cruik",
+        "Combe Road",
+        "Gilmerton Dykes Road",
+        "Pincott Lane"
+      ]
+    },
+    {
+      "footprints": 49,
+      "bounds": [
+        327809,
+        666347,
+        328045,
+        666472
+      ],
+      "streets": [
+        "St Gellert Gardens",
+        "St Margaret's Avenue"
+      ]
+    },
+    {
+      "footprints": 49,
+      "bounds": [
+        331618,
+        666792,
+        331760,
+        666982
+      ],
+      "streets": [
+        "Viscount Drive"
+      ]
+    },
+    {
+      "footprints": 48,
+      "bounds": [
+        330478,
+        669938,
+        330716,
+        670229
+      ],
+      "streets": [
+        "Archway Avenue",
+        "Baroque Drive",
+        "Caretto Way",
+        "Cornice Crescent",
+        "Keystone Road",
+        "Voussoir Place"
+      ]
+    },
+    {
+      "footprints": 45,
+      "bounds": [
+        311861,
+        668523,
+        312132,
+        668605
+      ],
+      "streets": [
+        "West Bonnington Drive"
+      ]
+    },
+    {
+      "footprints": 36,
+      "bounds": [
+        329615,
+        668564,
+        329788,
+        668805
+      ],
+      "streets": [
+        "Edwards Wynd",
+        "Grandison Drive"
+      ]
+    },
+    {
+      "footprints": 35,
+      "bounds": [
+        321677,
+        675937,
+        321859,
+        676012
+      ],
+      "streets": [
+        "Erica Row",
+        "Heath Road",
+        "Heath Walk",
+        "Muirhouse Avenue",
+        "Muirhouse Avenue North",
+        "Muirhouse Crescent",
+        "Muirhouse Park",
+        "Muirhouse Place West",
+        "Muirhouse Way"
+      ]
+    },
+    {
+      "footprints": 32,
+      "bounds": [
+        331750,
+        669320,
+        331967,
+        669457
+      ],
+      "streets": [
+        "Baronet Park",
+        "Desmoulins Drive"
+      ]
+    },
+    {
+      "footprints": 31,
+      "bounds": [
+        318025,
+        674176,
+        318174,
+        674323
+      ],
+      "streets": [
+        "Firecrest Cruik",
+        "Firecrest Way",
+        "Kestrel Avenue",
+        "Meadowsweet Drive",
+        "Sparrowhawk Lane"
+      ]
+    },
+    {
+      "footprints": 30,
+      "bounds": [
+        327689,
+        676029,
+        327798,
+        676133
+      ],
+      "streets": [
+        "Links Gardens",
+        "Pillans Place",
+        "Pillans Square",
+        "Pillans Walk"
+      ]
+    },
+    {
+      "footprints": 30,
+      "bounds": [
+        317736,
+        673353,
+        317948,
+        673490
+      ],
+      "streets": [
+        "Amos Crescent",
+        "Amos Crossway",
+        "Amos Place",
+        "Berry Drive"
+      ]
+    },
+    {
+      "footprints": 30,
+      "bounds": [
+        333506,
+        667129,
+        333683,
+        667290
+      ],
+      "streets": [
+        "Normandy Drive"
+      ]
+    },
+    {
+      "footprints": 28,
+      "bounds": [
+        327835,
+        675973,
+        327959,
+        676088
+      ],
+      "streets": [
+        "South Carron Crescent",
+        "South Carron Wynd"
+      ]
+    },
+    {
+      "footprints": 28,
+      "bounds": [
+        332258,
+        671618,
+        332488,
+        671755
+      ],
+      "streets": [
+        "Glennie Road",
+        "Helen Crummy Way",
+        "Longwall Crescent",
+        "Maingait Medway",
+        "Middleton Avenue",
+        "Shavelin Drive"
+      ]
+    },
+    {
+      "footprints": 24,
+      "bounds": [
+        330926,
+        672166,
+        331015,
+        672305
+      ],
+      "streets": [
+        "Redsman Drive",
+        "Redsman Place",
+        "Redsman Street"
+      ]
+    },
+    {
+      "footprints": 23,
+      "bounds": [
+        326618,
+        676870,
+        326771,
+        676940
+      ],
+      "streets": [
+        "Fletcher Crescent",
+        "Geissler Drive"
+      ]
+    },
+    {
+      "footprints": 23,
+      "bounds": [
+        334946,
+        670207,
+        335005,
+        670336
+      ],
+      "streets": [
+        "Cowpits Lane"
+      ]
+    },
+    {
+      "footprints": 23,
+      "bounds": [
+        316981,
+        673210,
+        317123,
+        673316
+      ],
+      "streets": [
+        "Gerrard Bow",
+        "Gerrard Street",
+        "Gerrard Wynd",
+        "Glassbrook Place",
+        "Norwal Street",
+        "Norwal Way"
+      ]
+    },
+    {
+      "footprints": 21,
+      "bounds": [
+        328501,
+        667695,
+        328605,
+        667816
+      ],
+      "streets": [
+        "Bullfinch Row",
+        "Goldeneye Drive"
+      ]
+    },
+    {
+      "footprints": 21,
+      "bounds": [
+        311606,
+        677561,
+        311765,
+        677688
+      ],
+      "streets": [
+        "Caledonia Drive",
+        "Kettleslaw Cruik",
+        "Sir John Fowler Way",
+        "Watanabe Cruik",
+        "Watanabe Road"
+      ]
+    },
+    {
+      "footprints": 18,
+      "bounds": [
+        327628,
+        665734,
+        327764,
+        665833
+      ],
+      "streets": [
+        "Charpentier Avenue",
+        "Mayburn Avenue",
+        "Mayburn Hill",
+        "Mayburn Walk"
+      ]
+    },
+    {
+      "footprints": 17,
+      "bounds": [
+        315359,
+        666931,
+        315522,
+        667061
+      ],
+      "streets": []
+    },
+    {
+      "footprints": 17,
+      "bounds": [
+        313597,
+        677235,
+        313708,
+        677284
+      ],
+      "streets": [
+        "East Briggers Brae"
+      ]
+    },
+    {
+      "footprints": 15,
+      "bounds": [
+        312601,
+        677964,
+        312730,
+        678082
+      ],
+      "streets": [
+        "Canmore Street",
+        "Ferrymuir Gait",
+        "Henry Ross Place",
+        "Hugh Russell Place"
+      ]
+    },
+    {
+      "footprints": 14,
+      "bounds": [
+        329765,
+        672362,
+        329884,
+        672424
+      ],
+      "streets": [
+        "Bingham Avenue",
+        "Duddingston Row"
+      ]
+    },
+    {
+      "footprints": 14,
+      "bounds": [
+        312607,
+        678100,
+        312768,
+        678171
+      ],
+      "streets": [
+        "Loch Place"
+      ]
+    },
+    {
+      "footprints": 13,
+      "bounds": [
+        327454,
+        676374,
+        327634,
+        676486
+      ],
+      "streets": [
+        "Margaret Thomson Crescent"
+      ]
+    },
+    {
+      "footprints": 13,
+      "bounds": [
+        329325,
+        668171,
+        329373,
+        668256
+      ],
+      "streets": [
+        "Affleck Way",
+        "Brosie Wynd",
+        "Clarkson Road",
+        "Clarkson Terrace",
+        "Nisbet Drive"
+      ]
+    },
+    {
+      "footprints": 12,
+      "bounds": [
+        333889,
+        665022,
+        334031,
+        665158
+      ],
+      "streets": [
+        "Arrol Avenue"
+      ]
+    },
+    {
+      "footprints": 11,
+      "bounds": [
+        325691,
+        677187,
+        325768,
+        677258
+      ],
+      "streets": [
+        "Glenarm Place",
+        "Goosander Place",
+        "Goosander Street",
+        "Sandpiper Road"
+      ]
+    },
+    {
+      "footprints": 11,
+      "bounds": [
+        312988,
+        674815,
+        313094,
+        674915
+      ],
+      "streets": [
+        "Catelbock Gardens"
+      ]
+    },
+    {
+      "footprints": 10,
+      "bounds": [
+        323326,
+        670578,
+        323392,
+        670616
+      ],
+      "streets": [
+        "Sassoon Grove"
+      ]
+    },
+    {
+      "footprints": 9,
+      "bounds": [
+        317861,
+        673235,
+        317953,
+        673288
+      ],
+      "streets": [
+        "Berry Way"
+      ]
+    },
+    {
+      "footprints": 9,
+      "bounds": [
+        317578,
+        673120,
+        317631,
+        673167
+      ],
+      "streets": [
+        "MacGinlay Terrace",
+        "MacGinlay Way"
+      ]
+    },
+    {
+      "footprints": 8,
+      "bounds": [
+        323219,
+        670590,
+        323268,
+        670610
+      ],
+      "streets": [
+        "Sassoon Grove"
+      ]
+    },
+    {
+      "footprints": 8,
+      "bounds": [
+        333082,
+        669968,
+        333145,
+        670034
+      ],
+      "streets": [
+        "Hawick Place"
+      ]
+    },
+    {
+      "footprints": 8,
+      "bounds": [
+        313528,
+        677125,
+        313627,
+        677214
+      ],
+      "streets": [
+        "Baker Mews",
+        "Baker Wynd",
+        "East Briggers Brae"
+      ]
+    }
+  ]
+}

@@ -1,4 +1,6 @@
 import { Box3, Frustum, Matrix4, Vector3, type PerspectiveCamera, type Scene } from 'three';
+import type { Grades } from './city/grades.ts';
+import { walkingView } from './city/visibility.ts';
 import { PageCache } from './cache.ts';
 import {
   bounds,
@@ -53,12 +55,12 @@ export function createStream(scene: Scene, refresh: () => void, status: (state: 
     refresh();
   };
 
-  function readCell(item: Surface, p: Patch, x: number, z: number) {
+  function readCell(item: Surface, p: Patch, x: number, z: number, display = false) {
     const { u, v, span, right, left } = rasterWindow(p);
     const area = bounds(p);
     const col = Math.floor(u + ((x - area.x) / area.size) * span);
     const row = Math.floor(v + ((z - area.z) / area.size) * span);
-    const value = item.samples[row * (right - left) + col];
+    const value = (display ? item.display : item.samples)[row * (right - left) + col];
     return value === -9999 ? undefined : value;
   }
 
@@ -69,6 +71,13 @@ export function createStream(scene: Scene, refresh: () => void, status: (state: 
     return item && readCell(item, p, x, z);
   }
 
+  function displayedCell(x: number, z: number, depth: number) {
+    const p = patchAt('dtm', x, z, depth);
+    if (!p) return;
+    const item = cache.get(key(p));
+    return item && readCell(item, p, x, z, true);
+  }
+
   // A native patch fetched just for measurement must not shift the camera
   // or change where a subsequent click intersects the displayed terrain.
   function ground(x: number, z: number) {
@@ -77,7 +86,7 @@ export function createStream(scene: Scene, refresh: () => void, status: (state: 
       if (!p) return;
       const item = cache.get(key(p));
       if (!item?.mesh.visible) continue;
-      return interpolate(x, z, depth, groundCell) ?? readCell(item, p, x, z);
+      return interpolate(x, z, depth, displayedCell) ?? readCell(item, p, x, z, true);
     }
     return;
   }
@@ -89,6 +98,7 @@ export function createStream(scene: Scene, refresh: () => void, status: (state: 
     moving: boolean,
     target: Vector3,
     measurement: readonly Patch[],
+    grades: { cells: Grades; revision: number },
   ) {
     const radius = camera.position.distanceTo(target);
     const close = radius < 240;
@@ -113,6 +123,7 @@ export function createStream(scene: Scene, refresh: () => void, status: (state: 
       else if (!cache.has(id) && !active.has(id)) waiting.push({ patch: p, priority });
     };
 
+    const inSight = walking.value && close ? walkingView(camera) : undefined;
     function visible(p: Patch, parent?: Surface) {
       const { x, z, size } = bounds(p);
       if (
@@ -123,6 +134,7 @@ export function createStream(scene: Scene, refresh: () => void, status: (state: 
         z + size > target.z - 110
       )
         return true;
+      if (inSight?.(x, z, size)) return true;
       if (close) {
         const margin = walking.value
           ? Math.max(260, radius * 1.7)
@@ -156,9 +168,11 @@ export function createStream(scene: Scene, refresh: () => void, status: (state: 
         .distanceToPoint(walking.value ? target : camera.position);
       const projected = (size * focal) / Math.max(near, 1);
       const refine = walking.value
-        ? near < 105 || (near < 370 && p.depth < 3)
+        ? near < 105 || (near < 370 && p.depth < 3) || (close && p.depth < 2)
         : close || projected > 740;
-      if (refine && p.depth < 5 && pinned.size < 100 && item.low <= item.high) {
+      // A long hilltop view must never use up the native grid budget underfoot.
+      const underfoot = walking.value && near < 105;
+      if (refine && p.depth < 5 && (underfoot || pinned.size < 100) && item.low <= item.high) {
         // Skip an intermediate grid on large zooms, retaining the parent until ready.
         const candidates =
           (close || projected > 2400) && p.depth < 4 ? children(p).flatMap(children) : children(p);
@@ -181,6 +195,7 @@ export function createStream(scene: Scene, refresh: () => void, status: (state: 
           shown.add(objects);
         }
       }
+      item.setGrades(grades);
       shown.add(item);
       item.setDetail(fine);
       item.mesh.visible = true;

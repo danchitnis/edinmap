@@ -67,7 +67,7 @@ function run(command: string, args: string[], cwd?: string) {
   if (result.status !== 0) throw Error('Failed to run ' + command + ' ' + args.join(' '));
 }
 
-function generate(work: string, fresh: boolean) {
+function generate(work: string, fresh: boolean, pilot: boolean) {
   const venv = join(cache, 'venv');
   const python = join(venv, process.platform === 'win32' ? 'Scripts/python.exe' : 'bin/python');
   if (!existsSync(python)) run(process.env.PYTHON || 'python3', ['-m', 'venv', venv]);
@@ -82,22 +82,46 @@ function generate(work: string, fresh: boolean) {
   ]);
   for (const step of [
     'fetch.py',
+    'survey.py',
+    'council.py',
     'extract.py',
+    'details.py',
     'build.py',
     'streets.py',
+    'network.py',
+    'adopted.py',
+    'spans.py',
+    'dean.py',
+    'refine.py',
+    'estates.py',
     'landmarks.ts',
     'validate.py',
     'check.ts',
   ]) {
     console.log('Running ' + step);
     const args = [join(import.meta.dirname, step)];
-    if (fresh && step === 'fetch.py') args.push('--fresh');
+    if (fresh && ['fetch.py', 'survey.py', 'council.py', 'adopted.py'].includes(step))
+      args.push('--fresh');
+    if (step === 'validate.py') args.push('--publish');
+    if (pilot && step === 'survey.py') args.push('--mode', 'pilot');
+    if (pilot && ['refine.py', 'validate.py'].includes(step)) args.push('--pilot');
     run(step.endsWith('.ts') ? process.execPath : python, args, work);
   }
   const dir = join(work, target);
   const files = indexAssets(dir);
   writeFileSync(join(dir, manifest), JSON.stringify(files, null, 2) + '\n');
-  return [...Object.keys(files), 'coverage.json', manifest];
+  return [
+    ...Object.keys(files),
+    'coverage.json',
+    'sources.json',
+    'estates.json',
+    'water.dat',
+    'tracks.dat',
+    'dean.dat',
+    'spans.dat',
+    ...Array.from({ length: 60 }, (_, i) => 'streets-' + i + '.dat'),
+    manifest,
+  ];
 }
 
 async function download(work: string, host: string | undefined) {
@@ -136,8 +160,8 @@ async function main() {
   const host = operation === 'download' && argument ? argument : process.env.CITY_ASSET_HOST;
   if (!operation || !['ensure', 'download', 'generate'].includes(operation))
     throw Error('Expected ensure, download or generate.');
-  if (operation === 'generate' && argument && argument !== '--fresh')
-    throw Error('Expected --fresh.');
+  if (operation === 'generate' && argument && !['--fresh', '--pilot', '--stage'].includes(argument))
+    throw Error('Expected --fresh, --stage or --pilot.');
   if (operation === 'download' && !host)
     throw Error('Pass the EdinMap site URL or set CITY_ASSET_HOST.');
   // Build apart from both the public directory and the raw input cache. A
@@ -147,9 +171,22 @@ async function main() {
   try {
     const ready =
       operation === 'generate'
-        ? generate(work, argument === '--fresh')
+        ? generate(work, argument === '--fresh', argument === '--pilot')
         : await download(work, host);
     if (!ready.length) return;
+    if (operation === 'generate') {
+      if (argument === '--pilot' || argument === '--stage') {
+        const folder = work.replace(
+          /build-([^/]+)$/,
+          (argument === '--pilot' ? 'pilot-' : 'stage-') + '$1',
+        );
+        renameSync(work, folder);
+        console.log('Preview ready in ' + folder);
+        return;
+      }
+      for (const report of ['refinement.json', 'fits.jsonl'])
+        renameSync(join(work, report), join('.city-cache', report));
+    }
     mkdirSync(target, { recursive: true });
     for (const name of ready) renameSync(join(work, target, name), join(target, name));
     console.log('City assets ready in ' + target);

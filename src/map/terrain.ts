@@ -11,6 +11,10 @@ import {
   Vector4,
   type CanvasTexture,
 } from 'three';
+import { hydro, hydroShader } from './water.ts';
+import { gradePatch, type Grades } from './city/grades.ts';
+import { visibility, fogShader } from './city/visibility.ts';
+import { tunnelMask } from './city/oldTown.ts';
 import { openingView } from './view.ts';
 import { atlas, basis, centre } from './imagery.ts';
 import { planShader, surfaceUniforms } from './city/surfaces.ts';
@@ -71,6 +75,7 @@ export const landOrigin = { value: new Vector2() };
 export const pivot = { value: 0 };
 
 const vertexShader = `
+${hydroShader}
 uniform sampler2D heights;
 uniform sampler2D ground;
 uniform bool raised;
@@ -142,6 +147,7 @@ void main() {
   side = outer ? wall : 0.0;
   // Separate the two datums. Buildings and vegetation retain their measured height.
   float y = focusHeight + (terrain - focusHeight)*scaleY + relief;
+  if(!raised && waterClass(xz)>.56) y=focusHeight*(1.-scaleY);
   float base = outer ? min(y-20.,-400.0) : y - (spacing*3.0+20.0)*scaleY;
   y = mix(y,base,wall);
   gl_Position = projectionMatrix * viewMatrix * vec4(xz.x,y,xz.y,1.0);
@@ -150,8 +156,10 @@ void main() {
 const fragmentShader = `
 ${mosaicShader}
 ${planShader}
+${hydroShader}
 uniform bool satellite;
 uniform bool walking;
+${fogShader}
 uniform sampler2D cityMask;
 uniform sampler2D landCover;
 uniform vec2 landOrigin;
@@ -215,7 +223,12 @@ float mottling(vec2 p) {
              mix(gritNoise(p+d.yx),gritNoise(p+1.),f.x),f.y);
 }
 void main() {
+  float water=waterClass(worldXZ);
+  if(water>.56 || (raised && water>.27))discard;
   if(raised && texture2D(cityMask,worldXZ/vec2(25000.,15000.)+.5).r>.5)discard;
+  if(!raised && worldXZ.x>3130. && worldXZ.x<3510. && worldXZ.y> -1570. && worldXZ.y< -850.){
+    ${tunnelMask}
+  }
   if(valid < .999 || (raised && relief<.35)) discard;
   vec3 color = slopeMode ? (raised ? vec3(.49,.56,.60) : gradeRamp(grade)) : ramp(height);
   float shade = clamp(.64+.62*light,.32,1.23);
@@ -272,6 +285,12 @@ void main() {
     vec2 du=vec2(1./1875.,0.);
     vec4 surface=mix(mix(groundColour(uv,grass,detailed),groundColour(uv+du,grass,detailed),f.x),
         mix(groundColour(uv+du.yx,grass,detailed),groundColour(uv+du+du.yx,grass,detailed),f.x),f.y);
+    // The local cover atlas only spans three cells. Do not stretch its
+    // edge texels into stripes across the countryside on a long view.
+    if(walking){
+      float edgeDistance=max(abs(uv.x-.5),abs(uv.y-.5));
+      surface=mix(surface,vec4(.48,.54,.36,0.),smoothstep(.46,.5,edgeDistance));
+    }
     vec4 mapped=streetPlan(worldXZ);
     vec3 material=mix(surface.rgb,mapped.rgb,mapped.a);
     float footprint=max(length(dFdx(worldXZ)),length(dFdy(worldXZ)));
@@ -307,9 +326,11 @@ void main() {
     material+=fine.a*clamp(luma-.4,-.18,.18)*(.16+.18*vegetation);
     material*=1.-vec3(.064,.06,.05)*surface.a;
     vec3 ground=material*(.84+.23*light+grit*(1.-wet));
-    if(walking)ground=mix(ground,vec3(.75,.81,.84),smoothstep(70.,300.,dist));
+
     color=mix(color,ground,blend);
   }
+  if(water>.27 && wall==0.)color=waterColour(worldXZ,length(cameraPosition.xz-worldXZ));
+  if(walking)color=walkFog(color,length(cameraPosition.xz-worldXZ));
   gl_FragColor = vec4(color,1.);
 }`;
 
@@ -319,6 +340,10 @@ export function surface({ patch, samples }: Raster) {
   const texture = new DataTexture(samples, right - left, bottom - top, RedFormat, FloatType);
   texture.needsUpdate = true;
   const ground = { value: texture };
+  const heights = { value: texture };
+  let corrected: DataTexture | undefined;
+  let revision = 0;
+  let display = samples;
   const material = new ShaderMaterial({
     uniforms: {
       ...mosaicUniforms,
@@ -326,7 +351,9 @@ export function surface({ patch, samples }: Raster) {
       raised: { value: patch.layer === 'dsm' },
       ground,
       walking,
+      visibility,
       cityMask,
+      hydro,
       landCover,
       landOrigin,
       satellite,
@@ -338,7 +365,7 @@ export function surface({ patch, samples }: Raster) {
       slopeMode: slopes,
       roads: streetMap,
       roadArea: streetArea,
-      heights: { value: texture },
+      heights,
       scaleY: exaggeration,
       focusHeight: pivot,
       area: { value: new Vector4(x, z, size, span) },
@@ -364,12 +391,28 @@ export function surface({ patch, samples }: Raster) {
     samples,
     low,
     high,
+    get display() {
+      return display;
+    },
+    setGrades(grades: { cells: Grades; revision: number }) {
+      if (revision === grades.revision || patch.layer !== 'dtm') return;
+      revision = grades.revision;
+      corrected?.dispose();
+      display = gradePatch({ patch, samples }, grades.cells);
+      corrected =
+        display === samples
+          ? undefined
+          : new DataTexture(display, right - left, bottom - top, RedFormat, FloatType);
+      if (corrected) corrected.needsUpdate = true;
+      heights.value = corrected ?? texture;
+    },
     setDetail(fine: boolean) {
       mesh.geometry = fine ? full : preview;
     },
     dispose() {
       mesh.removeFromParent();
       material.dispose();
+      corrected?.dispose();
       texture.dispose();
     },
   };

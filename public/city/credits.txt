@@ -14,15 +14,34 @@ https://www.openstreetmap.org/copyright
 https://opendatacommons.org/licenses/odbl/1-0/
 https://download.geofabrik.de/europe/united-kingdom/scotland.html
 Machine-readable cells at /city/v1/0.bin through /city/v1/959.bin.
+Coastline, inland water and railway data at /city/v1/water.dat and /city/v1/tracks.dat.
 Format and rebuild instructions in docs/city.md in the EdinMap repository.
 https://github.com/danchitnis/edinmap
 
-Contains modified Scottish Government and Fugro Phase 5 LiDAR data
-© Crown copyright 2020–21, licensed under the Open Government Licence v3.0.
+Queensferry bridge models use mapped alignments and estimated profiles.
+Structural references from The Forth Bridges
+https://www.theforthbridges.org/about-the-forth-bridges/queensferry-crossing/queensferry-crossing-facts-figures/
+https://www.theforthbridges.org/about-the-forth-bridges/forth-road-bridge/forth-road-bridge-facts-figures/
+https://www.theforthbridges.org/about-the-forth-bridges/forth-bridge/forth-bridge-facts-figures/
+
+Contains modified Phase 5 LiDAR grids and laser returns from 2020–21.
+Crown copyright Scottish Government, SEPA and Fugro (2021).
+Licensed under the Open Government Licence v3.0.
+https://www.data.gov.uk/dataset/b2ad2bb5-d112-4b86-a0d6-6ec57d0ae3fb/lidar-for-scotland-phase-5-las
 https://registry.opendata.aws/scottish-lidar/
 https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/
 
-Contains City of Edinburgh Council tree data, Open Government Licence v3.0.
+Copyright City of Edinburgh Council, contains Ordnance Survey data © Crown copyright and database right 2026
+Adopted Roads and Parking Bays, modified for the 3D map. Also includes council
+trees, tramlines and waiting and loading markings. Open Government Licence v3.0.
+https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/
+https://www.arcgis.com/home/item.html?id=d0adba74ef7441f68324a604a8dada7b
+https://www.data.gov.uk/dataset/82368b29-c047-4cfa-9770-9bcfa251ef9b/parking-bays-city-of-edinburgh
+Street surfaces at /city/v1/streets-0.dat through /city/v1/streets-59.dat.
+Derived ODbL street and bridge data at /city/v1/dean.dat and /city/v1/spans.dat.
+Lines and bays are illustrative.
+https://opendata.scot/datasets/city%2Bof%2Bedinburgh%2Bcouncil-tramlines/
+https://opendata.scot/datasets/city%2Bof%2Bedinburgh%2Bcouncil-waiting%2Band%2Bloading%2Bmarkings/
 https://opendata.scot/datasets/city%2Bof%2Bedinburgh%2Bcouncil-trees/
 https://services-eu1.arcgis.com/FgpikkYuSUOuITxp/arcgis/rest/services/Trees/FeatureServer/41
 
@@ -31,6 +50,12 @@ Source imagery for CHM © 2016 Vantor. Accessed 20 December 2026.
 Reprojected, sampled and combined with survey heights for tree estimates.
 https://registry.opendata.aws/dataforgood-fb-forestsv2/
 https://creativecommons.org/licenses/by/4.0/
+
+Bridge geometry uses the council's Dean Bridge and North Bridge structures reports.
+https://www.edinburgh.gov.uk/downloads/file/37895/rp04a-dean-bridge-structures-report-final
+https://www.edinburgh.gov.uk/downloads/file/37902/rp04b-north-bridge-structures-report-final
+Historic Environment Scotland listing references LB27945, LB27948, LB27950,
+LB27952 and LB51337. Links and modelling assumptions in docs/city.md.
 
 Architectural references. All geometry and material patterns are generated.
 No original photographs or third-party meshes are included.

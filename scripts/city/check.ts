@@ -9,7 +9,7 @@ for (const detail of [false, true]) {
   let largest = 0,
     id = -1;
   for (let i = 0; i < 960; i++) {
-    const tile = await decode(new Response(readFileSync('public/city/v1/' + i + '.bin')));
+    const tile = await decode(new Response(readFileSync('public/city/v1/' + i + '.bin')), i);
     for (const [, , , , , model] of tile.b) {
       if (!model || landmarks.has(model)) continue;
       landmarks.add(model);
@@ -34,3 +34,4 @@ for (const detail of [false, true]) {
   }
   console.log({ detail, largest, id });
 }
+assert.equal(landmarks.size, 20, 'All landmark meshes must have owners');

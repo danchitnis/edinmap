@@ -1,9 +1,10 @@
+import { crossings, terraceEdges } from '../src/map/city/oldTown.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, statSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { decode, origin, span, tileAt, markCrossings, type Tile } from '../src/map/city/data.ts';
-import { foliageStyle, roofStyle, flatRoofStyle } from '../src/map/city/geometry.ts';
+import { foliageStyle, roofStyle, flatRoofStyle, timberStyle } from '../src/map/city/geometry.ts';
 import { floorAt, obstacles } from '../src/map/city/collision.ts';
 import { geometry } from '../src/map/city/mesh.ts';
 
@@ -15,7 +16,7 @@ function empty(): Tile {
 }
 const dir = 'public/city/v1/';
 async function load(id: number) {
-  return decode(new Response(readFileSync(dir + id + '.bin')));
+  return decode(new Response(readFileSync(dir + id + '.bin')), id);
 }
 await test('all 960 cells decode and the 15 survey areas agree with the coverage report', async () => {
   const report = JSON.parse(readFileSync(dir + 'coverage.json', 'utf8')) as Record<
@@ -26,6 +27,10 @@ await test('all 960 cells decode and the 15 survey areas agree with the coverage
   assert.equal(totals.length, 15);
   let buildings = 0,
     trees = 0;
+  let grids = 0,
+    points = 0,
+    duplicates = 0,
+    parts = 0;
   const landmarks = new Set<string>();
   for (let id = 0; id < 960; id++) {
     const { x, z } = origin(id);
@@ -40,6 +45,16 @@ await test('all 960 cells decode and the 15 survey areas agree with the coverage
         assert.ok(
           ring.length >= (width ? 4 : 8) && ring.length % 2 === 0 && ring.every(Number.isFinite),
         );
+    }
+    for (const [key, extra] of Object.entries(tile.f ?? {})) {
+      assert.equal(tile.b[Number(key)]?.[5], '');
+      if (extra.r?.[0] === 1) grids++;
+      if (extra.r?.[0] === 2) points++;
+      if (extra.parts) parts++;
+    }
+    for (const tree of tile.t) {
+      if (tree[9] === 0) duplicates++;
+      else if (tree[9] !== undefined) assert.ok(tree[9] >= 8 && tree[9] <= 13);
     }
     buildings += tile.b.length;
     trees += tile.t.length;
@@ -67,7 +82,12 @@ await test('all 960 cells decode and the 15 survey areas agree with the coverage
     trees,
     totals.reduce((sum, t) => sum + (t.recorded ?? 0) + (t.inferred ?? 0), 0),
   );
-  assert.ok(landmarks.size >= 15 && landmarks.size <= 25);
+  assert.equal(landmarks.size, 20);
+  for (const [key, count] of Object.entries({ grid: grids, points, duplicates, parts }))
+    assert.equal(
+      count,
+      totals.reduce((sum, t) => sum + (t['detail_' + key] ?? 0), 0),
+    );
   assert.equal(tileAt(12500, 0), -1);
   assert.equal(tileAt(-12501, 0), -1);
 });
@@ -190,4 +210,150 @@ await test('the Scott Monument has open arches and solid piers', async () => {
   assert.equal(floorAt(cells, 3085.8, -1402.2, 67), undefined);
   assert.equal(floorAt(cells, 3089.2, -1403.05, 67), 67);
   assert.equal(floorAt(cells, 3092, -1398.45, 67), undefined);
+});
+
+await test('surveyed hip and gable faces cover the same footprint at both detail levels', () => {
+  const t = empty();
+  t.b.push([42, 100, 88, 1, 1, '', [[0, 0, 160, 0, 160, 80, 0, 80]]]);
+  for (const hip of [0, 40]) {
+    t.f = { 0: { r: [2, 120, 40, 90, hip], l: 2, d: [[0, 80]], c: 0xaabbcc } };
+    for (const detail of [false, true]) {
+      const { positions: p, attributes: a } = geometry(t, detail);
+      let area = 0,
+        peaks = 0,
+        painted = false;
+      for (let i = 0; i < p.length; i += 9) {
+        const j = (i / 9) * 15;
+        if (a[j + 2] === 21 && a[j + 1] === 0xaabbcc) painted = true;
+        if (Math.ceil(a[j + 2]!) !== roofStyle) continue;
+        area +=
+          Math.abs(
+            (p[i + 3]! - p[i]!) * (p[i + 8]! - p[i + 2]!) -
+              (p[i + 5]! - p[i + 2]!) * (p[i + 6]! - p[i]!),
+          ) / 2;
+        for (const k of [i, i + 3, i + 6]) {
+          assert.ok(p[k + 1]! >= 18 && p[k + 1]! <= 22);
+          if (p[k + 1] === 22) {
+            peaks++;
+            assert.equal(p[k + 2], 4);
+            if (hip) assert.ok(p[k]! >= 4 && p[k]! <= 12);
+          }
+        }
+      }
+      assert.ok(painted && peaks);
+      assert.ok(Math.abs(area - 128) < 1e-4);
+    }
+  }
+  t.f = { 0: { r: [1, 80, 120, 90, 0] } };
+  assert.deepEqual(geometry(t, true), geometry({ ...t, f: {} }, true));
+});
+
+await test('stepped roofs replace the parent visually while the passage remains walkable', () => {
+  const t = empty();
+  t.b.push([12, 100, 90, 1, 1, '', [[0, 0, 160, 0, 160, 80, 0, 80]]]);
+  t.f = {
+    0: {
+      parts: [
+        [[[0, 0, 80, 0, 80, 80, 0, 80]], [3, 60, 0, 0, 0]],
+        [[[80, 0, 160, 0, 160, 80, 80, 80]], [1, 120, 0, 0, 0]],
+      ],
+    },
+  };
+  t.p.push([-10, 20, 170, 20, 100, 100]);
+  const cells = new Map([[tileAt(1, 1), cell(t)]]);
+  assert.equal(floorAt(cells, 8, 2, 10), 10);
+  assert.equal(floorAt(cells, 8, 6, 10), undefined);
+  for (const detail of [true, false]) {
+    const { positions, attributes } = geometry(t, detail);
+    const heights = new Set<number>();
+    for (let i = 0; i < attributes.length; i += 5)
+      if (Math.ceil(attributes[i + 2]!) === flatRoofStyle) heights.add(positions[(i / 5) * 3 + 1]!);
+    assert.deepEqual(heights, new Set([16, 22]));
+  }
+});
+
+await test('crown shape and coincident tree suppression leave trunk obstacles alone', () => {
+  const t = empty();
+  t.t.push([50, 80, 101, 130, 50, -15, 0, 1, 123]);
+  const round = geometry(t, true);
+  t.t[0]![9] = 12;
+  const wide = geometry(t, true);
+  assert.notDeepEqual(wide.positions, round.positions);
+  t.t.push([50, 80, 101, 120, 30, 0, 0, 1, 124, 0]);
+  assert.deepEqual(geometry(t, true), wide);
+  assert.equal(floorAt(new Map([[tileAt(5, 8), cell(t)]]), 5, 8, 10.1), undefined);
+});
+
+await test('Old Town bridge decks and streets underneath are continuous at different heights', async () => {
+  const cells = new Map([
+    [425, cell(await load(425))],
+    [465, cell(await load(465))],
+  ]);
+  for (const [index, c] of crossings.entries()) {
+    const expected = [70.2, 75.95, 64][index]!;
+    assert.equal(floorAt(cells, c.x, c.z, c.upper(0)), c.upper(0));
+    let last = expected;
+    for (let i = -200; i <= 200; i++) {
+      const u = i / 10;
+      // The grid includes the bridge top. A lower approach must stay below it.
+      const y = floorAt(cells, c.x + c.cos * u, c.z + c.sin * u, c.upper(0), last);
+      assert.ok(y !== undefined && Math.abs(y - last) < 0.55 && Math.abs(y - expected) < 0.5);
+      last = y;
+    }
+    last = c.upper(-c.span);
+    for (let i = -Math.floor(c.span * 10); i <= Math.floor(c.span * 10); i++) {
+      const v = i / 10;
+      const y = floorAt(cells, c.x - c.sin * v, c.z + c.cos * v, c.upper(0), last);
+      assert.ok(y !== undefined && Math.abs(y - c.upper(v)) < 0.01);
+      last = y;
+    }
+  }
+  const raw = await decode(new Response(readFileSync(dir + '425.bin')));
+  assert.deepEqual(cells.get(425)!.data.land, raw.land);
+});
+
+await test('the castle boardwalk stays level and the mapped gate passage is open', async () => {
+  const t = await load(424);
+  const cells = new Map([[424, cell(t)]]);
+  assert.equal(t.boardwalk?.length, 7);
+  for (const [x, z, u, v, y, h] of t.boardwalk!) {
+    assert.equal(y, 833);
+    assert.equal(h, 833);
+    assert.equal(floorAt(cells, (x + u) / 20, (z + v) / 20, 83, 83.3), 83.3);
+  }
+  assert.equal(floorAt(cells, 2744.93, -984.51, 111.2, 111.2), 111.2);
+  for (const detail of [true, false]) {
+    const { positions, attributes } = geometry(t, detail);
+    let vertices = 0;
+    for (let i = 0; i < attributes.length; i += 5) {
+      if (attributes[i + 2] !== timberStyle) continue;
+      assert.equal(positions[(i / 5) * 3 + 1], Math.fround(83.3));
+      vertices++;
+    }
+    assert.equal(vertices, 42);
+  }
+});
+
+await test('Victoria Terrace passes through the covered sections above Victoria Street', async () => {
+  const cells = new Map([
+    [424, cell(await load(424))],
+    [425, cell(await load(425))],
+  ]);
+  let prev = 85.4;
+  for (const [x, z, u, v, y, h] of terraceEdges) {
+    for (let s = 0; s <= 20; s++) {
+      const a = s / 20,
+        target = (y + a * (h - y)) / 10;
+      const floor = floorAt(
+        cells,
+        (x + a * (u - x)) / 10,
+        (z + a * (v - z)) / 10,
+        target - 3,
+        prev,
+      );
+      assert.ok(floor !== undefined && Math.abs(floor - target) < 0.3);
+      prev = floor;
+    }
+  }
+  assert.equal(floorAt(cells, 3026, -978, 79, 79), 79);
 });

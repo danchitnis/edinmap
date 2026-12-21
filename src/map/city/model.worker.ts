@@ -1,27 +1,90 @@
-import { decode, type Tile } from './data.ts';
+import { spanIndex, fitSpans, type Span } from './spans.ts';
+import { deanCell, prepareDecks, localDecks, type DeanData } from './dean.ts';
+import { decode, type Street, type Tile } from './data.ts';
 import { geometry, openModels } from './mesh.ts';
+import { skyline } from './skyline.ts';
 import { Batch, type Buffers } from './geometry.ts';
 
 const jobs = new Map<number, AbortController>();
-export type Request = { id: number; serial: number; detail: boolean; cancel?: boolean };
+export type DetailLevel = boolean | 'skyline';
+export type Request = { id: number; serial: number; detail: DetailLevel; cancel?: boolean };
 export type Result = {
   id: number;
   serial: number;
-  detail: boolean;
+  detail: DetailLevel;
   data?: Tile;
+  skyline?: Int16Array;
   buffers: Buffers[];
   missing: string[];
   failed?: boolean;
 };
 
-async function load(id: number, serial: number, detail: boolean, signal: AbortSignal) {
+// Neighbouring jobs share a download. Cancelling one job must not cancel
+// the other cells in the same 2.5 km square.
+type Streets = Record<number, Street[]>;
+const blocks = new Map<number, Promise<Streets>>();
+async function compressed<T>(name: string, signal?: AbortSignal): Promise<T> {
+  const timeout = AbortSignal.timeout(15000);
+  const response = await fetch('/city/v1/' + name, {
+    signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
+  });
+  if (!response.ok || !response.body) throw Error('Unavailable city layer ' + name);
+  return new Response(
+    response.body.pipeThrough(new DecompressionStream('gzip')),
+  ).json() as Promise<T>;
+}
+
+let spans: Promise<ReturnType<typeof spanIndex>> | undefined;
+async function decks(data: Tile, missing: string[]) {
+  if (!data.d.length) return;
+  const pending = (spans ??= compressed<Span[]>('spans.dat').then(spanIndex));
+  try {
+    fitSpans(data.d, await pending);
+  } catch {
+    if (pending === spans) spans = undefined;
+    missing.push('spans.dat');
+  }
+}
+
+async function streets(id: number, data: Tile, missing: string[]) {
+  const key = Math.floor(id / 160) * 10 + Math.floor((id % 40) / 4);
+  const file = 'streets-' + key + '.dat';
+  const promise = blocks.get(key) ?? compressed<Streets>(file);
+  blocks.delete(key);
+  blocks.set(key, promise);
+  if (blocks.size > 6) blocks.delete(blocks.keys().next().value!);
+  try {
+    const paths = (await promise)[id];
+    if (paths) data.s = (data.s ?? []).concat(paths);
+  } catch {
+    if (blocks.get(key) === promise) blocks.delete(key);
+    missing.push(file);
+  }
+}
+
+async function load(id: number, serial: number, detail: DetailLevel, signal: AbortSignal) {
   const base = '/city/v1/';
   const data = await decode(
     await fetch(base + id + '.bin', {
       signal: AbortSignal.any([signal, AbortSignal.timeout(15000)]),
     }),
+    id,
   );
   const missing: string[] = [];
+  if (detail !== 'skyline') await Promise.all([streets(id, data, missing), decks(data, missing)]);
+  if (signal.aborted) return;
+  if (localDecks.has(id) && detail !== 'skyline') {
+    try {
+      prepareDecks(
+        data,
+        id,
+        id === deanCell ? await compressed<DeanData>('dean.dat', signal) : undefined,
+      );
+    } catch {
+      if (signal.aborted) return;
+      missing.push('dean.dat');
+    }
+  }
   const extras = await Promise.all(
     data.b
       .filter((b) => b[5])
@@ -64,8 +127,17 @@ async function load(id: number, serial: number, detail: boolean, signal: AbortSi
       }),
   );
   if (signal.aborted) return;
+  if (detail === 'skyline') {
+    const packed = skyline(id, data, extras);
+    self.postMessage(
+      { id, serial, detail, skyline: packed, buffers: [], missing } satisfies Result,
+      { transfer: [packed.buffer] },
+    );
+    return;
+  }
   const buffers = [geometry(data, detail), ...extras];
   const transfer = new Set(buffers.flatMap((b) => [b.positions.buffer, b.attributes.buffer]));
+  if (data.grade) transfer.add(data.grade.nodes.buffer as ArrayBuffer);
   transfer.add(data.land.buffer as ArrayBuffer);
   self.postMessage({ id, serial, detail, data, buffers, missing } satisfies Result, {
     transfer: [...transfer],

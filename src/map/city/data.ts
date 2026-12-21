@@ -1,3 +1,6 @@
+import { crossingAt } from './forth.ts';
+import { prepareGrade, type Grade } from './grades.ts';
+import { prepareOldTown } from './oldTown.ts';
 // Survey coordinates in decimetres relative to EdinMap's origin. Y is absolute.
 export type Building = [
   id: number,
@@ -9,8 +12,35 @@ export type Building = [
   rings: number[][],
   roof?: [shape: string, material: string, colour: string],
 ];
+// Source 1 = surface grid, 2 = point cloud, 3 = mapped dimensions.
+// Height and rise are decimetres. Bearing is the cross-slope angle in the x,z plane.
+export type Profile = [source: number, height: number, rise: number, bearing: number, hip: number];
+export type Detail = {
+  r?: Profile;
+  tower?: [x: number, z: number, width: number, depth: number, angle: number, height: number];
+  c?: number;
+  historic?: boolean;
+  l?: number;
+  d?: [edge: number, distance: number][];
+  parts?: [rings: number[][], profile: Profile][];
+};
 export type Street = [
-  kind: 'area' | 'plaza' | 'road' | 'walk' | 'steps' | 'zebra',
+  kind:
+    | 'area'
+    | 'plaza'
+    | 'verge'
+    | 'bay'
+    | 'pavement'
+    | 'carriageway'
+    | 'road'
+    | 'walk'
+    | 'steps'
+    | 'zebra'
+    | 'rail'
+    | 'single'
+    | 'double'
+    | 'cross'
+    | 'kerb',
   surface: 'tar' | 'slab' | 'sett' | 'earth' | 'water' | 'grass',
   width: number,
   lanes: number,
@@ -26,6 +56,7 @@ export type Tree = [
   dz: number,
   form: number,
   id: number,
+  aspect?: number, // Tenths. Zero suppresses a coincident visual duplicate.
 ];
 export type Edge = [
   x: number,
@@ -38,6 +69,14 @@ export type Edge = [
 ];
 export type Tile = {
   v: 1;
+  id?: number; // Set on decode for cells with stacked streets.
+  boardwalk?: Edge[];
+  retaining?: Edge[];
+  metalWalk?: Edge[];
+  g?: number[][]; // Sparse grade runs on disk
+  grade?: Grade; // Local corrections to the displayed ground
+
+  f?: Record<number, Detail>;
   b: Building[];
   t: Tree[];
   w: Edge[];
@@ -79,7 +118,7 @@ export function tileAt(x: number, z: number) {
 export function origin(id: number) {
   return { x: (id % 40) * span - 12500, z: Math.floor(id / 40) * span - 7500 };
 }
-export async function decode(response: Response) {
+export async function decode(response: Response, id?: number) {
   if (!response.ok || !response.body) throw Error('City tile unavailable');
   const bytes = await new Response(
     response.body.pipeThrough(new DecompressionStream('gzip')),
@@ -88,6 +127,13 @@ export async function decode(response: Response) {
   const tile = JSON.parse(new TextDecoder().decode(new Uint8Array(bytes, 4, end - 4))) as Tile;
   if (tile.v !== 1 || end + span * span !== bytes.byteLength) throw Error('Invalid city tile');
   tile.land = new Uint8Array(bytes, end);
+  if (id !== undefined) {
+    if (tile.g) prepareGrade(tile, origin(id));
+    prepareOldTown(tile, id);
+    // Omit the generic strips sampled from the tops of cables and towers.
+    if (id < 120 && id % 40 < 7)
+      tile.d = tile.d.filter(([x, z, u, v]) => !crossingAt((x + u) / 20, (z + v) / 20, 3));
+  }
   return tile;
 }
 export function contains(ring: number[], x: number, z: number) {

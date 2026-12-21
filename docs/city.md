@@ -2,18 +2,106 @@
 
 Turn on **Buildings and trees** to explore from above. Select the walking figure to descend near the current focus. The walker tries the centre first, then nearby open ground within 60 m. If the area is unavailable, return to the map and choose a new location. Leaving a walk restores the aerial layer choice, zoom and terrain scale around the new position.
 
+## Coast, water and railways
+
+The info button switches between **Slope**, **Terrain** and **Buildings & walk**. The third view enables the 3D layer over satellite imagery. Select the walking figure to descend. The layers panel still allows individual combinations.
+
+[network.py](../scripts/city/network.py) runs during `npm run city:generate`. It uses the same Scottish OpenStreetMap extract and Phase 5 ground grid as the other city assets. Two small gzip files are checked into Git alongside the release metadata.
+
+- [water.dat](../public/city/v1/water.dat) stores 6,250 × 4,100 unsigned bytes at 4 m spacing, west to east from E310000 and south from N681400. Polygonising the coastline against the map boundary keeps islands and harbour walls on the land side. Values 208–255 mark the Forth and vary with distance from shore. The sea uses a fixed 0 m datum with no tidal or depth model. Inland water uses code 128 and follows the terrain. Mapped water polygons are supplemented with approximate widths for open rivers, canals and streams. Narrow channels can be lost at this resolution.
+- [tracks.dat](../public/city/v1/tracks.dat) contains JSON arrays of a bridge flag followed by repeated local x and z in decimetres and elevation in centimetres. The current extract yields 818 above-ground railway sections, including sidings. Each mapped rail way is sampled at intervals up to 3 m. Tagged tunnels are omitted. Ordinary railway bridges interpolate between endpoint heights. A median filter and a 5.5% maximum grade along connected tracks suppress false climbs at overhead roads. The two southern rail approaches meet at a common estimated deck level of 50.5 m. The two tracks on the Forth Bridge are part of its own model. The renderer adds ballast, regular sleepers and paired rails at close range. Track gauge, sleepers and deck details are illustrative.
+
+### Queensferry
+
+The three crossing models use paired OSM ways for alignment, the southern LiDAR surface for deck and tower placement, and published structural dimensions. The [Queensferry Crossing](https://www.theforthbridges.org/about-the-forth-bridges/queensferry-crossing/queensferry-crossing-facts-figures/) has three cable-stayed towers. The [Forth Road Bridge](https://www.theforthbridges.org/about-the-forth-bridges/forth-road-bridge/forth-road-bridge-facts-figures/) has a suspended main span and a walkable deck. The [Forth Bridge](https://www.theforthbridges.org/about-the-forth-bridges/forth-bridge/forth-bridge-facts-figures/) carries the railway on three red cantilevers.
+
+The ground survey ends at N680000. The additional 1.4 km strip uses the mapped shoreline and estimated banks rising to the northern abutments. Values 0–52 encode the display heights there. This strip has no surveyed walking terrain. Walking can continue along the road bridge, including beyond the survey boundary. **Measure** still reports the original surveyed ground where available. It cannot measure bridge surfaces or the estimated north bank.
+
+Run `PUBLIC_CITY_PILOT=1 npm run test:e2e -- tests/network.spec.ts` for fixed camera checks of the three crossings, a bridge walk, railway detail, Duddingston Loch and the mode picker.
+
+## Council roads and pavements
+
+Copyright City of Edinburgh Council, contains Ordnance Survey data © Crown copyright and database right 2026
+
+[Adopted Roads](https://www.arcgis.com/home/item.html?id=d0adba74ef7441f68324a604a8dada7b) and [Parking Bays](https://www.data.gov.uk/dataset/82368b29-c047-4cfa-9770-9bcfa251ef9b/parking-bays-city-of-edinburgh) are available under the [Open Government Licence v3.0](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/). The [extractor](../scripts/city/adopted.py) pages through the council's vector services in British National Grid coordinates. It reads 125,798 adopted road, pavement, shared path and verge records and 7,062 parking records within the map envelope. It drops degenerate rings and clips elevated surfaces away from the ground. Parking outlines are illustrative. Consult street signs for restrictions.
+
+Each of the 60 gzip JSON files named `streets-0.dat` through `streets-59.dat` covers four by four city cells. Each dictionary maps cell IDs to street tuples with decimetre polygon rings. The worker shares recent areas and skips the download for distant skyline cells. Council polygons refine mapped surfaces, including asphalt, stone flags and setts. OSM supplies private roads, missing links, paths, steps and crossing details. Council surface boundaries describe horizontal extent. Elevations come from LiDAR and estimated profiles. These additions are local static assets. Visitors make no requests to the council.
+
+### Dean Village and the Water of Leith
+
+[Dean Village fitting](../scripts/city/dean.py) takes the median across a narrow strip along each mapped centreline, removes isolated height spikes, smooths the longitudinal grade and tapers the correction outside the adopted outlines. The two sides of the retaining wall keep separate levels. Bell's Brae still rises about 20 m. In the first 90 m of its upper section the largest height change over 0.5 m fell from 0.157 m to 0.081 m in the fitted grid. The patch also covers Belford Road, Dean Path, Hawthornbank Lane, Miller Row, the Water of Leith Walkway, West Mill Lane and Queensferry Street. The `dean.dat` file contains the local half-metre grid as sparse runs, using the housing grade encoding below, with wall anchors and a separate metal walkway alignment in decimetres. Under Belford Bridge, OSM way 1009344401 follows the level of the open approaches at about 34.6 m. The surface raster there included the overhead road and tree crowns at 42–57 m. Measurements retain the source survey.
+
+- The [Dean Bridge report, page 8](https://www.edinburgh.gov.uk/downloads/file/37895/rp04a-dean-bridge-structures-report-final#page=8) gives four main spans of 27.4 m and a rise of 9.1 m. A single deck joins the 7 m road to two 2.4 m pavements. The walkway and river remain below it.
+- The [Dean Path crossing](https://portal.historicenvironment.scot/apex/f?p=1505%3A300%3A%3A%3A%3A%3AVIEWTYPE%2CVIEWREF%3Adesignation%2CLB27952) and [Belford Bridge](https://portal.historicenvironment.scot/apex/f?p=1505%3A300%3A%3A%3A%3A%3AVIEWTYPE%2CVIEWREF%3Adesignation%2CLB51337) each have a single river opening. [St Bernard’s Bridge](https://portal.historicenvironment.scot/apex/f?p=1505%3A300%3A%3A%3A%3A%3AVIEWTYPE%2CVIEWREF%3Adesignation%2CLB27948) also has a smaller land arch. Local ground beneath these decks is interpolated from the exposed banks and river. The hidden profiles, arch dimensions and masonry details are estimates.
+
+### Waverley, Calton Road and smaller crossings
+
+[North Bridge](https://www.edinburgh.gov.uk/downloads/file/37902/rp04b-north-bridge-structures-report-final#page=8) has three 53 m spans with six arched girders per span. The model uses the council's 16.1 m carriageway and a 23 m overall width. The road rises from about 67.7 m to 74 m. North Bridge and Waverley Bridge have separate deck and station heights. Two station roof footprints previously included returns from North Bridge. They now follow the station roof. Waverley Bridge supports and bracing are illustrative. The station interior is outside the walking model.
+
+The [Regent Bridge listing](https://portal.historicenvironment.scot/apex/f?p=1505%3A300%3A%3A%3A%3A%3AVIEWTYPE%2CVIEWREF%3Adesignation%2CLB27945) describes a single semicircular arch. The lower route along Calton Road is about 53.8 m above sea level with Waterloo Place at 68.4 m. On [South Bridge](https://portal.historicenvironment.scot/apex/f?p=1505%3A300%3A%3A%3A%3A%3AVIEWTYPE%2CVIEWREF%3Adesignation%2CLB27950), only the exposed Cowgate arch is modelled. The other vaults remain concealed. The two carriageways are 11.6 m and 6.2 m respectively.
+
+[The wider bridge pass](../scripts/city/spans.py) processes 1,061 OSM ways. These can be parts of a single crossing. It samples three transverse sections and accepts consistent council widths for 249 ways. Another 111 use explicit mapped widths and 701 use estimates. For 685 ways up to 75 m long the fit uses the approach heights or a robust surface trend. Uncertain profiles keep their existing surface samples. The gzip JSON `spans.dat` rows hold both endpoints, optional replacement heights and half width in local decimetres. Adjacent pieces share mitred ends at simple bends. This pass does not establish the exact structure of every bridge.
+
+Run `PUBLIC_CITY_PILOT=1 npm run test:e2e -- tests/dean.spec.ts tests/oldTown.spec.ts` for fixed views including the Middle Footbridge. [Continuity tests](../tests/dean.test.ts) trace both pavements and the carriageways across the detailed decks and check the levels underneath. When refreshing OSM, review the mapped feature IDs, level estimates and crossings in cells 382, 383, 385, 424 and 425.
+
+## Walking visibility
+
+Open **Walk settings → Visibility** to change the distance at which terrain, trees and buildings fade completely into fog. The range is 200 m to 10 km in 100 m steps. Start at 500 m for a street, 5 km for the city skyline or 10 km to see hills beyond it. Longer views transfer more data. Reset restores 500 m. The value lasts until the page reloads.
+
+Nearby cells stay available in all directions for movement and collision checks. The worker loads more distant cells inside the camera view, prioritising those near the centre. It keeps the roof shapes and landmark meshes, simplifies the tree crowns and packs the vertices into eight bytes each. The skyline has a separate geometry budget of 112 MiB, reduced to 48 MiB on narrow screens or when rendering slows. Distant buildings may stop short of the selected range near the survey edge or when that budget fills.
+
+Run `PUBLIC_CITY_PILOT=1 npm run test:e2e -- tests/visibility.spec.ts` to compare the three ranges from Arthur’s Seat and check that turning north loads different cells.
+
+## New housing
+
+Some streets and homes on the current map were still earthworks when the survey was flown. In **Buildings and trees** and walking mode, nearby terrain follows an estimated finished surface around [these groups of homes](housing.md). Switch off the layer to see the original ground. **Measure** always reads the survey heights. Estimated road levels should not be used for engineering or accessibility decisions.
+
+During generation, [estates.py](../scripts/city/estates.py) checks samples inside mapped homes and house-sized footprints within 32 m of residential roads. It requires at least 12 valid interior probes, with 85% showing less than 1.25 m of surface above ground. It rejects areas where the surface and ground grids appear to be copies. A cluster starts with at least six candidates and a 60% majority within 45 m. The scan includes nearby rows of homes and retains groups of eight or more. This can miss smaller developments and mistake gaps in the survey for new housing.
+
+The fit uses a 2.5 m lattice and a robust local trend with a smoothing radius that shrinks towards the edges. It fades around existing homes, water, major roads, mapped steps, bridges and tunnels. The renderer uses the same surface for the ground, walking height, building foundations, entrances, trees and walls. It preserves the original grid for measurement. In each affected cell, optional field `g` holds runs of grid nodes. The first entry is a row-major offset in a 251 × 251 grid. The remaining entries encode signed centimetres multiplied by 128 plus a blend percentage. Adjacent cells share their outermost nodes.
+
+The [area inventory](../public/city/v1/estates.json) lists candidate counts, street names and British National Grid bounds in west, south, east, north order. Run `PUBLIC_CITY_PILOT=1 npm run test:e2e -- tests/estates.spec.ts` for the Lochiel Avenue views.
+
 ## Coverage and limits
 
-The [coverage report](../public/city/v1/coverage.json) covers all 15 survey tiles. NT37NW has no usable building or tree observations. The first dataset has 177,924 building polygons and 364,411 trees. A building can have several polygons. Of the tree locations, 50,114 come from council records and 314,297 are estimates. The files total about 57 MB. The browser requests only nearby cells.
+The [coverage report](../public/city/v1/coverage.json) covers all 15 survey tiles. NT37NW has no usable building or tree observations. The dataset has 177,924 building polygons and 364,411 trees. A building can have several polygons. Of the tree locations, 50,114 come from council records and 314,297 are estimates. The 980 geometry files total 58.86 MB. The renderer suppresses 197 coincident tree records visually. The browser requests only nearby cells.
 
 The layer is a visual reconstruction. Roof shapes, windows, doors, construction styles and branch clearance are estimates. The renderer uses surveyed heights and mapped footprints with procedural materials. The City Art Centre and Fruitmarket have individual window patterns. The 20 separate landmark meshes add details such as spires, domes, colonnades and castle towers. Several meshes can represent parts of a single landmark. Photos inform selected details. The renderer does not download or project street photographs.
 
-- Ground and surface heights come from the Scottish Phase 5 LiDAR survey. Offline analysis resamples the 50 cm grids at 1 m. The existing slope tool still reads actual ground samples. The walker uses the available ground grid and estimates bridge heights separately.
+- Ground and surface heights come from the Scottish Phase 5 LiDAR survey. The initial build resamples the 50 cm grids at 1 m. A second pass uses the native grids and individual laser returns. The existing slope tool still reads actual ground samples. The walker uses the available ground grid and estimates bridge heights separately.
 - Footprints, building tags, walls, passages and road masks come from the same OpenStreetMap extract. Identical polygons are deduplicated. Heights use the 80th percentile of exposed roof samples, then mapped height or storey count, then an estimate by size. The classifier combines use, height, size and approximate Old Town and New Town boundaries. Seven residential and civic categories plus outbuildings and retail are defined in `style()`.
 - The tree detector looks for peaks in LiDAR height above ground that also have satellite canopy evidence. It excludes mapped roofs as trunk locations. It retains council points where possible, matching nearby crown peaks and estimating widths and offsets independently. Branches can reach over roofs and pavements. The grids cannot resolve individual hidden branches, and adjoining crowns can merge. Survey and imagery dates differ.
 - Mapped walls, buildings, water and tree trunks block movement. Some passage widths, bridge decks and stairs are approximate. North Bridge uses a fitted gradient between the two approaches to avoid vehicle spikes. The model does not establish public access or safe routes.
 
 See [source credits and licences](../public/city/credits.txt) for the data and image references. The derived map database is available under ODbL 1.0. Keep its credits with redistributed data.
+
+## Reconstruction
+
+The offline pass reads [343 one-kilometre point files](../public/city/v1/sources.json) covering parts of the 375 km² map. They occupy 12.18 GB compressed. The inventory lists 32 squares absent from the archive, file sizes, checksums, cache times, coordinate systems and licences. The council checksums refer to the cached query results. A missing listed file fails the build. An unlisted square uses the grid. The browser receives compact geometry parameters. It never fetches LAZ.
+
+1. **Roofs.** The importer checks bounds against British National Grid filenames, checks embedded projection data where present and compares sampled ground returns to the 50 cm DTM. It indexes single, non-withheld class 1 returns in ten-metre bins. Each footprint uses absolute elevations relative to a common base, omits courtyards and trims a 35 cm rim. This reduces contamination from adjacent structures. The fitter tries flat planes, gables and hips on the dominant and transverse axes and considers mapped directions. It rejects sparse, poorly supported and implausible solutions. A candidate must reduce mean vertical error on reserved samples by over 5.5 cm and score below 70 cm, with individual errors capped at 3 m. The grid gets first choice. Points have to improve on the current choice by the same margin.
+2. **Parts and landmarks.** Mapped ground-level sections can split the parent shell. The importer clips overlapping parts, keeps the remainder and rejects ambiguous partitions. Raised parts with a nonzero minimum height are excluded. The four compact towers require clusters in both survey products. Liberton Kirk in cell 668 has an estimated 21.5 m tower above the base, with a roughly 5.6 × 5.9 m plan. Its openings and trim are illustrative. The 20 custom landmark meshes take precedence.
+3. **Streets.** Mapped crossings and lowered kerbs are matched to roads. Council tramlines need nearby OpenStreetMap tracks. Single and double yellow restrictions need support near mapped road edges. Dates and street widths vary. These markings are illustrative and cannot establish current parking rules. The new strokes leave the walking grid untouched.
+4. **Trees.** Each mapped tree point can support one nearby existing trunk across cell boundaries. A 9 × 9 grid of surface samples estimates the two crown widths. Nearby mapped trunks allow slightly sparser support. Unclear crowns keep the old silhouette. The existing canopy filter still governs new detections, so trees absent from older imagery can be missed. The citywide match found 15,337 trunks with an OpenStreetMap point within 2 m and adjusted 32,222 crowns. No collision positions moved.
+5. **Architecture.** The map uses available material or colour tags and plausible storey counts. Some older residential buildings with a mapped construction date get an estimated sandstone palette. Mapped entrances anchor decorative doors where the wall allows them. Other windows and doors use repeatable patterns. The reconstruction adds no third-party street photographs or Google imagery.
+
+The original footprint, ground raster, bridge, passage, wall and trunk data remain available to the existing navigation code. Each level of detail uses the same roof dimensions. The [comparison results](reconstruction.md) include the five pilot areas and limits of the evaluation.
+
+## Old Town streets at different heights
+
+Set **Terrain scale** to **1×** to compare the streets with their real proportions. Walking uses 1× automatically. Exaggeration increases the height difference between the roads and can make retaining walls look much taller than the buildings.
+
+The survey grid records just one height per location. In the three crossings below it follows the upper road. The [Old Town model](../src/map/city/oldTown.ts) uses mapped alignments and unobstructed samples on both approaches to estimate a separate lower level. The [bridge geometry](../src/map/city/arches.ts) replaces the covered area of the terrain only while its city cell is loaded. The walking level follows the approach. Entering a walk directly above an arch starts on its deck. To walk underneath, start along the lower street.
+
+| Crossing | Approximate lower elevation | Upper elevation |
+| --- | ---: | ---: |
+| Cowgate under George IV Bridge | 70.2 m | 85.0 m |
+| Merchant Street under George IV Bridge | 76.0 m | 84.4 m |
+| Cowgate under South Bridge | 64.0 m | 74.6 m |
+
+The Victoria Terrace path follows the tops of the shop buildings and passes through two covered sections. The boardwalk near the castle uses a level surface at 83.3 m, consistent with the unobstructed part of the path. Tree and roof heights previously pulled short stretches up to 94 m. The gate approach now meets the mapped opening. The arches, masonry, paint, doors and shop windows are illustrative. The changes apply to the local reconstruction. **Measure** still reports the original ground survey, which can follow a bridge where the lower street is hidden.
+
+The overrides are applied to cells 424 and 425 on decode. Review their path coordinates, OSM area IDs and wall joins when refreshing the source extract. Run `PUBLIC_CITY_PILOT=1 npm run test:e2e -- tests/oldTown.spec.ts` to capture the fixed views and traverse the three arches. The city unit tests check both levels, the gate passage, boardwalk heights and the terrace.
 
 ## Live 2 m imagery
 
@@ -27,7 +115,7 @@ The shader samples the image in world coordinates. It tests the core, rim and ou
 
 In **Satellite** with **Buildings and trees** enabled, the ground starts blending into reconstructed surfaces below 620 m from the camera. Walking uses the same materials regardless of the selected aerial layer. Streets and names controls the cartographic overlay. Physical ground surfaces come from the local city cells even with that overlay hidden.
 
-- A sample inside the largest triangulated roof face supplies a colour for the entire building. Nearby bright samples can support a light flat roof. Staggered slate courses and flat roof panels follow the building axis. The data includes roof tags for 5,579 polygons. Flat and pitched profiles are simplified, including pitched approximations for hips. The seams, panels and tiles are illustrative.
+- A sample inside the largest triangulated roof face supplies a colour for the entire building. Nearby bright samples can support a light flat roof. Staggered slate courses and flat roof panels follow the building axis. The data includes roof tags for 5,579 polygons. Survey fits can specify flat, gabled or hipped planes. Unresolved hips use the simpler pitched model. The seams, panels and tiles are illustrative.
 - OpenStreetMap contributes carriageways, separate footways, side-specific pavements, pedestrian areas, parks, steps and water. Widths use tagged metric widths, estimates, lane counts or class defaults. A pavement tagged on the road is offset from its centreline. A separately mapped pavement follows its own geometry. Explicit two-lane asphalt roads receive illustrative dash marks and tagged zebra ways receive stripes. Kerbs and steps are shaded details, with no extra collision barriers. Overlapping levels can share a surface pattern on bridges.
 - The renderer redraws a local texture from these vectors at changes of location or detail. A second 48 m view around the walker gives about 4.7 cm per texture sample. The underlying coordinates are rounded to decimetres. Unmapped areas use satellite greenery cues and estimated ground materials. The 1 m cover grid still supplies shading, collision data and fallback colours.
 
@@ -39,7 +127,7 @@ Git keeps the generator, credits, coverage report and [SHA-256 checksums](../pub
 
 ### Generate from public sources
 
-For the first deployment or a data refresh, install Python 3.14 and curl and allow about 12 GB of temporary space. This method makes no requests to the hosted copy of EdinMap.
+For the first deployment or a data refresh, install Python 3.14 and curl and allow about 35 GB of temporary space. This method makes no requests to the hosted copy of EdinMap.
 
 ```sh
 npm run city:generate
@@ -63,6 +151,18 @@ Only missing or mismatched files are requested. Each download must match the che
 
 `npm run dev`, `npm test` and `npm run build` run `npm run city:ensure` first. This checks local files without contacting the host. Set `CITY_ASSET_HOST` to the site origin to allow automatic repairs, including on a clean CI runner. For CI without host downloads, restore a build cache of `public/city/v1/*.bin` and `*.mesh` keyed by the manifest, or generate before building. `npm run deploy` builds the site before publishing it.
 
+### Stage a comparison
+
+Run `npm run city:generate -- --pilot` to build the original city and refine 25 cells around [five fixed views](../scripts/city/pilots.json). It fetches only the pilot subset of LAZ files. Use `--stage` for a full rehearsal. Both commands keep the current release in place and print a unique folder under `.city-cache`. Set `CITY_PREVIEW` to the last component of that folder when testing. Example commands for a Unix shell follow.
+
+```sh
+PUBLIC_CITY_PILOT=1 CITY_PREVIEW=pilot-XXXXXX CITY_TRIALS=3 npm run test:e2e -- tests/pilot.spec.ts
+.city-cache/venv/bin/python scripts/city/test_reconstruction.py
+.city-cache/venv/bin/python scripts/city/compare.py public/city/v1 .city-cache/stage-XXXXXX/public/city/v1 --repeat .city-cache/stage-YYYYYY/public/city/v1
+```
+
+The comparison expects the same base inputs. It fails if any original walking field, parent building or custom mesh changes. The optional repeat checks every compressed file byte for byte. Keep the previous client and `public/city` together before installing a new build. The preview hash is enabled only in builds with `PUBLIC_CITY_PILOT=1`.
+
 ## Runtime and file format
 
 The layer uses the same British National Grid origin as the map. Local x increases east from 322500, z increases south from 672500, and y is elevation in metres. Cell IDs run from 0 to 959, west to east in 40 columns, then north to south. Each cell spans 625 m and groups four 312.5 m patches. Building centroids, trunk locations and segment midpoints determine ownership. A worker constructs geometry for the current detail level. Navigation checks loaded neighbours and uses the same obstacles at either level.
@@ -71,6 +171,7 @@ The files contain gzip data. Serve them as binary files without adding a gzip co
 
 - A `.bin` expands to a 4-byte little-endian JSON byte length, the UTF-8 object and 625 × 625 bytes of ground cover. Each byte holds a surface index in the bottom three bits and a baked shadow level in the upper bits.
 - The JSON stores version `v`, buildings `b`, trees `t`, walls `w`, passages `p` and bridge segments `d`. Coordinates and lengths are decimetres. Each polygon starts with the exterior ring and then its holes. The optional `s` array stores street kind, finish, width, lanes and coordinate paths. A zero width indicates polygon rings. The optional final building field stores roof shape, material and colour. The building source field is 1 for LiDAR, 2 for mapped attributes and 0 for a size estimate. Tree ID 0 denotes an inferred location.
+- Optional `f` maps a zero-based building index to its details. A roof `r` stores [method, top above base, rise, normal angle in local x/z degrees, hip inset]. Methods 1, 2 and 3 identify the native grid, laser returns and mapped dimensions. `parts` stores [rings, profile] pairs. `tower` stores [x, z, width, depth, rotation in degrees, height]. `c` is packed RGB, `historic` indicates an estimated period colour, `l` is levels and `d` stores [wall index, distance along wall] pairs. Tree field ten gives aspect in tenths, defaults to 10 and uses zero for a suppressed duplicate. New street kinds are rail, single, double, cross and kerb.
 - Each `.mesh` contains little-endian float32 positions followed by attributes. For N vertices the first 3N floats give xyz in metres. The next 5N give anchor height, packed RGB, material style and two façade coordinates. A mesh adds to or replaces the mapped shell as defined in [mesh.ts](../src/map/city/mesh.ts).
 - At camera distances of 4.3 km or more the existing surface layer serves as the overview. Nearer cells hide the raised surface only after geometry arrives. When a detailed landmark is unavailable, a shell or simplified shape remains. Retry loads failed assets again.
 

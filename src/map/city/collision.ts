@@ -1,3 +1,5 @@
+import { bridgeFloor, bernardCell, stationCell } from './dean.ts';
+import { bridgeCell, regent, oldTownFloor, terraceCell, terraceEdges } from './oldTown.ts';
 import { contains, edgePoint, origin, span, tileAt, type Tile, type Edge } from './data.ts';
 
 // Index obstacle bounds once. Coordinates inside the index are decimetres.
@@ -44,7 +46,9 @@ export function obstacles(tile: Tile) {
   }
   for (const e of tile.w) insert({ edge: e }, 4, [e[0], e[1], e[2], e[3]]);
   for (const e of tile.p) insert({ edge: e, passage: true }, 15, [e[0], e[1], e[2], e[3]]);
-  for (const e of tile.d) insert({ edge: e }, e[6]!, [e[0], e[1], e[2], e[3]]);
+  const decks =
+    tile.id === terraceCell ? [...tile.d, ...(tile.boardwalk ?? []), ...terraceEdges] : tile.d;
+  for (const e of decks) insert({ edge: e }, e[6]!, [e[0], e[1], e[2], e[3]]);
   return (x: number, z: number) =>
     cells.get(Math.floor(x / 250) + Math.floor(z / 250) * 2048) ?? [];
 }
@@ -60,6 +64,18 @@ export function floorAt(
   const id = tileAt(x, z),
     centre = cells.get(id);
   if (!centre || ground === undefined || ground < -100) return;
+  // The last four metres of St Bernard's lie across the cell boundary.
+  const deckId = id === bernardCell - 40 ? cells.get(bernardCell)?.data.id : centre.data.id;
+  if (deckId !== undefined) {
+    const y =
+      bridgeFloor(deckId, x, z, previous) ??
+      (deckId === stationCell ? oldTownFloor(x, z, previous, [regent]) : undefined);
+    if (y !== undefined) return y;
+  }
+  if (cells.get(bridgeCell)?.data.id === bridgeCell) {
+    const street = oldTownFloor(x, z, previous);
+    if (street !== undefined) return street;
+  }
   const o = origin(id);
   const land = centre.data.land[Math.floor(z - o.z) * span + Math.floor(x - o.x)];
   const px = x * 10,

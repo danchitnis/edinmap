@@ -25,10 +25,15 @@ def compare():
     for i in range(960):
         with gzip.open(out / f"{i}.bin") as fp:
             rows = json.loads(fp.read(int.from_bytes(fp.read(4), "little")))
-        for oid, _, h, kind, source, model, *_ in rows["b"]:
+        for j, (oid, _, h, kind, source, model, *_) in enumerate(rows["b"]):
+            detail = rows.get("f", {}).get(str(j), {})
+            if "parts" in detail:
+                continue
+            if "r" in detail:
+                h = detail["r"][1]
             if source == 1 and oid in measured and not model:
                 errors[kind].append(abs(measured[oid] - h / 10))
-        for x, z, _, _, _, dx, dz, _, ref in rows["t"]:
+        for x, z, _, _, _, dx, dz, _, ref, *_ in rows["t"]:
             if ref:
                 recorded.append((x, z))
                 if not dx and not dz:
@@ -53,4 +58,10 @@ def compare():
 
 
 if __name__ == "__main__":
+    import sys
+
     compare()
+    if "--publish" in sys.argv:
+        from report import publish
+
+        publish(out, "--pilot" in sys.argv)

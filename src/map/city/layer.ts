@@ -1,36 +1,44 @@
-import type { Mesh, Scene } from 'three';
+import { roadFloor } from './forth.ts';
+import { offshore } from '../water.ts';
+import type { Mesh, Scene, PerspectiveCamera } from 'three';
 import { cityMask, landCover, landOrigin, satellite } from '../terrain.ts';
 import { surfacePlan } from './surfaces.ts';
 import { type Cell, obstacles, floorAt } from './collision.ts';
 import { tileAt, origin, span, markCrossings } from './data.ts';
-import { mesh } from './material.ts';
-import type { Request, Result } from './model.worker.ts';
+import { visibility, walkingView } from './visibility.ts';
+import { mesh, skylineMesh } from './material.ts';
+import type { Grade } from './grades.ts';
+import type { Request, Result, DetailLevel } from './model.worker.ts';
 
 type Loaded = Cell & { objects: Mesh[]; detail: boolean; bytes: number };
 export function cityLayer(scene: Scene, refresh: () => void, notice: HTMLElement) {
   let worker: Worker | undefined;
   const loaded = new Map<number, Loaded>();
+  const distant = new Map<number, { objects: Mesh[]; bytes: number }>();
   const pending = new Map<number, number>(),
     failed = new Set<number>(),
-    wanted = new Map<number, boolean>();
+    wanted = new Map<number, DetailLevel>();
   const mask = cityMask.value.image.data as Uint8Array;
   const paint = surfacePlan();
+  const grades = { cells: new Map<number, Grade>(), revision: 0 };
   let revision = 0;
   let atlas = -1,
     serial = 0;
   function drop(id: number) {
-    const entry = loaded.get(id);
+    const entry = loaded.get(id) ?? distant.get(id);
     if (!entry) return;
     for (const obj of entry.objects) {
       obj.removeFromParent();
       obj.geometry.dispose();
     }
+    if (distant.delete(id)) return;
+    if (grades.cells.delete(id)) grades.revision++;
     loaded.delete(id);
     mask[id] = 0;
     cityMask.value.needsUpdate = true;
     atlas = -1;
   }
-  function fetchTile(id: number, detail: boolean) {
+  function fetchTile(id: number, detail: DetailLevel) {
     if (!worker) {
       worker = new Worker(new URL('./model.worker.ts', import.meta.url), { type: 'module' });
       worker.onmessage = ({ data: r }: MessageEvent<Result>) => {
@@ -40,7 +48,19 @@ export function cityLayer(scene: Scene, refresh: () => void, notice: HTMLElement
           refresh();
           return;
         }
-        if (!r.data || r.failed) {
+        if (r.skyline) {
+          if (wanted.get(r.id) === 'skyline') {
+            drop(r.id);
+            const { x, z } = origin(r.id);
+            const objects = r.skyline.length ? [skylineMesh(r.skyline, x, z)] : [];
+            for (const obj of objects) scene.add(obj);
+            distant.set(r.id, { objects, bytes: r.skyline.byteLength });
+            if (r.missing.length) failed.add(r.id);
+          }
+          refresh();
+          return;
+        }
+        if (!r.data || r.failed || r.detail === 'skyline') {
           failed.add(r.id);
           refresh();
           return;
@@ -60,6 +80,10 @@ export function cityLayer(scene: Scene, refresh: () => void, notice: HTMLElement
           detail: r.detail,
         });
         if (r.missing.length) failed.add(r.id);
+        if (r.data.grade) {
+          grades.cells.set(r.id, r.data.grade);
+          grades.revision++;
+        }
         mask[r.id] = 255;
         cityMask.value.needsUpdate = true;
         atlas = -1;
@@ -88,6 +112,7 @@ export function cityLayer(scene: Scene, refresh: () => void, notice: HTMLElement
     enabled: boolean,
     walk: boolean,
     low: boolean,
+    camera: PerspectiveCamera,
   ) {
     wanted.clear();
     const list: { id: number; d: number }[] = [];
@@ -118,7 +143,39 @@ export function cityLayer(scene: Scene, refresh: () => void, notice: HTMLElement
       wanted.set(id, detail);
       bytes += loaded.get(id)?.bytes ?? 0;
     }
+    // Keep the all-around collision ring independent of the camera. Outside
+    // it stream just the skyline in view, without rebuilding the local atlas.
+    const nearby = [...wanted.keys()];
+    if (walk && Math.hypot(camera.position.x - x, camera.position.z - z) < 1) {
+      const inSight = walkingView(camera);
+      const margin = 65; // Buildings can straddle their owner cell's boundary.
+      const range = Math.ceil((visibility.value + margin) / span);
+      const ahead: { id: number; priority: number }[] = [];
+      for (let u = -range; u <= range; u++)
+        for (let v = -range; v <= range; v++) {
+          const id = tileAt(x + span * u, z + span * v);
+          if (id < 0 || wanted.has(id)) continue;
+          const o = origin(id);
+          if (!inSight(o.x, o.z, span, margin)) continue;
+          const dx = o.x + span / 2 - x,
+            dz = o.z + span / 2 - z;
+          const lateral = Math.abs(
+            dx * camera.matrixWorld.elements[0]! + dz * camera.matrixWorld.elements[2]!,
+          );
+          ahead.push({ id, priority: Math.hypot(dx, dz) + 0.5 * lateral });
+        }
+      ahead.sort((a, b) => a.priority - b.priority);
+      // Budget packed vertices separately from collision-ready cells. Keep the
+      // centre of the view populated first on slower devices.
+      let remaining = (low ? 48 : 112) * 1024 * 1024;
+      for (const { id } of ahead) {
+        if (remaining <= 0) break;
+        wanted.set(id, 'skyline');
+        remaining -= distant.get(id)?.bytes ?? 0;
+      }
+    }
     for (const id of loaded.keys()) if (!wanted.has(id)) drop(id);
+    for (const id of distant.keys()) if (!walk || !wanted.has(id)) drop(id);
     for (const id of pending.keys())
       if (!wanted.has(id)) {
         worker?.postMessage({ id, detail: false, serial, cancel: true } satisfies Request);
@@ -126,8 +183,8 @@ export function cityLayer(scene: Scene, refresh: () => void, notice: HTMLElement
       }
     for (const [id, detail] of wanted) {
       if (pending.size >= 3) break;
-      if (!pending.has(id) && !failed.has(id) && loaded.get(id)?.detail !== detail)
-        fetchTile(id, detail);
+      const available = detail === 'skyline' ? distant.has(id) : loaded.get(id)?.detail === detail;
+      if (!pending.has(id) && !failed.has(id) && !available) fetchTile(id, detail);
     }
     notice.hidden = ![...wanted.keys()].some((id) => failed.has(id));
     const center = tileAt(x, z);
@@ -151,9 +208,16 @@ export function cityLayer(scene: Scene, refresh: () => void, notice: HTMLElement
       landCover.value.needsUpdate = true;
     }
     paint(loaded, x, z, close ? radius : Infinity, walk, low, revision);
-    return wanted.size > 0 && [...wanted.keys()].every((id) => loaded.has(id) || failed.has(id));
+    return (
+      center < 0 ||
+      roadFloor(x, z) !== undefined ||
+      (nearby.length > 0 && nearby.every((id) => loaded.has(id) || failed.has(id)))
+    );
   }
   function floor(x: number, z: number, ground: number | undefined, last?: number) {
+    const deck = roadFloor(x, z, last);
+    if (deck !== undefined) return deck;
+    if (offshore(x, z)) return;
     for (const a of [-75, 75])
       for (const b of [-75, 75]) {
         const id = tileAt(x + a, z + b);
@@ -161,5 +225,5 @@ export function cityLayer(scene: Scene, refresh: () => void, notice: HTMLElement
       }
     return floorAt(loaded, x, z, ground, last);
   }
-  return { update, floor };
+  return { update, floor, grades };
 }

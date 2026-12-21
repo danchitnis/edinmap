@@ -5,12 +5,18 @@ export const foliageStyle = -1;
 export const roofStyle = -2;
 export const deckStyle = -3;
 export const flatRoofStyle = -4;
+export const masonryStyle = -5;
+export const pavingStyle = -6;
+export const underpassStyle = -7;
+export const timberStyle = -8;
+export const ballastStyle = -9;
 export type V = [number, number, number];
 export class Batch {
   private positions = new Float32Array(9 * 256);
   private attributes = new Float32Array(15 * 256);
   private count = 0;
   anchor = 0;
+  followElevation = false;
   tri(a: V, b: V, c: V, color: number, style = 0, uv = [0, 0, 0, 0, 0, 0]) {
     if (this.count * 9 === this.positions.length) {
       const p = new Float32Array(this.positions.length * 2);
@@ -26,7 +32,9 @@ export class Batch {
     this.positions.set(c, offset + 6);
     let k = this.count * 15;
     for (let i = 0; i < 6; i += 2) {
-      this.attributes[k++] = this.anchor;
+      this.attributes[k++] = this.followElevation
+        ? (i === 0 ? a : i === 2 ? b : c)[1]
+        : this.anchor;
       this.attributes[k++] = color;
       this.attributes[k++] = style;
       this.attributes[k++] = uv[i]!;

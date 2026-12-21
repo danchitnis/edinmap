@@ -1,6 +1,20 @@
-import { ShapeUtils, Vector2 } from 'three';
-import { Batch, deckStyle, foliageStyle, roofStyle, flatRoofStyle, type V } from './geometry.ts';
-import { type Building, type Edge, type Tree, type Tile, edgePoint } from './data.ts';
+import { stationCell } from './dean.ts';
+import { spanMeshes } from './spans.ts';
+import { deckMeshes } from './deanMesh.ts';
+import { arches, boardwalk, shopfronts, terraceWalk } from './arches.ts';
+import { type Grade, fittedHeight } from './grades.ts';
+import { bridgeCell, terraceCell, frontage, regent } from './oldTown.ts';
+import { MathUtils, ShapeUtils, Vector2 } from 'three';
+import { Batch, masonryStyle, foliageStyle, roofStyle, flatRoofStyle, type V } from './geometry.ts';
+import {
+  type Building,
+  type Detail,
+  type Profile,
+  type Edge,
+  type Tree,
+  type Tile,
+  edgePoint,
+} from './data.ts';
 
 const stone = [
   0x93877a, 0xc0aa8d, 0xb3a18a, 0xc7b69c, 0xb0aba2, 0x9c9e9b, 0x908271, 0x998875, 0xb6aa95,
@@ -17,13 +31,133 @@ function roofColour(tags: Building[7], name: string) {
   return slate;
 }
 export const openModels = ['scott', 'stewart', 'national', 'nelson'];
-export function building(m: Batch, b: Building, passages: Edge[], detail: boolean) {
+function validProfile(r: Profile | undefined): r is Profile {
+  return (
+    Array.isArray(r) &&
+    r.length === 5 &&
+    r.every(Number.isFinite) &&
+    r[0] >= 1 &&
+    r[0] <= 3 &&
+    r[1] >= 20 &&
+    r[1] <= 850 &&
+    r[2] >= 0 &&
+    r[2] <= r[1] - 15 &&
+    r[3] >= 0 &&
+    r[3] < 180 &&
+    r[4] >= 0 &&
+    r[4] <= 2000
+  );
+}
+
+// A hip is the lower envelope of four planes. Clip each earcut triangle to
+// each face, preserving the same edge positions on adjacent triangles.
+type Plane = (pt: Vector2) => number;
+function clipped(triangle: Vector2[], plane: Plane, planes: Plane[]) {
+  let polygon = triangle;
+  for (const other of planes) {
+    if (other === plane) continue;
+    const next: Vector2[] = [];
+    for (const [i, a] of polygon.entries()) {
+      const b = polygon[(i + 1) % polygon.length]!;
+      const da = plane(a) - other(a),
+        db = plane(b) - other(b);
+      if (da <= 0) next.push(a);
+      if (da * db < 0) next.push(a.clone().lerp(b, da / (da - db)));
+    }
+    polygon = next;
+  }
+  return polygon;
+}
+
+export function building(
+  m: Batch,
+  b: Building,
+  passages: Edge[],
+  detail: boolean,
+  extra?: Detail,
+  grade?: Grade,
+) {
   const [id, base, height, kind, , name, rings] = b;
   if (openModels.includes(name)) return;
-  const y = base / 10;
+  if (
+    extra?.tower &&
+    kind === 6 &&
+    extra.tower.length === 6 &&
+    extra.tower.every(Number.isFinite)
+  ) {
+    const [tx, tz, tw, td, angle, th] = extra.tower;
+    const x = tx / 10,
+      z = tz / 10,
+      w = tw / 10,
+      d = td / 10,
+      t = (angle * Math.PI) / 180,
+      top = (base + th) / 10;
+    m.anchor = base / 10;
+    const start = (base + height * 0.55) / 10;
+    if (w > 0 && d > 0 && top > start) {
+      m.box(x, start, z, w, top - start, d, 0xa39882, t);
+      for (const h of [top - 0.45, top - 3.7])
+        m.box(x, h, z, w + 0.26, 0.28, d + 0.26, 0x817967, t);
+      m.box(x, top - 0.08, z, w + 0.08, 0.14, d + 0.08, 0x655f57, t);
+      if (detail)
+        for (const side of [-1, 1])
+          for (const offset of [-0.6, 0.6]) {
+            const cs = Math.cos(t),
+              sn = Math.sin(t);
+            m.box(
+              x + offset * cs - side * d * 0.5 * sn,
+              top - 3.22,
+              z + side * d * 0.5 * cs + offset * sn,
+              0.68,
+              1.94,
+              0.08,
+              0x393631,
+              t,
+            );
+            m.box(
+              x + side * w * 0.5 * cs - offset * sn,
+              top - 3.22,
+              z + offset * cs + side * w * 0.5 * sn,
+              0.08,
+              1.94,
+              0.68,
+              0x393631,
+              t,
+            );
+          }
+    }
+  }
+  if (
+    !name &&
+    Array.isArray(extra?.parts) &&
+    extra.parts.length &&
+    extra.parts.every(
+      (part) =>
+        Array.isArray(part) &&
+        validProfile(part[1]) &&
+        Array.isArray(part[0]) &&
+        part[0].length &&
+        part[0].every(
+          (r) => Array.isArray(r) && r.length >= 6 && !(r.length % 2) && r.every(Number.isFinite),
+        ),
+    )
+  ) {
+    for (const [rings, profile] of extra.parts) {
+      const piece: Building = [...b];
+      piece[6] = rings;
+      building(m, piece, passages, detail, { r: profile }, grade);
+    }
+    return;
+  }
+  const profile = !name && validProfile(extra?.r) ? extra.r : undefined;
+  // The mapped shops form the retaining structure of Victoria Terrace.
+  // Their roof is a pavement. Use the same surface datum as the path.
+  const shops = id === 85938156 || id === 85935752;
+  const arcade = id === 577562456 || id === 577562476;
+  const y = shops ? 86.94 : arcade ? 87 : base / 10;
   m.anchor = y;
-  const h = name === 'balmoral' ? 29 : height / 10;
-  const color = stone[kind]! - (id % 8) * 0x020202;
+  const h = shops ? 0 : name === 'balmoral' ? 29 : (profile?.[1] ?? height) / 10 + (base / 10 - y);
+  const color = extra?.c ?? stone[kind]! - (id % 8) * 0x020202;
   const contours = rings.map((r) => {
     const points: Vector2[] = [];
     for (let i = 0; i < r.length; i += 2) points.push(new Vector2(r[i]! / 10, r[i + 1]! / 10));
@@ -38,6 +172,10 @@ export function building(m: Batch, b: Building, passages: Edge[], detail: boolea
     if (vec.lengthSq() > axis.lengthSq()) axis = vec;
   }
   axis.normalize().rotateAround(new Vector2(), Math.PI / 2);
+  if (profile) {
+    const angle = (profile[3] * Math.PI) / 180;
+    axis.set(Math.cos(angle), Math.sin(angle));
+  }
   const across = outer.map((a) => a.dot(axis)),
     min = Math.min(...across),
     max = Math.max(...across);
@@ -48,12 +186,31 @@ export function building(m: Batch, b: Building, passages: Edge[], detail: boolea
     shape === 'hipped' ||
     shape === 'half-hipped' ||
     (shape !== 'flat' && kind !== 4 && kind !== 5 && kind !== 8);
-  const pitch = pitched && !name && max > min ? Math.min(h * 0.24, 3.2, (max - min) * 0.28) : 0;
+  const pitch = shops
+    ? 0
+    : profile
+      ? profile[2] / 10
+      : pitched && !name && max > min
+        ? Math.min(h * 0.24, 3.2, (max - min) * 0.28)
+        : 0;
   const eave = y + h - pitch;
   const dist = (a: Vector2) => a.dot(axis) - mid;
+  const hip = (profile?.[4] ?? 0) / 10;
+  const half = Math.max(0.01, mid - min);
+  const planes: Plane[] = [(p) => 1 - dist(p) / half, (p) => 1 + dist(p) / half];
+  if (hip) {
+    const along = new Vector2(-axis.y, axis.x);
+    const ends = outer.map((pt) => pt.dot(along));
+    const first = Math.min(...ends),
+      last = Math.max(...ends);
+    planes.push(
+      (p) => (p.dot(along) - first) / hip,
+      (p) => (last - p.dot(along)) / hip,
+    );
+  }
   const roof = (a: Vector2): V => [
     a.x,
-    y + h - (pitch * Math.abs(dist(a))) / Math.max(0.01, mid - min),
+    eave + pitch * Math.max(0, Math.min(...planes.map((p) => p(a)))),
     a.y,
   ];
   function split(a: Vector2, b: Vector2) {
@@ -90,6 +247,19 @@ export function building(m: Batch, b: Building, passages: Edge[], detail: boolea
       m.tri(roof(pts[0]!), roof(pts[1]!), roof(pts[2]!), covering, roofCode, sample);
       continue;
     }
+    if (hip) {
+      for (const plane of planes) {
+        const part = clipped(pts, plane, planes);
+        for (let i = 2; i < part.length; i++) {
+          const a = part[0]!,
+            u = part[i - 1]!,
+            v = part[i]!;
+          if (Math.abs((u.x - a.x) * (v.y - a.y) - (v.x - a.x) * (u.y - a.y)) > 1e-7)
+            m.tri(roof(a), roof(u), roof(v), covering, roofCode, sample);
+        }
+      }
+      continue;
+    }
     for (const side of [-1, 1]) {
       const tri: V[] = [];
       for (const [i, a] of pts.entries()) {
@@ -107,9 +277,28 @@ export function building(m: Batch, b: Building, passages: Edge[], detail: boolea
       const end = ring[(i + 1) % ring.length]!;
       const length = a.distanceTo(end);
       if (length < 0.01) continue;
+      const mx = (a.x + end.x) / 2,
+        mz = (a.y + end.y) / 2;
+      const street =
+        ring === outer && !name
+          ? grade
+            ? fittedHeight(grade, mx, mz, y)
+            : frontage(mx, mz, y)
+          : y;
       const cuts = [0, 1];
       if (pitch && dist(a) * dist(end) < 0) cuts.push(dist(a) / (dist(a) - dist(end)));
-      const near = detail
+      if (hip)
+        for (const [j, p] of planes.entries())
+          for (const q of planes.slice(j + 1)) {
+            const da = p(a) - q(a),
+              db = p(end) - q(end);
+            if (da * db < 0) {
+              const t = da / (da - db),
+                pt = a.clone().lerp(end, t);
+              if (p(pt) <= Math.min(...planes.map((f) => f(pt))) + 1e-6) cuts.push(t);
+            }
+          }
+      const near = passages.length
         ? passages.filter((e) => edgePoint(e, a.x * 10, a.y * 10).dist < length * 10 + 22)
         : [];
       if (near.length) for (let k = 1; k < length; k++) cuts.push(k / length);
@@ -117,10 +306,11 @@ export function building(m: Batch, b: Building, passages: Edge[], detail: boolea
       for (let k = 1; k < cuts.length; k++) {
         const lo = cuts[k - 1]!,
           hi = cuts[k]!;
+        if (hi - lo < 0.000001) continue;
         const p = a.clone().lerp(end, lo),
           q = a.clone().lerp(end, hi);
         const gap = near.some((e) => edgePoint(e, (p.x + q.x) * 5, (p.y + q.y) * 5).dist < 14);
-        const floor = y + (gap ? 3.6 : -12);
+        const floor = gap ? street + 3.6 : y - 20;
         const u = roof(p),
           v = roof(q);
         const top = Math.min(eave, u[1], v[1]);
@@ -130,20 +320,48 @@ export function building(m: Batch, b: Building, passages: Edge[], detail: boolea
         // a stone market hall and a glazed shopfront facing Market Street.
         const style = id === 141672882 ? 9 : id === 141653012 ? (a.x > 3306 ? 10 : 2) : kind;
         const start = lo * length;
+        const storey = style > 5.5 ? 3.95 : 3.25;
+        const scale =
+          extra?.l && eave > y ? MathUtils.clamp((storey * extra.l) / (eave - y), 0.75, 1.3) : 1;
         m.quad(
           [p.x, floor, p.y],
           [q.x, floor, q.y],
           [q.x, top, q.y],
           [p.x, top, p.y],
           color,
-          style,
+          shops ? masonryStyle : extra?.d?.length ? style + 20 : style,
           (hi - lo) * length,
-          top - y,
-          floor - y,
-          start,
+          (top - street) * scale,
+          (floor - street) * scale,
+          start + (id % 11) * 0.035,
         );
         if (pitch) m.quad([p.x, top, p.y], [q.x, top, q.y], v, u, color);
       }
+      if (shops) continue;
+      if (ring === outer && extra?.d && h > 2.4)
+        for (const [edge, dm] of extra.d) {
+          if (edge !== i || dm < 5 || dm > length * 10 - 5) continue;
+          const centre = a.clone().lerp(end, dm / (10 * length));
+          if (near.some((e) => edgePoint(e, centre.x * 10, centre.y * 10).dist < 18)) continue;
+          const angle = Math.atan2(end.y - a.y, end.x - a.x);
+          const sill = grade ? fittedHeight(grade, centre.x, centre.y, y) : street;
+          m.anchor = sill;
+          m.box(centre.x, sill - 0.15, centre.y, 1.25, 2.5, 0.19, 0x383129, angle);
+          if (detail) {
+            m.box(
+              centre.x,
+              sill,
+              centre.y,
+              1.04,
+              2.16,
+              0.22,
+              [0x26443b, 0x273948, 0x673931][id % 3]!,
+              angle,
+            );
+            m.box(centre.x, sill + 2.32, centre.y, 1.52, 0.16, 0.33, 0xb5a993, angle);
+          }
+          m.anchor = y;
+        }
       if (detail && length > 3 && kind > 0 && kind !== 5) {
         const t = Math.atan2(end.y - a.y, end.x - a.x);
         const cx = (a.x + end.x) / 2,
@@ -151,7 +369,7 @@ export function building(m: Batch, b: Building, passages: Edge[], detail: boolea
         m.box(cx, eave - 0.28, cz, length, pitch ? 0.28 : 0.57, 0.4, 0x91816b, t);
         if (h > 5) m.box(cx, y + 3.35, cz, length, 0.18, 0.24, 0xa8967d, t);
       }
-      if (detail && length > 4 && pitch && kind && !chimney) {
+      if (detail && length > 4 && pitch && kind && !chimney && !hip) {
         const pt = a.clone().lerp(end, 0.32);
         pt.addScaledVector(axis, -dist(pt) * 0.7);
         if (outer.length <= 12) {
@@ -194,6 +412,7 @@ function plant(m: Batch, t: Tree, detail: boolean) {
       );
     return;
   }
+  const aspect = (t[9] ?? 10) / 10;
   const depth = Math.min(h * 0.72, r * 2.25);
   // Share the offset crown centre across lobes so adjacent faces move together.
   const centre = [a, c, a, c, a, c];
@@ -203,9 +422,9 @@ function plant(m: Batch, t: Tree, detail: boolean) {
       const ang = ((i + (up ? 0.4 : 0)) * Math.PI * 2) / n + tx;
       const w = width * (0.8 + 0.16 * Math.sin(ang * 5 + seed));
       return [
-        cx + Math.cos(ang) * w,
+        cx + Math.cos(ang) * w * aspect,
         cy + height * ((up ? 0.18 : -0.21) + 0.09 * Math.sin(3 * ang)),
-        cz + Math.sin(ang) * w,
+        cz + (Math.sin(ang) * w) / aspect,
       ];
     };
     for (let i = 0; i < n; i++) {
@@ -223,8 +442,8 @@ function plant(m: Batch, t: Tree, detail: boolean) {
   if (detail)
     for (let i = 0; i < 5; i++) {
       const theta = i * 2.4 + tz,
-        u = a + Math.cos(theta) * r * 0.62,
-        v = c + Math.sin(theta) * r * 0.62;
+        u = a + Math.cos(theta) * r * 0.62 * aspect,
+        v = c + (Math.sin(theta) * r * 0.62) / aspect;
       const by = y + h - depth * (0.46 + 0.15 * Math.cos(theta));
       crown(u, by, v, r * 0.57, depth * 0.67, i);
       const top: V = [u, by, v];
@@ -235,24 +454,40 @@ function plant(m: Batch, t: Tree, detail: boolean) {
 }
 export function geometry(tile: Tile, detail: boolean) {
   const m = new Batch();
-  for (const b of tile.b) building(m, b, tile.p, detail);
-  for (const t of tile.t) plant(m, t, detail);
-  for (const [x, z, u, v, y, h, w] of [...tile.d, ...(detail ? tile.w : [])]) {
-    const len = Math.hypot(u - x, v - z);
-    if (!len) continue;
-    m.anchor = (y + h) / 20;
-    if (w) {
-      const dx = ((v - z) / len) * w,
-        dz = ((x - u) / len) * w;
-      m.quad(
-        [(x - dx) / 10, y / 10, (z - dz) / 10],
-        [(x + dx) / 10, y / 10, (z + dz) / 10],
-        [(u + dx) / 10, h / 10, (v + dz) / 10],
-        [(u - dx) / 10, h / 10, (v - dz) / 10],
-        0x807e79,
-        deckStyle,
-      );
-    } else
+  for (const [index, b] of tile.b.entries())
+    building(m, b, tile.p, detail, tile.f?.[index], tile.grade);
+  for (const t of tile.t) if (t[9] !== 0) plant(m, t, detail);
+  if (tile.id !== undefined) deckMeshes(m, tile.id);
+  if (tile.id === stationCell) arches(m, detail, [regent]);
+  if (tile.id === bridgeCell) arches(m, detail);
+  if (tile.id === terraceCell) {
+    terraceWalk(m, detail);
+    shopfronts(m, detail);
+    const planks = tile.boardwalk ?? [];
+    if (planks.length) {
+      const [x, z, , , y] = planks[0]!;
+      boardwalk(m, [
+        [x / 10, z / 10, y / 10],
+        ...planks.map(([, , u, v, , h]): V => [u / 10, v / 10, h / 10]),
+      ]);
+    }
+  }
+  spanMeshes(m, tile.d, tile.metalWalk);
+  m.followElevation = true;
+  for (const [x, z, u, v, y, h] of tile.retaining ?? []) {
+    m.quad(
+      [x / 10, y / 10 - 10, z / 10],
+      [u / 10, h / 10 - 10, v / 10],
+      [u / 10, h / 10 - 1, v / 10],
+      [x / 10, y / 10 - 1, z / 10],
+      0x8c8173,
+      masonryStyle,
+    );
+  }
+  m.followElevation = false;
+  if (detail)
+    for (const [x, z, u, v, y, h] of tile.w) {
+      m.anchor = (y + h) / 20;
       m.quad(
         [x / 10, y / 10 - 1, z / 10],
         [u / 10, h / 10 - 1, v / 10],
@@ -260,6 +495,6 @@ export function geometry(tile: Tile, detail: boolean) {
         [x / 10, y / 10 + 1.2, z / 10],
         0x978574,
       );
-  }
+    }
   return m.finish();
 }
