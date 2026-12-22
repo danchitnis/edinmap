@@ -2,10 +2,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { gunzipSync } from 'node:zlib';
 import { readFileSync } from 'node:fs';
-import { crossings, crossingAt, road, roadFloor } from '../src/map/city/forth.ts';
-import { bridgeModel } from '../src/map/city/bridges.ts';
-import { track } from '../src/map/city/track.ts';
-import { Batch, ballastStyle } from '../src/map/city/geometry.ts';
+import { crossings, crossingAt, road, roadFloor } from '../cities/edinburgh/forth.ts';
+import { bridgeModel } from '../cities/edinburgh/bridges.ts';
+import { indexTracks, track } from '../cities/edinburgh/track.ts';
+import { Batch, ballastStyle } from '../shared/geometry.ts';
 
 const water = gunzipSync(readFileSync('public/city/v1/water.dat'));
 const sample = (east: number, north: number) =>
@@ -67,4 +67,14 @@ await test('Tracks retain sleeper spacing and model both steel rails at standard
   assert.equal(attributes[8], 12);
   for (const edge of [-0.7175, 0.7175])
     assert.ok(positions.some((n, i) => i % 3 === 2 && Math.abs(n - edge) < 0.0001));
+});
+
+await test('A railway crossing a tile boundary keeps its elevation, bridge flag and sleeper spacing', () => {
+  const groups = indexTracks([[1, -40, 10, 125, -10, 10, 136, 30, 10, 149]]);
+  assert.equal(groups.size, 2);
+  const [left, right] = [...groups.values()].flat();
+  assert.deepEqual(left?.b, [-1, 1.36, 1]);
+  assert.deepEqual(right?.a, left?.b);
+  assert.equal(right?.start, 3);
+  assert.equal(right?.bridge, true);
 });

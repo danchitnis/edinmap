@@ -1,7 +1,18 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { rasterWindow } from '../src/map/grid.ts';
-import { readPatch } from '../src/map/source.ts';
+import { rasterWindow } from '../cities/edinburgh/grid.ts';
+import { readPatch } from '../apps/web/map/source.ts';
+
+if (process.env.EDINMAP_OFFLINE === '1') {
+  const { rangeResponse } = await import('./offline/survey.ts');
+  globalThis.fetch = async (input, init) => {
+    const body = rangeResponse(
+      input instanceof Request ? input.url : input.toString(),
+      new Headers(init?.headers).get('range') ?? '',
+    );
+    return new Response(body, { status: 206 });
+  };
+}
 
 // Measurements checked independently with libtiff via Pillow. Coordinates in metres.
 const points = [

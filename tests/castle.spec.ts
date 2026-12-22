@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './offline/browser.ts';
 test.skip(process.env['PUBLIC_CITY_PILOT'] !== '1', 'Requires a pilot build');
 for (const [place, location] of [
   ['drawbridge', '325263,673487,109.7,1.687,106'],

@@ -2673,6 +2673,18 @@
       "license": "OGL-UK-3.0",
       "sha256": "fd604155b6119579d2cadbe82347f1cdd0d3edbc7f0378634be332bb87751b4e",
       "url": "https://services-eu1.arcgis.com/FgpikkYuSUOuITxp/arcgis/rest/services/Trees/FeatureServer/41/query"
+    },
+    "adopted-v1.jsonl": {
+      "bytes": 99560743,
+      "license": "OGL-UK-3.0",
+      "sha256": "6589aac4468dd75e229c6c6c5b45bb1f993d18f27134a6cd2879f4cddf6ff58e",
+      "url": "https://edinburghcouncilmaps.info/arcgis/rest/services/Transport/Transport/MapServer/23/query"
+    },
+    "bays-v1.jsonl": {
+      "bytes": 2738449,
+      "license": "OGL-UK-3.0",
+      "sha256": "9ff70f9f0bb0f4dfc004a8bd676be2f4da2f3900b3e1461aa5858c48c5c4bd6e",
+      "url": "https://edinburghcouncilmaps.info/arcgis/rest/services/Misc/INSPIRE/MapServer/11/query"
     }
   },
   "inputCRS": {
@@ -2682,7 +2694,7 @@
     "osm": "EPSG:4326"
   },
   "mode": "all",
-  "survey": "Phase 5 (2020\u201321)",
+  "survey": "Phase 5 (2020–21)",
   "unlistedKilometreSquares": [
     "NT2279",
     "NT2379",

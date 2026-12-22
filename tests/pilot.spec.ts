@@ -1,22 +1,23 @@
-import { test, expect } from '@playwright/test';
+import { newPage, test, expect } from './offline/browser.ts';
 import { readFileSync, existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import pilots from '../scripts/city/pilots.json' with { type: 'json' };
+import pilots from '../cities/edinburgh/pipeline/pilots.json' with { type: 'json' };
 
 // Preview staged cells without replacing the release or exposing raw data to the page.
 const root = resolve('.city-cache');
-const stage = process.env['CITY_PREVIEW'] || 'pilot';
+const stage =
+  process.env['CITY_PREVIEW'] || (process.env.EDINMAP_OFFLINE === '1' ? 'release' : 'pilot');
+const staged =
+  stage === 'release' ? resolve('public/city/v1') : join(root, stage, 'public/city/v1');
 const runs = Number(process.env['CITY_TRIALS'] || 1);
 test.skip(process.env['PUBLIC_CITY_PILOT'] !== '1', 'Requires a pilot build');
 for (const site of pilots) {
   test('Survey walk ' + site.name, async ({ browser }, info) => {
     expect(Number.isInteger(runs) && runs > 0).toBe(true);
-    expect(existsSync(join(root, stage, 'public/city/v1')), 'Missing staged city assets').toBe(
-      true,
-    );
+    expect(existsSync(staged), 'Missing staged city assets').toBe(true);
     test.setTimeout(120000 * runs);
     for (let i = 0; i < runs; i++) {
-      const page = await browser.newPage({
+      const page = await newPage(browser, {
         viewport: { width: 1280, height: 800 },
         reducedMotion: 'reduce',
       });
@@ -34,7 +35,7 @@ for (const site of pilots) {
       const assets = new Map<string, number>();
       await page.route('**/city/v1/*.bin', async (route) => {
         const name = new URL(route.request().url()).pathname.split('/').pop()!;
-        const file = join(root, stage, 'public/city/v1', name);
+        const file = join(staged, name);
         const body = readFileSync(existsSync(file) ? file : join('public/city/v1', name));
         assets.set(name, body.length);
         await route.fulfill({ body, contentType: 'application/octet-stream' });

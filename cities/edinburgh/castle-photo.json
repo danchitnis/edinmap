@@ -1,0 +1,15 @@
+{
+  "id": 82599952,
+  "title": "Edinburgh Castle Exterior",
+  "author": "Michael D Beckwith",
+  "page": "https://commons.wikimedia.org/wiki/File:Edinburgh_Castle_Exterior.jpg",
+  "url": "https://upload.wikimedia.org/wikipedia/commons/5/5b/Edinburgh_Castle_Exterior.jpg",
+  "license": "CC0-1.0",
+  "sha256": "638dda7ecdf146842a1510e16cf310cae4891234e1f6187c7f24b86356910bd7",
+  "method": "north-wall-1",
+  "processing": "Estimate opening positions and widths only. Exclude all source pixels.",
+  "referenceWidth": 1152,
+  "wall": [758,929],
+  "bays": [774,790,851,869,887,906],
+  "rows": [[351,12],[371,8]]
+}

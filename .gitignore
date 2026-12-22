@@ -12,9 +12,33 @@ playwright-report/
 .env*
 !.env.example
 .cloudflare/
-.city-cache/
 __pycache__/
+
+# Local survey inputs, Cargo registry and repo-local Rust toolchain
+.city-cache/
 
 # Rebuildable map tiles and landmark geometry (keep local for static hosting).
 /public/city/**/*.bin
 /public/city/**/*.mesh
+
+# Rust outputs, build scratch files and the macOS bundle and shortcut
+/target/
+/apps/desktop/target/
+/build/
+/Edinmap.app
+/.local-build/
+**/*.app/
+
+# Local review files and extracted city packs
+/.review/
+/.survey-input/
+/public/city/**/*.dat
+*.tile
+horizon.bin
+horizon.bin.part
+streets.bin
+rails.bin
+map.bin
+/edinburgh/
+/edinburgh-v*.tar.*
+/web-v*.tar

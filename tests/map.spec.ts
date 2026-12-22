@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test';
+import { newPage, test, expect, type Page } from './offline/browser.ts';
 
 async function loaded(page: Page) {
   await expect(page.locator('#status')).toBeHidden();
@@ -52,9 +52,9 @@ test('streaming, controls, temporary cache and named streets', async ({ page }) 
   await expect(page.locator('.legend')).toBeHidden();
   await page.locator('#slope-view').click();
   await page.locator('#scale').press('End');
-  await expect(page.locator('output')).toHaveText('10.0×');
+  await expect(page.locator('output[for="scale"]')).toHaveText('10.0×');
   await page.locator('#scale').press('Home');
-  await expect(page.locator('output')).toHaveText('1.0×');
+  await expect(page.locator('output[for="scale"]')).toHaveText('1.0×');
   await expect(page.locator('#street-names .road').first()).toBeVisible();
   expect(lidar).toBe(total);
   await page.locator('#layers').click();
@@ -95,7 +95,7 @@ test('rejects full files, retries, then preserves the overview during an outage'
 }) => {
   await page.route('**/*.tif', (route) =>
     route.request().url().includes('TCI')
-      ? route.continue()
+      ? route.fallback()
       : route.fulfill({ status: 200, body: 'full response rejected' }),
   );
   await page.goto('/#city');
@@ -115,7 +115,7 @@ test('rejects full files, retries, then preserves the overview during an outage'
 });
 
 test('compact layout keeps touch controls accessible', async ({ browser }) => {
-  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true });
+  const page = await newPage(browser, { viewport: { width: 390, height: 844 }, hasTouch: true });
   await page.goto('/#city');
   await loaded(page);
   await page.locator('#layers').tap();
@@ -130,7 +130,7 @@ test('compact layout keeps touch controls accessible', async ({ browser }) => {
 });
 
 test('free touch measurement stays put when streets become available', async ({ browser }) => {
-  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true });
+  const page = await newPage(browser, { viewport: { width: 390, height: 844 }, hasTouch: true });
   const tiles = 'https://tiles.openfreemap.org/**';
   await page.route(tiles, (route) => route.abort());
   await page.goto('/');
@@ -170,7 +170,7 @@ test('A to B uses true ground across views and scale changes, without moving the
   await expect(page.locator('.ticks.grade-ticks')).toBeVisible();
   await expect(page.locator('#perspective')).toHaveText('2D');
   await expect(page.locator('#scale')).toHaveValue('3');
-  await expect(page.locator('output')).toHaveText('3.0×');
+  await expect(page.locator('output[for="scale"]')).toHaveText('3.0×');
   const oldTown = page.locator('#street-names').getByText('Old Town', { exact: true });
   await expect(oldTown).toBeVisible();
   const box = (await oldTown.boundingBox())!;
@@ -196,7 +196,7 @@ test('A to B uses true ground across views and scale changes, without moving the
   await expect(grade).toHaveText(measured);
   await page.locator('#layers').click();
   await page.locator('#scale').press('End');
-  await expect(page.locator('output')).toHaveText('10.0×');
+  await expect(page.locator('output[for="scale"]')).toHaveText('10.0×');
   await page.locator('#buildings').click();
   await page.locator('#satellite').click();
   await expect(page.locator('.legend')).toBeHidden();
@@ -341,7 +341,7 @@ test('imagery outage leaves terrain usable and late arrivals cannot re-open Meas
 test('touch pan, twist, pinch and double-tap leave the slope selection empty', async ({
   browser,
 }) => {
-  const page = await browser.newPage({
+  const page = await newPage(browser, {
     viewport: { width: 390, height: 844 },
     hasTouch: true,
     isMobile: true,

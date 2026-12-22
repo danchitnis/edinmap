@@ -1,0 +1,117 @@
+[
+  {
+    "name": "Abbey Strand Centre",
+    "id": 605552426,
+    "edge": 2,
+    "finish": "crowstep",
+    "rows": [[0.17, 0.49, 0.78]],
+    "reference": {
+      "page": "https://commons.wikimedia.org/wiki/File:Abbey_Strand_buildings_-_geograph.org.uk_-_2619071.jpg",
+      "author": "kim traynor",
+      "license": "CC-BY-SA-2.0",
+      "file": "110014681.jpg",
+      "sha256": "1911e15a565b9e3a68b4e8c2bbc5da6982beb56a0fc169d75a183dfa4f6bfa0e"
+    }
+  },
+  {
+    "name": "Abbey Strand west",
+    "id": 83787476,
+    "edge": 1,
+    "finish": "lime",
+    "rows": [
+      [0.08, 0.19, 0.39, 0.53, 0.72, 0.9],
+      [0.08, 0.19, 0.39, 0.53, 0.72, 0.9]
+    ],
+    "reference": {
+      "page": "https://commons.wikimedia.org/wiki/File:Abbey_Strand_buildings_-_geograph.org.uk_-_2619071.jpg",
+      "author": "kim traynor",
+      "license": "CC-BY-SA-2.0",
+      "file": "110014681.jpg",
+      "sha256": "1911e15a565b9e3a68b4e8c2bbc5da6982beb56a0fc169d75a183dfa4f6bfa0e"
+    }
+  },
+  {
+    "name": "Museum of Edinburgh",
+    "id": 518134772,
+    "edge": 33,
+    "finish": "huntly",
+    "rows": [
+      [0.09, 0.21, 0.37, 0.52, 0.67, 0.86],
+      [0.07, 0.18, 0.3, 0.37, 0.47, 0.6, 0.69, 0.78, 0.89]
+    ],
+    "reference": {
+      "page": "https://commons.wikimedia.org/wiki/File:Huntly_House_Museum,_Canongate_-_geograph.org.uk_-_2150895.jpg",
+      "author": "kim traynor",
+      "license": "CC-BY-SA-2.0",
+      "file": "106492080.jpg",
+      "sha256": "11d218d00c3c2a9f21be621a4702ec1b3a2b13b96a69adb7a1a91bed942444d9"
+    }
+  },
+  {
+    "name": "Tolbooth Tavern",
+    "id": 141910006,
+    "edge": 5,
+    "finish": "stone",
+    "rows": [
+      [0.32, 0.7],
+      [0.32, 0.7]
+    ],
+    "reference": {
+      "page": "https://commons.wikimedia.org/wiki/File:Tolbooth_Tavern_-_geograph.org.uk_-_2335545.jpg",
+      "author": "N Chadwick",
+      "license": "CC-BY-SA-2.0",
+      "file": "107564135.jpg",
+      "sha256": "0b9020d00285e7d3fffe72b91156dbe4573da50125150cf03798d8a43d57e71f"
+    }
+  },
+  {
+    "name": "Old Moray House",
+    "id": 83938720,
+    "edge": 15,
+    "finish": "balcony",
+    "rows": [[0.31, 0.39, 0.47, 0.56, 0.66, 0.74, 0.83, 0.91]],
+    "reference": {
+      "page": "https://commons.wikimedia.org/wiki/File:Moray_House,_Canongate_-_geograph.org.uk_-_1343565.jpg",
+      "author": "kim traynor",
+      "license": "CC-BY-SA-2.0",
+      "file": "14077553.jpg",
+      "sha256": "054d7ec43740b361698c91ec4c2c76a6ed0da95d2246ce1113f56c1f4c96645b"
+    }
+  },
+  {
+    "name": "John Knox House",
+    "id": 587781716,
+    "edge": 7,
+    "finish": "timber",
+    "rows": [
+      [0.1, 0.38, 0.58, 0.8],
+      [0.1, 0.38, 0.58, 0.8]
+    ],
+    "reference": {
+      "page": "https://commons.wikimedia.org/wiki/File:John_Knox_House,_The_Royal_Mile_-_geograph.org.uk_-_2299174.jpg",
+      "author": "N Chadwick",
+      "license": "CC-BY-SA-2.0",
+      "file": "107337669.jpg",
+      "sha256": "8419d1c0093612c58e2fcc6508955c7c052e64a952e5f5ea3ee3443eb312b774"
+    }
+  },
+  {
+    "name": "Gladstone’s Land",
+    "id": 86734488,
+    "edge": 1,
+    "finish": "arcade",
+    "rows": [
+      [0.19, 0.52, 0.79],
+      [0.19, 0.52, 0.79],
+      [0.19, 0.52, 0.79],
+      [0.19, 0.52, 0.79]
+    ],
+    "reference": {
+      "page": "https://commons.wikimedia.org/wiki/File:Gladstone%27s_Land_-_geograph.org.uk_-_977997.jpg",
+      "author": "Steve M",
+      "license": "CC-BY-SA-2.0",
+      "file": "13669488.jpg",
+      "sha256": "e6714caca57ee93e49e4b3536abffbdcbcb7c713b37b04c11055ff3618a649d7"
+    }
+  }
+]

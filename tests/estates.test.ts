@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
-import { decode, type Tile } from '../src/map/city/data.ts';
-import { fittedHeight, gradePatch, prepareGrade } from '../src/map/city/grades.ts';
-import { bounds, patchAt, rasterWindow } from '../src/map/grid.ts';
+import { decode, type Tile } from '../cities/edinburgh/data.ts';
+import { fittedHeight, gradePatch, prepareGrade } from '../cities/edinburgh/grades.ts';
+import { bounds, patchAt, rasterWindow } from '../cities/edinburgh/grid.ts';
 
 await test('The grade fades to the original ground and keeps the terrain samples for Measure', () => {
   const patch = patchAt('dtm', 36, 10, 5)!;

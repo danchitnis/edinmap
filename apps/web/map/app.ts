@@ -1,0 +1,618 @@
+import { city as region } from '#city/index.ts';
+import { MathUtils, PerspectiveCamera, Scene, Vector3, WebGLRenderer } from 'three';
+import { MapControls } from 'three/addons/controls/MapControls.js';
+import { openingView } from '#city/view.ts';
+import { gestures } from './gestures.ts';
+import { createPhotos } from './photos.ts';
+import { createMosaic } from './vhr.ts';
+import { inspector } from './inspector.ts';
+import type { Point } from './slope.ts';
+import type { Layer } from '#city/grid.ts';
+import { createStream } from './stream.ts';
+import { addWater, waterSample } from './water.ts';
+import { bridgeFloor } from '#city/dean.ts';
+import { transport } from './city/transport.ts';
+import { crossingAt, roadFloor } from '#city/forth.ts';
+import { cityLayer } from './city/layer.ts';
+import { walkingView, phoneView } from './city/visibility.ts';
+import { walker } from '../../../modes/walking/walk.ts';
+import { walking, exaggeration, pivot, slopes, satellite, photoMix } from './terrain.ts';
+
+function element<T extends Element = HTMLElement>(selector: string) {
+  const found = document.querySelector<T>(selector);
+  if (!found) throw new Error('Missing element ' + selector);
+  return found;
+}
+
+export function start() {
+  const canvas = element<HTMLCanvasElement>('canvas');
+  const dialog = element<HTMLDialogElement>('dialog');
+  element('#about').onclick = () => dialog.showModal();
+  element('#close').onclick = () => dialog.close();
+  const fullscreen = element('#fullscreen');
+  if (!document.fullscreenEnabled) fullscreen.hidden = true;
+  fullscreen.onclick = () => {
+    const action = document.fullscreenElement
+      ? document.exitFullscreen()
+      : document.documentElement.requestFullscreen();
+    void action.catch(() => {
+      fullscreen.hidden = true;
+    });
+  };
+  document.onfullscreenchange = () => {
+    const label = document.fullscreenElement ? 'Exit full screen' : 'Full screen';
+    fullscreen.title = label;
+    fullscreen.setAttribute('aria-label', label);
+    element('#fullscreen use').setAttribute(
+      'href',
+      document.fullscreenElement ? '#i-exit' : '#i-full',
+    );
+  };
+  const message = element('#message');
+  const spinner = element('.spinner');
+  const progress = element('#status');
+  const retry = element('#retry');
+  const spacing = element('#spacing');
+  const context = canvas.getContext('webgl2', { antialias: true, alpha: true });
+  if (!context) {
+    message.textContent =
+      'This map needs WebGL 2. Enable hardware acceleration or try another browser.';
+    spinner.hidden = true;
+    spacing.textContent = 'WebGL unavailable';
+    return;
+  }
+  const renderer = new WebGLRenderer({ canvas, context, alpha: true, antialias: true });
+  const camera = new PerspectiveCamera(32, 1, 2, 160000);
+  const scene = new Scene();
+  const controls = new MapControls(camera, canvas);
+  const maxTilt = 1.25;
+  controls.maxPolarAngle = maxTilt;
+  controls.minDistance = 24;
+  const photos = createPhotos(refresh);
+  const mosaic = createMosaic(refresh);
+  controls.listenToKeyEvents(canvas);
+  let layer: Layer = 'dtm';
+  let scheduled = false;
+  let moving = false;
+  let settle = 0;
+  let atHome = true;
+  let tween = 0;
+  let requestedZoom: number | undefined;
+  function stopFlight() {
+    cancelAnimationFrame(tween);
+    requestedZoom = undefined;
+  }
+  const compass = element('#compass');
+  let loadingTerrain = false;
+  const stream = createStream(scene, refresh, (state) => {
+    loadingTerrain = state.loading;
+    progress.hidden = !state.failed && !state.loading;
+    progress.classList.toggle('partial', state.visible);
+    spinner.hidden = state.failed;
+    retry.hidden = !state.failed;
+    message.textContent = state.failed
+      ? state.visible
+        ? 'Some data unavailable'
+        : 'Could not load LiDAR'
+      : state.visible
+        ? 'Loading detail'
+        : layer === 'dtm'
+          ? 'Loading terrain'
+          : 'Loading surface';
+    spacing.textContent = state.visible
+      ? 16 / 2 ** state.depth + ' m grid'
+      : state.failed
+        ? 'Offline'
+        : 'Connecting';
+  });
+  retry.onclick = stream.retry;
+
+  let streetsLayer: ReturnType<typeof import('./streets').streets> | undefined;
+  const streetsButton = element('#streets');
+  const streetNotice = element('#street-notice');
+  async function toggleStreets(enabled: boolean) {
+    streetsButton.setAttribute('aria-pressed', String(enabled));
+    streetNotice.hidden = true;
+    try {
+      if (enabled && !streetsLayer) {
+        const { streets } = await import('./streets');
+        streetsLayer ??= streets(refresh);
+      }
+      const active = streetsButton.getAttribute('aria-pressed') === 'true';
+      streetsLayer?.enable(active);
+    } catch {
+      streetNotice.hidden = !enabled;
+    }
+  }
+  streetsButton.onclick = () => {
+    void toggleStreets(streetsButton.getAttribute('aria-pressed') !== 'true');
+  };
+  streetNotice.onclick = () => {
+    void toggleStreets(true);
+  };
+
+  const ruler = inspector(refresh);
+  let measuring = false;
+  const main = element('main');
+  const tool = element('#measure-tool');
+  const panel = element('#layer-panel');
+  const layers = element('#layers');
+  function showPanel(open: boolean) {
+    layers.setAttribute('aria-expanded', String(open));
+    panel.hidden = !open;
+    refresh();
+  }
+  layers.onclick = () => showPanel(!!panel.hidden);
+  element('#close-layers').onclick = () => {
+    showPanel(false);
+    layers.focus();
+  };
+  document.addEventListener('pointerdown', (e) => {
+    if (e.target !== canvas) cancelTap();
+    if (
+      e.target instanceof Node &&
+      !panel.hidden &&
+      !panel.contains(e.target) &&
+      !layers.contains(e.target)
+    )
+      showPanel(false);
+  });
+  function setMeasuring(enabled: boolean) {
+    cancelTap();
+    measuring = enabled;
+    main.toggleAttribute('data-measuring', enabled);
+    tool.setAttribute('aria-pressed', String(enabled));
+    element('#measure-tool span').textContent = enabled ? 'Done' : 'Measure';
+    element('#measure-tool use').setAttribute('href', enabled ? '#i-check' : '#i-ruler');
+    ruler.clear();
+  }
+
+  function refresh() {
+    if (scheduled) return;
+    scheduled = true;
+    requestAnimationFrame(draw);
+  }
+
+  void addWater(scene, refresh, exaggeration, pivot, walking).catch((error: unknown) =>
+    console.warn(error),
+  );
+  const network = transport(scene, refresh);
+  function focusGround(x: number, z: number) {
+    for (const id of city.grades.cells.keys()) {
+      const height = bridgeFloor(id, x, z);
+      if (height !== undefined) return height;
+    }
+    const bridge = crossingAt(x, z);
+    if (bridge) return bridge.height(bridge.along(x, z));
+    const sample = waterSample(x, z);
+    if (sample >= 208) return 0;
+    return z < region.grid.north ? sample : stream.ground(x, z);
+  }
+  const city = cityLayer(scene, refresh, element('#city-notice'));
+  const walk = walker({
+    camera,
+    controls,
+    canvas,
+    city,
+    ground: stream.ground,
+    resize,
+    refresh,
+    prepare() {
+      atHome = false;
+      stopFlight();
+      cancelTap();
+      showPanel(false);
+      buildings.setAttribute('aria-pressed', 'true');
+      renderer.setClearColor(0xbfcfd7, 0);
+    },
+    restore() {
+      buildings.setAttribute('aria-pressed', String(layer === 'dsm'));
+      renderer.setClearColor(0, 0);
+      renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    },
+  });
+  let slow = 0,
+    lastDraw = 0;
+  function draw() {
+    scheduled = false;
+    // During review the JPEG replaces the live frame entirely.
+    if (walk.phone.frozen()) return;
+    const phone = walk.phone.active();
+    phoneView.value = phone;
+    // Apply look/slider changes before deciding which distant cells are visible.
+    if (walking.value && walk.ready()) walk.frame(true);
+    const target = controls.target;
+    pivot.value = target.y;
+    camera.updateMatrixWorld();
+    const inWalk = walking.value;
+    const enabled = layer === 'dsm' || inWalk;
+    const now = performance.now();
+    if (inWalk) {
+      const elapsed = now - lastDraw;
+      if (elapsed > 38 && elapsed < 150) slow = Math.min(30, slow + 1);
+      else if (elapsed < 22) slow = Math.max(0, slow - 0.2);
+      const ratio = Math.min(devicePixelRatio, slow > 12 ? 1 : innerWidth < 750 ? 1.35 : 1.6);
+      if (renderer.getPixelRatio() !== ratio) renderer.setPixelRatio(ratio);
+    }
+    lastDraw = now;
+    const lens = phone ? walkingView(camera) : undefined;
+    network(target.x, target.z, inWalk ? 1 : controls.getDistance(), enabled, inWalk, lens);
+    const cityReady = city.update(
+      target.x,
+      target.z,
+      inWalk ? 1 : controls.getDistance(),
+      enabled,
+      inWalk,
+      innerWidth < 750 || slow > 12,
+      camera,
+      lens,
+    );
+    if (main.hasAttribute('data-city') !== enabled) main.toggleAttribute('data-city', enabled);
+    const ready = stream.update(
+      layer,
+      camera,
+      canvas.clientHeight,
+      moving,
+      target,
+      phone ? [] : ruler.patches,
+      city.grades,
+      lens,
+    );
+    const ground = focusGround(target.x, target.z);
+    // Refine the orbit pivot when a more detailed bare-earth patch arrives.
+    if (!inWalk && ground !== undefined && controls.getDistance() < 5000) {
+      camera.position.y += ground - target.y;
+      target.y = ground;
+    }
+    if (inWalk && !walk.ready())
+      walk.frame(
+        cityReady &&
+          (roadFloor(target.x, target.z) !== undefined ||
+            stream.groundCell(target.x, target.z, 5) !== undefined ||
+            progress.hidden === true),
+      );
+    pivot.value = target.y;
+    camera.updateMatrixWorld();
+    const distance = controls.getDistance();
+    photoMix.value = MathUtils.smoothstep(distance, 450, 3600);
+    const aerial = satellite.value && !walking.value;
+    photos(camera, target, aerial, moving);
+    element('#copernicus').hidden = !aerial || photoMix.value === 0;
+    mosaic(
+      target.x,
+      target.z,
+      walking.value ? 0 : distance,
+      aerial || walking.value || layer === 'dsm',
+      moving,
+    );
+    const angle = inWalk ? walk.heading() : controls.getAzimuthalAngle();
+    compass.style.transform = 'rotate(' + angle + 'rad)';
+    if (measuring && !phone) ruler.update(camera, stream.groundCell, stream.ground, ready);
+    if (!inWalk) streetsLayer?.update(camera, controls.target, moving, stream.ground);
+    // The viewfinder owns the only WebGL viewport. For the shutter render
+    // that same projection once at photo resolution, with no UI or border.
+    const capture = phone && walk.phone.captureReady(city.settled() && !loadingTerrain);
+    if (capture) {
+      const w = canvas.clientWidth,
+        h = canvas.clientHeight;
+      const ratio = 2400 / Math.max(w, h);
+      renderer.setDrawingBufferSize(Math.round(w * ratio), Math.round(h * ratio), 1);
+    }
+    renderer.render(scene, camera);
+    if (capture) walk.phone.capture();
+  }
+  function move() {
+    moving = true;
+    clearTimeout(settle);
+    settle = window.setTimeout(() => {
+      moving = false;
+      refresh();
+    }, 160);
+    refresh();
+  }
+
+  function viewOffset() {
+    return Math.min(45, innerHeight * 0.045);
+  }
+
+  // Fit the rotated footprint inside the space between the header and legend.
+  function home() {
+    if (walking.value) walk.leave(true);
+    setFlat(false);
+    stopFlight();
+    const portrait = innerWidth / innerHeight < 0.85;
+    const pitch = MathUtils.clamp(0.89 + (camera.aspect - 1.5) * 0.57, 0.79, 1.19);
+    const direction = new Vector3().setFromSphericalCoords(
+      1,
+      portrait ? 0.44 : pitch,
+      portrait ? -1.55 : -0.27,
+    );
+    controls.target.set(0, 0, 0);
+    const topMargin = Math.min(0.29, (innerWidth <= 750 ? 136 : 104) / innerHeight);
+    const lowerMargin = Math.min(0.32, (innerHeight <= 550 ? 98 : 187) / innerHeight);
+    const offset = viewOffset();
+    camera.setViewOffset(innerWidth, innerHeight, 0, offset, innerWidth, innerHeight);
+    let distance = 5000;
+    for (; distance < 110000; distance *= 1.018) {
+      camera.position.copy(direction).multiplyScalar(distance);
+      camera.lookAt(controls.target);
+      camera.updateMatrixWorld();
+      const fits = [region.grid.west, region.east].every((x) =>
+        [region.top, region.south].every((z) => {
+          const p = new Vector3(x, 0, z).project(camera);
+          return (
+            Math.abs(p.x) < (portrait ? 0.9 : 0.856) &&
+            p.y < 1 - 2 * topMargin &&
+            p.y > 2 * lowerMargin - 1
+          );
+        }),
+      );
+      if (fits) break;
+    }
+    controls.maxDistance = distance * 1.65;
+    controls.update();
+    atHome = true;
+    refresh();
+  }
+  function resize() {
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    const w = canvas.clientWidth,
+      h = canvas.clientHeight;
+    renderer.setSize(w, h, false);
+    camera.setViewOffset(w, h, 0, walk.phone.active() ? 0 : viewOffset(), w, h);
+    camera.updateProjectionMatrix();
+    if (atHome) home();
+    refresh();
+  }
+
+  controls.addEventListener('start', () => {
+    stopFlight();
+    atHome = false;
+  });
+  controls.addEventListener('change', () => {
+    const focus = controls.target;
+    const dx = MathUtils.clamp(focus.x, region.grid.west + 1, region.east - 1) - focus.x;
+    const dz = MathUtils.clamp(focus.z, region.top + 1, region.south - 1) - focus.z;
+    camera.position.x += dx;
+    camera.position.z += dz;
+    focus.x += dx;
+    focus.z += dz;
+    const ground = focusGround(focus.x, focus.z);
+    if (!walking.value && ground !== undefined && controls.getDistance() < 5000) {
+      camera.position.y += ground - focus.y;
+      focus.y = ground;
+    }
+    move();
+  });
+  window.addEventListener('resize', resize);
+
+  function fly(target: Vector3, distance: number, azimuth = controls.getAzimuthalAngle()) {
+    atHome = false;
+    stopFlight();
+    const from = controls.target.clone();
+    const start = performance.now();
+    const initial = controls.getDistance();
+    const polar = controls.getPolarAngle();
+    const theta = controls.getAzimuthalAngle();
+    const duration = matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : 430;
+    function frame(now: number) {
+      const t = MathUtils.smoothstep(now - start, 0, duration);
+      controls.target.lerpVectors(from, target, t);
+      camera.position
+        .setFromSphericalCoords(
+          MathUtils.lerp(initial, distance, t),
+          polar,
+          MathUtils.lerp(theta, azimuth, t),
+        )
+        .add(controls.target);
+      controls.update();
+      if (t < 1) tween = requestAnimationFrame(frame);
+      else requestedZoom = undefined;
+    }
+    tween = requestAnimationFrame(frame);
+  }
+  function zoom(factor: number) {
+    if (walking.value) {
+      if (factor > 1) walk.leave();
+      return;
+    }
+    if (factor < 1 && controls.getDistance() <= 24.1 && !measuring && controls.maxPolarAngle > 0) {
+      walk.enter();
+      return;
+    }
+    const target = controls.target.clone();
+    const h = stream.ground(target.x, target.z);
+    if (h !== undefined) target.y = h;
+    const next = MathUtils.clamp(
+      (requestedZoom ?? controls.getDistance()) * factor,
+      controls.minDistance,
+      controls.maxDistance,
+    );
+    fly(target, next);
+    requestedZoom = next;
+  }
+  element('#in').onclick = () => zoom(0.55);
+  element('#out').onclick = () => zoom(1 / 0.55);
+  element('#home').onclick = home;
+  compass.onclick = () =>
+    walking.value ? walk.north() : fly(controls.target.clone(), controls.getDistance(), 0);
+  window.addEventListener('keydown', (event) => {
+    if (
+      dialog.open ||
+      (event.target instanceof HTMLInputElement && event.key !== 'Escape') ||
+      event.metaKey ||
+      event.ctrlKey
+    )
+      return;
+    if (event.key === 'Escape') {
+      if (!panel.hidden) {
+        showPanel(false);
+        layers.focus();
+      } else if (measuring) {
+        setMeasuring(false);
+        tool.focus();
+      }
+    }
+    if (event.key === 'Home') home();
+    if (event.key === '+' || event.key === '=') zoom(0.55);
+    if (event.key === '-') zoom(1 / 0.55);
+  });
+  const perspective = element('#perspective');
+  let tilt: number = openingView.tilt;
+  function setFlat(flat: boolean) {
+    const label = flat ? '3D' : '2D';
+    perspective.textContent = label;
+    perspective.title = 'Switch to ' + label;
+    perspective.setAttribute('aria-label', perspective.title);
+    controls.maxPolarAngle = flat ? 0 : maxTilt;
+  }
+  perspective.onclick = () => {
+    stopFlight();
+    atHome = false;
+    const flat = controls.maxPolarAngle !== 0;
+    if (flat) tilt = controls.getPolarAngle() > 0.05 ? controls.getPolarAngle() : openingView.tilt;
+    const angle = controls.getAzimuthalAngle();
+    const distance = controls.getDistance();
+    setFlat(flat);
+    camera.position
+      .setFromSphericalCoords(distance, flat ? 0.000001 : tilt, angle)
+      .add(controls.target);
+    controls.update();
+    refresh();
+  };
+  const buildings = element('#buildings');
+  buildings.onclick = () => {
+    layer = layer === 'dtm' ? 'dsm' : 'dtm';
+    buildings.setAttribute('aria-pressed', String(layer === 'dsm'));
+    refresh();
+  };
+  const modes = ['slope-view', 'elevation', 'satellite'];
+  for (const id of modes)
+    element('#' + id).onclick = () => {
+      slopes.value = id === 'slope-view';
+      satellite.value = id === 'satellite';
+      main.toggleAttribute('data-slopes', slopes.value);
+      main.toggleAttribute('data-elevation', id === 'elevation');
+      for (const mode of modes)
+        element('#' + mode).setAttribute('aria-pressed', String(mode === id));
+      refresh();
+    };
+  for (const choice of dialog.querySelectorAll<HTMLButtonElement>('[data-view]')) {
+    choice.onclick = () => {
+      const view = choice.dataset.view!;
+      dialog.close();
+      if (walking.value) walk.leave(true);
+      showPanel(false);
+      if ((layer === 'dsm') !== (view === 'satellite')) buildings.click();
+      element('#' + view).click();
+    };
+  }
+  const slider = element<HTMLInputElement>('#scale');
+  function updateScale() {
+    const scale = slider.valueAsNumber;
+    exaggeration.value = scale;
+    element('output').textContent = scale.toFixed(1) + '×';
+    slider.style.setProperty('--fill', ((scale - 1) * 100) / 9 + '%');
+    refresh();
+  }
+  slider.oninput = updateScale;
+  updateScale();
+  tool.onclick = () => {
+    showPanel(false);
+    setMeasuring(!measuring);
+  };
+  // Find the first crossing of the actual ground along the cursor ray.
+  // Raycasting the Three.js grid directly would intersect its flat CPU vertices.
+  function pickGround(x: number, y: number): Point | undefined {
+    const ray = new Vector3((2 * x) / innerWidth - 1, 1 - (2 * y) / innerHeight, 0.5)
+      .unproject(camera)
+      .sub(camera.position)
+      .normalize();
+    const pos = new Vector3();
+    const difference = (d: number) => {
+      pos.copy(camera.position).addScaledVector(ray, d);
+      const h = stream.ground(pos.x, pos.z);
+      return h === undefined
+        ? undefined
+        : pos.y - pivot.value - (h - pivot.value) * exaggeration.value;
+    };
+    const range = controls.getDistance();
+    let last: number | undefined;
+    for (let i = 0; i <= 600; i++) {
+      const d = (range * i) / 200;
+      const gap = difference(d);
+      if (gap === undefined) {
+        last = undefined;
+        continue;
+      }
+      if (gap > 0) {
+        last = d;
+        continue;
+      }
+      if (last === undefined) continue;
+      let lo: number = last,
+        hi = d;
+      for (let j = 0; j < 12; j++) {
+        const mid = (lo + hi) / 2;
+        if ((difference(mid) ?? 0) > 0) lo = mid;
+        else hi = mid;
+      }
+      return [pos.x, pos.z];
+    }
+    return;
+  }
+  const cancelTap = gestures(canvas, controls, {
+    begin() {
+      atHome = false;
+      stopFlight();
+    },
+    tap(x, y) {
+      if (measuring) ruler.pick(pickGround(x, y));
+    },
+    zoom(x, y, factor) {
+      if (
+        factor < 1 &&
+        controls.getDistance() <= 24.1 &&
+        !measuring &&
+        controls.maxPolarAngle > 0
+      ) {
+        walk.enter();
+        return;
+      }
+      const distance = controls.getDistance();
+      const ratio =
+        MathUtils.clamp(distance * factor, controls.minDistance, controls.maxDistance) / distance;
+      const focus = controls.target;
+      camera.updateMatrixWorld();
+      const point = pickGround(x, y);
+      camera.position.sub(focus).multiplyScalar(ratio);
+      if (point) {
+        focus.x += (point[0] - focus.x) * (1 - ratio);
+        focus.z += (point[1] - focus.z) * (1 - ratio);
+      }
+      camera.position.add(focus);
+      controls.update();
+    },
+  });
+  resize();
+  void toggleStreets(true);
+  if (location.hash !== '#city') {
+    atHome = false;
+    controls.target.set(...openingView.target);
+    let distance: number = openingView.distance;
+    let yaw = 0;
+    if (import.meta.env.PUBLIC_CITY_PILOT === '1' && location.hash.startsWith('#pilot=')) {
+      const [east, north, height, bearing = 0, range = 325] = location.hash
+        .slice(7)
+        .split(',')
+        .map(Number);
+      if (east && north && height !== undefined && Number.isFinite(height)) {
+        controls.target.set(east - region.centre[0], height, region.centre[1] - north);
+        distance = Number.isFinite(range) ? MathUtils.clamp(range, 90, 8500) : 325;
+        if (Number.isFinite(bearing)) yaw = bearing;
+      }
+    }
+    camera.position.setFromSphericalCoords(distance, tilt, yaw).add(controls.target);
+    controls.update();
+  }
+}

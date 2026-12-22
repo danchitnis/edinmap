@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './offline/browser.ts';
 
 test('The info menu switches all three map views', async ({ page }, info) => {
   await page.goto('/');

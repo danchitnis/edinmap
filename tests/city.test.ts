@@ -1,12 +1,12 @@
-import { crossings, terraceEdges } from '../src/map/city/oldTown.ts';
+import { crossings, terraceEdges } from '../cities/edinburgh/oldTown.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, statSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
-import { decode, origin, span, tileAt, markCrossings, type Tile } from '../src/map/city/data.ts';
-import { foliageStyle, roofStyle, flatRoofStyle, timberStyle } from '../src/map/city/geometry.ts';
-import { floorAt, obstacles } from '../src/map/city/collision.ts';
-import { geometry } from '../src/map/city/mesh.ts';
+import { decode, origin, span, tileAt, markCrossings, type Tile } from '../cities/edinburgh/data.ts';
+import { foliageStyle, roofStyle, flatRoofStyle, timberStyle } from '../shared/geometry.ts';
+import { floorAt, obstacles } from '../cities/edinburgh/collision.ts';
+import { geometry } from '../cities/edinburgh/mesh.ts';
 
 function cell(data: Tile) {
   return { data, near: obstacles(data) };

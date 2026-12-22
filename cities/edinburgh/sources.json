@@ -1,0 +1,80 @@
+[
+  {
+    "source": "Scottish Government Phase 5",
+    "prefix": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/phase-5/",
+    "license": "OGL-UK-3.0",
+    "outputs": [
+      "ground",
+      "survey-derived buildings",
+      "grades"
+    ],
+    "credit": "Scottish Government, SEPA and Fugro",
+    "conditions": "Retain Crown notices, attribution and OGL link. Identify modifications.",
+    "processing": "derived-data",
+    "allowSourceInPack": false,
+    "records": 373,
+    "attribution": "Scottish Government, SEPA and Fugro"
+  },
+  {
+    "source": "Edinburgh Council roads and markings",
+    "prefix": "https://edinburghcouncilmaps.info/arcgis/rest/services/",
+    "license": "OGL-UK-3.0",
+    "outputs": [
+      "streets",
+      "road markings",
+      "tramlines"
+    ],
+    "credit": "City of Edinburgh Council and Ordnance Survey",
+    "conditions": "Retain council and OS notices and OGL link. Identify modifications.",
+    "processing": "derived-data",
+    "allowSourceInPack": false,
+    "records": 4,
+    "attribution": "Copyright City of Edinburgh Council"
+  },
+  {
+    "source": "Edinburgh Council trees",
+    "prefix": "https://services-eu1.arcgis.com/FgpikkYuSUOuITxp/arcgis/rest/services/Trees/",
+    "license": "OGL-UK-3.0",
+    "outputs": [
+      "web trees"
+    ],
+    "credit": "City of Edinburgh Council and Ordnance Survey",
+    "conditions": "Retain council and OS notices and OGL link. Identify modifications.",
+    "processing": "derived-data",
+    "allowSourceInPack": false,
+    "records": 1,
+    "attribution": "Copyright City of Edinburgh Council"
+  },
+  {
+    "source": "WRI Meta canopy height",
+    "prefix": "https://dataforgood-fb-data.s3.amazonaws.com/forests/v2/",
+    "license": "CC-BY-4.0",
+    "outputs": [
+      "web canopy estimates"
+    ],
+    "credit": "WRI and Meta. Source imagery for CHM © 2016 Vantor",
+    "conditions": "Retain attribution, licence link and modifications. Exclude source imagery.",
+    "processing": "derived-data",
+    "allowSourceInPack": false,
+    "records": 4,
+    "attribution": "WRI and Meta"
+  },
+  {
+    "source": "Geofabrik Scotland",
+    "prefix": "https://download.geofabrik.de/europe/united-kingdom/scotland",
+    "license": "ODbL-1.0",
+    "outputs": [
+      "building footprints",
+      "streets",
+      "bridges",
+      "water",
+      "tracks"
+    ],
+    "credit": "© OpenStreetMap contributors",
+    "conditions": "Include the ODbL notice, attribution and machine-readable derivative database.",
+    "processing": "derived-data",
+    "allowSourceInPack": false,
+    "records": 1,
+    "attribution": "OpenStreetMap contributors"
+  }
+]

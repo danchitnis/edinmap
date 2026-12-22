@@ -11,5 +11,5 @@
     "typescript/no-unsafe-argument": "error",
     "typescript/no-unsafe-return": "error"
   },
-  "ignorePatterns": ["dist", ".astro", "test-results"]
+  "ignorePatterns": ["dist", ".astro", "test-results", "apps/desktop/target", ".city-cache", ".review"]
 }

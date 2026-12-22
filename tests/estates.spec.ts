@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './offline/browser.ts';
 
 test('Lochiel Avenue at street level and at true terrain scale', async ({ page }, info) => {
   test.skip(process.env['PUBLIC_CITY_PILOT'] !== '1', 'Requires a pilot build');

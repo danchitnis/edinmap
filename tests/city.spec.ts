@@ -1,10 +1,10 @@
-import { test, expect } from '@playwright/test';
+import { newPage, test, expect } from './offline/browser.ts';
 
 for (const touch of [false, true]) {
   test(
     'Walk and return to the map ' + (touch ? 'on touch' : 'on desktop'),
     async ({ browser }, info) => {
-      const page = await browser.newPage({
+      const page = await newPage(browser, {
         viewport: touch ? { width: 390, height: 844 } : { width: 1280, height: 800 },
         hasTouch: touch,
       });

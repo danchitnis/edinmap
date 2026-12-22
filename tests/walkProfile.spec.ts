@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './offline/browser.ts';
 
 test('Bell’s Brae slows the uphill walk and reverses the gradient on the way back', async ({
   page,

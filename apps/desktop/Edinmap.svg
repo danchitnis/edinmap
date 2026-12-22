@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <title>Edinmap</title>
+  <!-- A raised version of the three map sheets in public/mark.svg. -->
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2=".32" y2="1">
+      <stop stop-color="#235778"/>
+      <stop offset=".52" stop-color="#0a2c4a"/>
+      <stop offset="1" stop-color="#06172e"/>
+    </linearGradient>
+    <linearGradient id="rim" x2="0" y2="1">
+      <stop stop-color="#8bbed3"/>
+      <stop offset=".36" stop-color="#2d6081"/>
+      <stop offset="1" stop-color="#041122"/>
+    </linearGradient>
+    <linearGradient id="water" x1="0" y1="0" x2=".84" y2=".8">
+      <stop stop-color="#ecffff"/>
+      <stop offset=".5" stop-color="#85e9ff"/>
+      <stop offset="1" stop-color="#37b4fa"/>
+    </linearGradient>
+    <linearGradient id="sheet" x1="0" y1="0" x2="1" y2="0">
+      <stop stop-color="#3cb5ff"/>
+      <stop offset=".49" stop-color="#7dd3fc"/>
+      <stop offset=".51" stop-color="#349deb"/>
+      <stop offset="1" stop-color="#1875cc"/>
+    </linearGradient>
+    <linearGradient id="pin" x1=".25" y1="0" x2=".75" y2="1">
+      <stop stop-color="#ffbd56"/>
+      <stop offset=".42" stop-color="#ff7537"/>
+      <stop offset="1" stop-color="#ef343d"/>
+    </linearGradient>
+    <linearGradient id="edge" x2="0" y2="1">
+      <stop stop-color="#ffe3ac"/>
+      <stop offset=".56" stop-color="#ff9351"/>
+      <stop offset="1" stop-color="#ff5944"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#sky)" stroke="url(#rim)" stroke-width="6"
+    d="M382 103H642C735 103 788 103 842 139Q921 192 921 333V691Q921 832 842 885C788 921 735 921 642 921H382C289 921 236 921 182 885Q103 832 103 691V333Q103 192 182 139C236 103 289 103 382 103Z"/>
+  <g stroke-linecap="round" stroke-linejoin="round">
+    <path d="M220 673L512 830 804 673" stroke="#021329" stroke-width="64" fill="none"/>
+    <path d="M220 659L512 816 804 659" stroke="url(#sheet)" stroke-width="54" fill="none"/>
+    <path d="M220 577L512 734 804 577" stroke="url(#water)" stroke-width="54" fill="none"/>
+    <path d="M220 507L512 350 804 507 512 664Z" stroke="#1373b7" stroke-width="40" fill="#1373b7"/>
+    <path d="M220 483L512 326 804 483 512 640Z" stroke="url(#water)" stroke-width="40" fill="url(#water)"/>
+    <path d="M220 483L512 326 804 483" stroke="#dcfbff" stroke-width="12" fill="none"/>
+    <path d="M333 432L626 590M690 422L390 584" stroke="#f0ffff" stroke-width="23" opacity=".72" fill="none"/>
+    <ellipse cx="512" cy="500" rx="91" ry="36" fill="#0267ad" opacity=".56"/>
+    <ellipse cx="512" cy="500" rx="53" ry="21" fill="#053968"/>
+    <path d="M517 507C477 473 372 382 372 315A145 145 0 0 1 662 315C662 388 566 476 517 507Z" fill="#052742" opacity=".32" transform="translate(10 11)"/>
+    <path d="M512 504C478 474 366 380 366 309A146 146 0 0 1 658 309C658 380 546 474 512 504Z" fill="url(#pin)" stroke="url(#edge)" stroke-width="9"/>
+    <circle cx="512" cy="309" r="65" fill="#d44739"/>
+    <circle cx="512" cy="315" r="61" fill="#fff9e9"/>
+  </g>
+</svg>

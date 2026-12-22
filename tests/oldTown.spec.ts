@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './offline/browser.ts';
 test.skip(process.env['PUBLIC_CITY_PILOT'] !== '1', 'Requires a pilot build');
 const sites = [
   { name: 'Cowgate', location: [325636, 673430, 70, -1.27, 155] },

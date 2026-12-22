@@ -3,11 +3,11 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { Box3, Ray, Vector3 } from 'three';
-import { castleCell, prepareCastle, routes, type Castle } from '../src/map/city/castle.ts';
-import { decode } from '../src/map/city/data.ts';
-import { fittedHeight } from '../src/map/city/grades.ts';
-import { geometry } from '../src/map/city/mesh.ts';
-import { floorAt, obstacles } from '../src/map/city/collision.ts';
+import { castleCell, prepareCastle, routes, type Castle } from '../cities/edinburgh/castle.ts';
+import { decode } from '../cities/edinburgh/data.ts';
+import { fittedHeight } from '../cities/edinburgh/grades.ts';
+import { geometry } from '../cities/edinburgh/mesh.ts';
+import { floorAt, obstacles } from '../cities/edinburgh/collision.ts';
 
 const base = 'public/city/v1/';
 const castle = JSON.parse(gunzipSync(readFileSync(base + 'castle.dat')).toString()) as Castle;

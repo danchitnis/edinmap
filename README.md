@@ -2,6 +2,8 @@
 
 Explore Edinburgh in 3D from the airport to Dalkeith. The map opens over Waverley with street names on a slope heatmap. Terrain starts at 3× height to make slopes easier to see. Measurements use true heights.
 
+The [native desktop viewer](docs/desktop.md) opens offline on macOS in the 3D buildings map. Search for a street or click to centre the map, then select Walk or Drone. The web map starts in Slope. After installing the matching city pack, run `tools/local-app.sh` once to build it. Double-click **Edinmap.app** in the repository root or run `open Edinmap.app` to launch it. The controls below describe the web app.
+
 ## Move around
 
 - Drag to pan. Scroll, pinch, double-click or double-tap to zoom.
@@ -50,13 +52,22 @@ Readings use the 50 cm ground grid at true scale. Longer profiles use a coarser 
 <details>
 <summary>For developers</summary>
 
+The web client is in `apps/web`, the Rust client in `apps/desktop` and city-neutral grid, cache, tile decoding, surface queries, geometry and manifest code in `shared`. TypeScript and Rust share data and walking fixtures. No WebAssembly build is required.
+
+To add a city, create a sibling of `cities/edinburgh` with its survey definition, credits, overrides, views, sources and generator. Select it through the `#city/*` import mapping and connect the matching asset commands and pack recipe. Edinburgh is the only implemented city. The web renderer still expects the Edinburgh module interfaces and survey layout. Test with `npm run test:fixtures` before loading full data.
+
+Add movement variants and device mappings under `modes/<mode>`. The browser adapter sends normalized input to walking. The native event loop sends direction and lift to the Rust mode modules. Add tests for releases, focus loss and held inputs during a switch. Cycling and driving are reserved for later development.
+
 With Node 24 or 26 and npm, run `npm ci`. The generated city files are excluded from Git. Choose one setup command before starting the map.
 
 - Run `npm run city:generate` to build from public data with Python 3.14, curl and about 35 GB of free space.
-- Run `npm run city:download -- https://your-map-host` to restore a matching release. Replace the example URL with the deployed site's origin.
+- Run `npm run city:download -- /path/to/v1` from an extracted web database or `npm run city:download -- https://your-map-host` to restore a matching release. Replace the example URL with the deployed site's origin.
 
-Run `npm run dev` and open the URL Astro prints. See the [rebuild guide](docs/city.md#rebuild-the-assets) for source refreshes and CI setup.
+Run `npm run dev` and open the URL Astro prints. See the [rebuild guide](docs/city.md#rebuild-the-assets) for source refreshes and asset setup.
 
+- `npm run ci:offline -- fixtures` runs local web and Rust checks on macOS after installing dependencies, including Cargo dependencies, rustfmt and Clippy. It needs no city files.
+- `npm run ci:offline` adds reconstruction, local survey, browser and [desktop pack checks](docs/desktop.md). Prepare the matching web files, Python environment, all 383 cached source files including the local LiDAR survey, Chrome and the desktop pack first. Set `CITY_PACK` to override `.review/edinburgh`.
+- `npm run ci:offline -- browser tests/map.spec.ts` runs selected Chrome checks. Offline CI permits loopback and blocks external connections. Browser tests use local LiDAR, synthetic street and RGB responses and the release cells. Live source checks are separate.
 - `npm run check` checks types, lints, tests and builds the site.
 - `npm run test:survey` checks live LiDAR readings.
 - `npm run test:e2e` tests the map in Chrome.

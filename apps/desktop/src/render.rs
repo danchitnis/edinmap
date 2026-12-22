@@ -1,0 +1,674 @@
+mod shadows;
+use crate::city::{City, Tile};
+use crate::streets;
+use anyhow::{Context, Result};
+use glam::{Mat4, Vec2, Vec3};
+use std::collections::HashMap;
+use wgpu::{self as w, util::DeviceExt};
+const COLOR: w::TextureFormat = w::TextureFormat::Rgba8Unorm;
+const DISPLAY: w::TextureFormat = w::TextureFormat::Rgba8UnormSrgb;
+const DEPTH: w::TextureFormat = w::TextureFormat::Depth32Float;
+
+pub struct Frame {
+    pub color: w::Texture,
+    view: w::TextureView,
+    pub display: w::TextureView,
+    depth: w::TextureView,
+    pub size: [u32; 2],
+}
+impl Frame {
+    pub fn new(device: &w::Device, size: [u32; 2]) -> Self {
+        let create = |format, usage| {
+            device.create_texture(&w::TextureDescriptor {
+                label: None,
+                size: w::Extent3d {
+                    width: size[0],
+                    height: size[1],
+                    depth_or_array_layers: 1,
+                },
+                mip_level_count: 1,
+                sample_count: 1,
+                dimension: w::TextureDimension::D2,
+                format,
+                usage: w::TextureUsages::RENDER_ATTACHMENT | usage,
+                view_formats: if format == COLOR { &[DISPLAY] } else { &[] },
+            })
+        };
+        let color = create(
+            COLOR,
+            w::TextureUsages::TEXTURE_BINDING | w::TextureUsages::COPY_SRC,
+        );
+        let view = color.create_view(&Default::default());
+        let depth = create(DEPTH, w::TextureUsages::empty()).create_view(&Default::default());
+        Self {
+            // Scene shaders already output display-encoded RGB, just like the
+            // web map. Let the GPU decode it for egui's linear texture input.
+            // Its final pass then applies the display transfer exactly once.
+            display: color.create_view(&w::TextureViewDescriptor {
+                format: Some(DISPLAY),
+                ..Default::default()
+            }),
+            color,
+            view,
+            depth,
+            size,
+        }
+    }
+}
+struct Mesh {
+    vertices: w::Buffer,
+    count: u32,
+    indices: Option<(w::Buffer, u32)>,
+    map: w::BindGroup,
+    bytes: usize,
+}
+struct DistantMesh {
+    id: i32,
+    centre: Vec3,
+    extents: Vec3,
+    vertices: w::Buffer,
+    indices: w::Buffer,
+    count: u32,
+}
+
+struct Frustum {
+    planes: [glam::Vec4; 4],
+    range: f32,
+}
+impl Frustum {
+    fn new(matrix: Mat4, range: f32) -> Self {
+        let t = matrix.transpose();
+        Self {
+            planes: [
+                t.w_axis + t.x_axis,
+                t.w_axis - t.x_axis,
+                t.w_axis + t.y_axis,
+                t.w_axis - t.y_axis,
+            ],
+            range,
+        }
+    }
+    fn visible(&self, delta: Vec3, extents: Vec3) -> bool {
+        let nearest = (delta.abs() - extents).max(Vec3::ZERO);
+        nearest.x * nearest.x + nearest.z * nearest.z <= self.range * self.range
+            && self.planes.iter().all(|plane| {
+                plane.truncate().dot(delta) + plane.w + plane.truncate().abs().dot(extents) >= 0.
+            })
+    }
+}
+pub struct Renderer {
+    pub device: w::Device,
+    pub queue: w::Queue,
+    pub gpu: String,
+    pub map: [f32; 4],
+    map_area: [f32; 4],
+    network_bytes: usize,
+    pipeline: w::RenderPipeline,
+    distant_pipeline: w::RenderPipeline,
+    distant_scene: w::BindGroup,
+    horizon: Vec<DistantMesh>,
+    horizon_bytes: usize,
+    camera: w::Buffer,
+    scene: w::BindGroup,
+    pub shadows_on: bool,
+    shadows: shadows::Shadows,
+    paint: w::Texture,
+    paint_group: w::BindGroup,
+    paint_area: [f32; 4],
+    sampler: w::Sampler,
+    meshes: HashMap<i32, Mesh>,
+    portals: Vec<[f32; 4]>,
+    centres: HashMap<i32, Vec2>,
+    span: f32,
+}
+#[repr(C)]
+#[derive(Copy, Clone, bytemuck::Pod, bytemuck::Zeroable)]
+struct Vertex {
+    xyz: [f32; 3],
+    color: u32,
+    uv: [f32; 2],
+}
+
+impl Renderer {
+    pub async fn new(adapter: &w::Adapter, city: &City) -> Result<Self> {
+        let (device, queue) = adapter
+            .request_device(&w::DeviceDescriptor::default(), None)
+            .await?;
+        let shader = device.create_shader_module(w::include_wgsl!("scene.wgsl"));
+        let near_attrs = w::vertex_attr_array![0=>Float32x3,1=>Uint32,2=>Float32x2];
+        let far_attrs = w::vertex_attr_array![0=>Float32x3,1=>Uint32];
+        let make_pipeline = |far: bool| {
+            device.create_render_pipeline(&w::RenderPipelineDescriptor {
+                label: Some(if far { "Horizon" } else { "Street scene" }),
+                layout: None,
+                vertex: w::VertexState {
+                    module: &shader,
+                    entry_point: Some(if far { "distant" } else { "vertex" }),
+                    compilation_options: Default::default(),
+                    buffers: &[w::VertexBufferLayout {
+                        array_stride: if far { 16 } else { 24 },
+                        step_mode: w::VertexStepMode::Vertex,
+                        attributes: if far { &far_attrs } else { &near_attrs },
+                    }],
+                },
+                primitive: Default::default(),
+                depth_stencil: Some(w::DepthStencilState {
+                    format: DEPTH,
+                    depth_write_enabled: true,
+                    depth_compare: w::CompareFunction::Greater,
+                    stencil: Default::default(),
+                    bias: Default::default(),
+                }),
+                multisample: Default::default(),
+                fragment: Some(w::FragmentState {
+                    module: &shader,
+                    entry_point: Some(if far { "distant_fragment" } else { "fragment" }),
+                    compilation_options: Default::default(),
+                    targets: &[Some(COLOR.into())],
+                }),
+                multiview: None,
+                cache: None,
+            })
+        };
+        let camera = device.create_buffer(&w::BufferDescriptor {
+            label: None,
+            size: 464,
+            usage: w::BufferUsages::UNIFORM | w::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
+        let pipeline = make_pipeline(false);
+        let distant_pipeline = make_pipeline(true);
+        let (min, max) = city.bounds();
+        let ([width, height], pixels) = city
+            .atlas
+            .as_ref()
+            .map(|a| (city.network_size(), a.network.as_slice()))
+            .unwrap_or(([1, 1], &[0]));
+        let network = device
+            .create_texture_with_data(
+                &queue,
+                &w::TextureDescriptor {
+                    label: Some("Map roads and rails"),
+                    dimension: w::TextureDimension::D2,
+                    size: w::Extent3d {
+                        width,
+                        height,
+                        depth_or_array_layers: 1,
+                    },
+                    mip_level_count: 1,
+                    sample_count: 1,
+                    format: w::TextureFormat::R8Unorm,
+                    usage: w::TextureUsages::TEXTURE_BINDING,
+                    view_formats: &[],
+                },
+                w::util::TextureDataOrder::LayerMajor,
+                pixels,
+            )
+            .create_view(&Default::default());
+        let bind_camera = |pipeline: &w::RenderPipeline| {
+            device.create_bind_group(&w::BindGroupDescriptor {
+                label: None,
+                layout: &pipeline.get_bind_group_layout(0),
+                entries: &[
+                    w::BindGroupEntry {
+                        binding: 0,
+                        resource: camera.as_entire_binding(),
+                    },
+                    w::BindGroupEntry {
+                        binding: 1,
+                        resource: w::BindingResource::TextureView(&network),
+                    },
+                ],
+            })
+        };
+        let scene = bind_camera(&pipeline);
+        let distant_scene = bind_camera(&distant_pipeline);
+        let paint = device.create_texture(&w::TextureDescriptor {
+            label: Some("Street markings"),
+            size: w::Extent3d {
+                width: streets::SIDE,
+                height: streets::SIDE,
+                depth_or_array_layers: 1,
+            },
+            dimension: w::TextureDimension::D2,
+            mip_level_count: 1,
+            sample_count: 1,
+            format: COLOR,
+            usage: w::TextureUsages::TEXTURE_BINDING | w::TextureUsages::COPY_DST,
+            view_formats: &[],
+        });
+        let shadows = shadows::Shadows::new(&device, &shader, &camera);
+        let paint_group = device.create_bind_group(&w::BindGroupDescriptor {
+            label: None,
+            layout: &pipeline.get_bind_group_layout(2),
+            entries: &[
+                w::BindGroupEntry {
+                    binding: 0,
+                    resource: w::BindingResource::TextureView(
+                        &paint.create_view(&Default::default()),
+                    ),
+                },
+                w::BindGroupEntry {
+                    binding: 1,
+                    resource: w::BindingResource::TextureView(&shadows.view),
+                },
+                w::BindGroupEntry {
+                    binding: 2,
+                    resource: w::BindingResource::Sampler(&shadows.sampler),
+                },
+            ],
+        });
+        let mut horizon = Vec::new();
+        let mut horizon_bytes = 0;
+        city.visit_horizon(|id, v, i| {
+            let buffer = |contents: &[u8], usage| {
+                device.create_buffer_init(&w::util::BufferInitDescriptor {
+                    label: None,
+                    contents,
+                    usage,
+                })
+            };
+            let mut min = Vec3::splat(f32::INFINITY);
+            let mut max = -min;
+            for xyz in v.as_chunks::<16>().0 {
+                let p = Vec3::from_array(bytemuck::pod_read_unaligned(&xyz[..12]));
+                min = min.min(p);
+                max = max.max(p);
+            }
+            horizon_bytes += v.len() + i.len();
+            horizon.push(DistantMesh {
+                id,
+                centre: (min + max) * 0.5,
+                extents: (max - min) * 0.5,
+                vertices: buffer(v, w::BufferUsages::VERTEX),
+                indices: buffer(i, w::BufferUsages::INDEX),
+                count: (i.len() / 4) as u32,
+            });
+        })?;
+        let sampler = device.create_sampler(&w::SamplerDescriptor {
+            min_filter: w::FilterMode::Linear,
+            mag_filter: w::FilterMode::Linear,
+            ..Default::default()
+        });
+        let info = adapter.get_info();
+        let mut r = Self {
+            device,
+            queue,
+            gpu: format!("{} · {:?}", info.name, info.backend),
+            pipeline,
+            distant_pipeline,
+            distant_scene,
+            horizon,
+            horizon_bytes,
+            network_bytes: pixels.len(),
+            map: [0., 1., 0., 1.],
+            map_area: [min.x, min.y, max.x - min.x, max.y - min.y],
+            camera,
+            scene,
+            paint,
+            shadows,
+            shadows_on: true,
+            paint_group,
+            paint_area: [0.; 4],
+            sampler,
+            meshes: HashMap::new(),
+            portals: city.cutouts(),
+            centres: HashMap::new(),
+            span: city.grid.span as f32,
+        };
+        anyhow::ensure!(
+            r.portals.len() <= 16,
+            "Too many overlapping street cutouts for format 1"
+        );
+        r.upload(-1, city.bridges()?, &[], &[255; 4], 1);
+        // Sky triangle at far depth. Use the same projection uniform to
+        // keep the horizon fixed as the camera changes pitch.
+        let sky = [[-1., -1.], [3., -1.], [-1., 3.]].map(|uv| Vertex {
+            xyz: [uv[0], uv[1], 0.],
+            color: 102 << 24,
+            uv,
+        });
+        r.upload(-3, bytemuck::cast_slice(&sky).to_vec(), &[], &[255; 4], 1);
+        if city.extension > 0. {
+            let g = &city.grid;
+            let width = g.cols as usize * g.span;
+            let cols = width.div_ceil(12) as u32;
+            let rows = (city.extension / 12.).ceil() as u32;
+            let mut bank = vec![];
+            let mut idx = vec![];
+            for j in 0..=rows {
+                for i in 0..=cols {
+                    let x = g.west + width as f32 * i as f32 / cols as f32;
+                    let z = g.north - city.extension * (1. - j as f32 / rows as f32);
+                    let value = city.water_at(Vec2::new(x, z));
+                    let h = if value < 64 { f32::from(value) } else { 0. };
+                    let color = if value >= 208 { 101 << 24 } else { 0x717d56 };
+                    bank.push(Vertex {
+                        xyz: [x, h, z],
+                        color,
+                        uv: [0.; 2],
+                    });
+                    if i < cols && j < rows {
+                        let a = j * (cols + 1) + i;
+                        idx.extend_from_slice(&[
+                            a,
+                            a + cols + 1,
+                            a + 1,
+                            a + 1,
+                            a + cols + 1,
+                            a + cols + 2,
+                        ]);
+                    }
+                }
+            }
+            r.upload(-2, bytemuck::cast_slice(&bank).to_vec(), &idx, &[255; 4], 1);
+        }
+        Ok(r)
+    }
+    fn upload(&mut self, id: i32, bytes: Vec<u8>, indices: &[u32], rgba: &[u8], width: u32) {
+        let buf = |contents: &[u8], usage| {
+            self.device
+                .create_buffer_init(&w::util::BufferInitDescriptor {
+                    label: None,
+                    contents,
+                    usage,
+                })
+        };
+        let vertices = buf(&bytes, w::BufferUsages::VERTEX);
+        let texture = self.device.create_texture_with_data(
+            &self.queue,
+            &w::TextureDescriptor {
+                label: None,
+                size: w::Extent3d {
+                    width,
+                    height: width,
+                    depth_or_array_layers: 1,
+                },
+                mip_level_count: 1,
+                sample_count: 1,
+                dimension: w::TextureDimension::D2,
+                format: COLOR,
+                usage: w::TextureUsages::TEXTURE_BINDING,
+                view_formats: &[],
+            },
+            w::util::TextureDataOrder::LayerMajor,
+            rgba,
+        );
+        let map = self.device.create_bind_group(&w::BindGroupDescriptor {
+            label: None,
+            layout: &self.pipeline.get_bind_group_layout(1),
+            entries: &[
+                w::BindGroupEntry {
+                    binding: 0,
+                    resource: w::BindingResource::TextureView(
+                        &texture.create_view(&Default::default()),
+                    ),
+                },
+                w::BindGroupEntry {
+                    binding: 1,
+                    resource: w::BindingResource::Sampler(&self.sampler),
+                },
+            ],
+        });
+        let index = (!indices.is_empty()).then(|| {
+            (
+                buf(bytemuck::cast_slice(indices), w::BufferUsages::INDEX),
+                indices.len() as u32,
+            )
+        });
+        let count = indices
+            .iter()
+            .min()
+            .copied()
+            .unwrap_or((bytes.len() / 24) as u32);
+        self.meshes.insert(
+            id,
+            Mesh {
+                vertices,
+                count,
+                indices: index,
+                map,
+                bytes: bytes.len() + rgba.len() + std::mem::size_of_val(indices),
+            },
+        );
+    }
+    pub fn add(&mut self, city: &City, id: i32, t: &mut Tile) {
+        self.centres
+            .insert(id, t.origin + Vec2::splat(self.span * 0.5));
+        self.invalidate_shadow(id);
+        let mut verts = std::mem::take(&mut t.vertices);
+        let offset = (verts.len() / 24) as u32;
+        let n = 250u32;
+        let mut idx = Vec::with_capacity((6 * n * n) as usize);
+        for row in 0..=n {
+            for col in 0..=n {
+                let uv = Vec2::new(col as f32, row as f32) / n as f32;
+                let p = t.origin + uv * t.width as f32 * 0.5;
+                let sea = city.water_at(p) >= 208;
+                let v = Vertex {
+                    xyz: [p.x, if sea { 0. } else { t.height_at(p) }, p.y],
+                    // Ground takes its colour from the street texture. Use
+                    // its spare blue byte for grade in tenths of a percent.
+                    color: if sea {
+                        101 << 24
+                    } else {
+                        (100 << 24) | (t.grade(p) * 10.).round().min(255.) as u32
+                    },
+                    uv: uv.into(),
+                };
+                verts.extend_from_slice(bytemuck::bytes_of(&v));
+                if row < n && col < n {
+                    let a = offset + row * (n + 1) + col;
+                    idx.extend_from_slice(&[a, a + n + 1, a + 1, a + 1, a + n + 1, a + n + 2]);
+                }
+            }
+        }
+        self.upload(
+            id,
+            verts,
+            &idx,
+            &std::mem::take(&mut t.texture),
+            t.width as u32,
+        );
+    }
+    pub fn retain(&mut self, tiles: &HashMap<i32, Tile>) {
+        if self.centres.keys().any(|id| !tiles.contains_key(id)) {
+            self.shadows.cached = None;
+        }
+        self.centres.retain(|id, _| tiles.contains_key(id));
+        self.meshes
+            .retain(|&id, _| id < 0 || tiles.contains_key(&id));
+    }
+    pub fn paint(&mut self, patch: streets::Patch) {
+        self.queue.write_texture(
+            self.paint.as_image_copy(),
+            &patch.pixels,
+            w::TexelCopyBufferLayout {
+                offset: 0,
+                bytes_per_row: Some(streets::SIDE * 4),
+                rows_per_image: None,
+            },
+            self.paint.size(),
+        );
+        self.paint_area = [patch.centre.x, patch.centre.y, streets::SPAN, 0.];
+    }
+    pub fn memory(&self, frame: &Frame) -> usize {
+        (streets::SIDE * streets::SIDE * 4) as usize
+            + shadows::BYTES
+            + self.network_bytes
+            + self.horizon_bytes
+            + self.meshes.values().map(|m| m.bytes).sum::<usize>()
+            + (frame.size[0] * frame.size[1] * 8) as usize
+    }
+    pub fn draw(
+        &mut self,
+        frame: &Frame,
+        eye: Vec3,
+        dir: Vec3,
+        range: f32,
+        detail: f32,
+        encoder: &mut w::CommandEncoder,
+    ) -> usize {
+        // Reversed floating-point depth keeps centimetre-scale trim distinct
+        // across the view range. Translate before projection in the shader.
+        let matrix = Mat4::perspective_rh(
+            if self.map[0] > 0. {
+                crate::atlas::FOV
+            } else {
+                1.06
+            },
+            frame.size[0] as f32 / frame.size[1] as f32,
+            range * 1.12,
+            0.14,
+        ) * Mat4::look_to_rh(Vec3::ZERO, dir, Vec3::Y);
+        let mut values = [[0f32; 4]; 29];
+        values[27] = self.map;
+        values[28] = self.map_area;
+        values[22] = self.paint_area;
+        values[..4].copy_from_slice(&matrix.to_cols_array_2d());
+        values[4] = eye.extend(range).into();
+        values[5] = [-0.48, 0.76, 0.44, detail];
+        values[6..6 + self.portals.len()].copy_from_slice(&self.portals);
+        // Keep the shadow atlas over the buildings being examined as
+        // the map zooms, instead of following the camera up into the sky.
+        let shadow_centre = if self.map[0] == 1. {
+            eye + dir * ((self.map[2] - eye.y) / dir.y)
+        } else {
+            eye
+        };
+        self.update_shadow(shadow_centre, &mut values, encoder);
+        self.queue
+            .write_buffer(&self.camera, 0, bytemuck::cast_slice(&values));
+        let mut pass = encoder.begin_render_pass(&w::RenderPassDescriptor {
+            label: None,
+            color_attachments: &[Some(w::RenderPassColorAttachment {
+                view: &frame.view,
+                resolve_target: None,
+                ops: w::Operations {
+                    load: w::LoadOp::Clear(w::Color {
+                        r: 0.79,
+                        g: 0.841,
+                        b: 0.86,
+                        a: 1.,
+                    }),
+                    store: w::StoreOp::Store,
+                },
+            })],
+            depth_stencil_attachment: Some(w::RenderPassDepthStencilAttachment {
+                view: &frame.depth,
+                depth_ops: Some(w::Operations {
+                    load: w::LoadOp::Clear(0.),
+                    store: w::StoreOp::Discard,
+                }),
+                stencil_ops: None,
+            }),
+            timestamp_writes: None,
+            occlusion_query_set: None,
+        });
+        let frustum = Frustum::new(matrix, range);
+        pass.set_pipeline(&self.pipeline);
+        pass.set_bind_group(0, &self.scene, &[]);
+        pass.set_bind_group(2, &self.paint_group, &[]);
+        for (id, mesh) in &self.meshes {
+            if let Some(centre) = self.centres.get(id) {
+                let delta = Vec3::new(centre.x, 175., centre.y) - eye;
+                let half = self.span * 0.5 + 120.;
+                if self.map[1] == 1. && !frustum.visible(delta, Vec3::new(half, 430., half)) {
+                    continue;
+                }
+            }
+            pass.set_bind_group(1, &mesh.map, &[]);
+            pass.set_vertex_buffer(0, mesh.vertices.slice(..));
+            if self.map[0] < 2. || *id < 0 {
+                pass.draw(0..mesh.count, 0..1);
+            }
+            if let Some((index, count)) = &mesh.indices {
+                pass.set_index_buffer(index.slice(..), w::IndexFormat::Uint32);
+                pass.draw_indexed(0..*count, 0, 0..1);
+            }
+        }
+        // A cell is represented once. Replace the coarse mesh atomically
+        // when its textured terrain and full building geometry are ready.
+        pass.set_pipeline(&self.distant_pipeline);
+        pass.set_bind_group(0, &self.distant_scene, &[]);
+        let mut drawn = 0;
+        for mesh in &self.horizon {
+            if self.meshes.contains_key(&mesh.id)
+                || !frustum.visible(
+                    mesh.centre - eye,
+                    mesh.extents + Vec3::Y * (self.map[1] - 1.) * 600.,
+                )
+            {
+                continue;
+            }
+            pass.set_vertex_buffer(0, mesh.vertices.slice(..));
+            pass.set_index_buffer(mesh.indices.slice(..), w::IndexFormat::Uint32);
+            pass.draw_indexed(0..mesh.count, 0, 0..1);
+            drawn += 1;
+        }
+        drawn
+    }
+    // Read back an actual off-screen GPU render for repeatable visual checks.
+    pub fn read_rgb(&self, frame: &Frame) -> Result<Vec<u8>> {
+        self.read_texture(&frame.color)
+    }
+    pub fn read_texture(&self, color: &w::Texture) -> Result<Vec<u8>> {
+        let (width, height) = (color.width(), color.height());
+        let row = (width * 4).next_multiple_of(256);
+        let buf = self.device.create_buffer(&w::BufferDescriptor {
+            label: None,
+            size: u64::from(row * height),
+            usage: w::BufferUsages::COPY_DST | w::BufferUsages::MAP_READ,
+            mapped_at_creation: false,
+        });
+        let mut enc = self.device.create_command_encoder(&Default::default());
+        enc.copy_texture_to_buffer(
+            color.as_image_copy(),
+            w::TexelCopyBufferInfo {
+                buffer: &buf,
+                layout: w::TexelCopyBufferLayout {
+                    offset: 0,
+                    bytes_per_row: Some(row),
+                    rows_per_image: None,
+                },
+            },
+            color.size(),
+        );
+        self.queue.submit([enc.finish()]);
+        let (tx, rx) = std::sync::mpsc::channel();
+        buf.slice(..).map_async(w::MapMode::Read, move |result| {
+            let _ = tx.send(result);
+        });
+        self.device.poll(w::Maintain::Wait);
+        rx.recv().context("GPU readback")??;
+        let mut data = Vec::with_capacity((width * height * 3) as usize);
+        for line in buf.slice(..).get_mapped_range().chunks(row as usize) {
+            for p in line[..width as usize * 4].as_chunks::<4>().0 {
+                if matches!(
+                    color.format(),
+                    w::TextureFormat::Bgra8Unorm | w::TextureFormat::Bgra8UnormSrgb
+                ) {
+                    data.extend_from_slice(&[p[2], p[1], p[0]]);
+                } else {
+                    data.extend_from_slice(&p[..3]);
+                }
+            }
+        }
+        Ok(data)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn long_view_keeps_edge_tiles_and_culls_behind() {
+        let view = Frustum::new(Mat4::perspective_rh(1.06, 1.6, 13440., 0.14), 12000.);
+        let extent = Vec3::splat(313.);
+        assert!(view.visible(Vec3::new(0., 0., -12200.), extent));
+        assert!(!view.visible(Vec3::new(0., 0., -12400.), extent));
+        assert!(!view.visible(Vec3::new(0., 0., 800.), extent));
+        assert!(!view.visible(Vec3::new(6000., 0., -2000.), extent));
+        assert!(view.visible(Vec3::ZERO, extent));
+    }
+}

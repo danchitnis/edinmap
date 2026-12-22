@@ -1,10 +1,10 @@
-import { test, expect } from '@playwright/test';
+import { newPage, test, expect } from './offline/browser.ts';
 import { readFile } from 'node:fs/promises';
 
 test.skip(process.env['PUBLIC_CITY_PILOT'] !== '1', 'Requires a pilot build');
 for (const touch of [false, true]) {
   test('Arthur’s Seat camera ' + (touch ? 'portrait' : 'landscape'), async ({ browser }, info) => {
-    const page = await browser.newPage({
+    const page = await newPage(browser, {
       viewport: touch ? { width: 390, height: 844 } : { width: 1440, height: 900 },
       hasTouch: touch,
     });

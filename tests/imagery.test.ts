@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import proj4 from 'proj4';
-import { atlas, blocks, imagePoint } from '../src/map/imagery.ts';
-import { twoFinger } from '../src/map/gestures.ts';
-import { mosaicPoint, mosaicUrl, mosaicView } from '../src/map/vhr.ts';
+import { atlas, blocks, imagePoint } from '../apps/web/map/imagery.ts';
+import { twoFinger } from '../apps/web/map/gestures.ts';
+import { mosaicPoint, mosaicUrl, mosaicView } from '../apps/web/map/vhr.ts';
 
 await test('2 m views use easting then northing and track the full LAEA transform', () => {
   const laea = proj4(

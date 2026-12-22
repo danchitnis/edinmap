@@ -1,10 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { PerspectiveCamera } from 'three';
-import { visibility, walkingView } from '../src/map/city/visibility.ts';
-import { skyline } from '../src/map/city/skyline.ts';
-import { origin, type Tile } from '../src/map/city/data.ts';
-import { Batch } from '../src/map/city/geometry.ts';
+import { visibility, walkingView } from '../apps/web/map/city/visibility.ts';
+import { skyline } from '../cities/edinburgh/skyline.ts';
+import { origin, type Tile } from '../cities/edinburgh/data.ts';
+import { Batch } from '../shared/geometry.ts';
 
 await test('Walking view loads the facing sector up to full fog, including partial tiles', () => {
   const camera = new PerspectiveCamera(71, 1.6, 0.05, 10500);

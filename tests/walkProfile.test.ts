@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { paceFactor, walkProfile } from '../src/map/city/walkProfile.ts';
-import { oldTownFloor, crossings } from '../src/map/city/oldTown.ts';
+import { paceFactor, walkProfile } from '../modes/walking/walkProfile.ts';
+import { oldTownFloor, crossings } from '../cities/edinburgh/oldTown.ts';
 
 const here = { x: 0, y: 20, z: 0 };
 await test('The walking profile centres the walker and measures signed grade along travel', () => {

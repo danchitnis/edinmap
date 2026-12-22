@@ -10,7 +10,7 @@
   },
   "include": [
     ".astro/types.d.ts",
-    "src/**/*",
+    "apps/web/**/*", "cities/**/*.ts", "shared/**/*.ts", "modes/**/*.ts", "tools/**/*.ts",
     "tests/**/*",
     "playwright.config.ts",
     "./.cloudflare/types/index.d.ts"

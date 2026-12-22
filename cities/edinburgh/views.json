@@ -1,0 +1,8 @@
+[
+  {"label":"Old Town","pos":[3405,172,-795],"yaw":-0.38,"pitch":-0.46},
+  {"label":"Castle","aliases":["Edinburgh Castle"],"pos":[2834,192,-942],"yaw":-1.55,"pitch":-0.45},
+  {"label":"Castle façade","pos":[2542,128,-1084],"yaw":2.95,"pitch":-0.07},
+  {"label":"Forth","pos":[-9740,315,-5980],"yaw":-0.14,"pitch":-0.45},
+  {"label":"Gardens railway","aliases":["Princes Street Gardens railway"],"pos":[2578.3,59,-1134.2],"yaw":1.216,"pitch":-0.41},
+  {"label":"South Bridge","pos":[3479.8,74.6,-992.6],"yaw":-0.26,"pitch":0.06,"walk":true}
+]

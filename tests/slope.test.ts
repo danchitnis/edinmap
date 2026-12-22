@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { interpolate, profile, transect, type Point } from '../src/map/slope.ts';
+import { interpolate, profile, transect, type Point } from '../apps/web/map/slope.ts';
 
 await test('measures arbitrary off-road segments in horizontal metres and reverses the grade', () => {
   const a: Point = [13.2, -8.5],

@@ -1,0 +1,44 @@
+#!/bin/bash
+# Local candidate only. Run from the repo root against a fresh output path.
+set -euo pipefail
+out=${1:?Pass a new directory under .review}
+case "$out" in /*) ;; *) out="$PWD/$out" ;; esac
+# Identify a clean revision or a separately prepared local source snapshot.
+# Never label uncommitted changes with the parent commit.
+if [[ ${SOURCE_SHA256:-} =~ ^[a-f0-9]{64}$ ]]; then
+  source_id="source archive sha256 $SOURCE_SHA256"
+else
+  if [[ -n $(git status --porcelain) ]]; then
+    echo 'Use clean source or supply SOURCE_SHA256 for the local source archive.' >&2
+    exit 1
+  fi
+  source_id="git $(git rev-parse --verify HEAD)"
+fi
+mkdir "$out"
+printf '%s\n' "$source_id" > "$out/source.txt"
+export COPYFILE_DISABLE=1
+npm run city:ensure
+npm run city:verify -- .review/edinburgh
+for layer in horizon.bin streets.bin map.bin rails.bin; do
+  test -s ".review/edinburgh/$layer" || { echo "Rebuild the full city pack with $layer" >&2; exit 1; }
+done
+apps/desktop/target/release/edinmap .review/edinburgh --verify
+tar -C .review -cf - edinburgh | split -b 1900m -a 3 - "$out/edinburgh-v1.tar."
+# Explicit manifest allowlist keeps cache files and unrelated local data out.
+node --input-type=module -e 'import {readFileSync} from "node:fs"; for(const file of Object.keys(JSON.parse(readFileSync("public/city/v1/manifest.json"))))console.log("v1/"+file)' > "$out/web-list"
+(cd public/city && tar -cf "$out/web-v1.tar" -T "$out/web-list" credits.txt v1/{manifest,coverage,estates,sources}.json)
+mv "$out/web-list" "$out/database-files.txt"
+cp .review/edinburgh/credits.txt "$out/"
+cp .review/edinburgh/city.json "$out/"
+(
+ cd "$out"
+ files=(*)
+ test "$((${#files[@]} + 2))" -le 1000
+ for file in "${files[@]}"; do
+   size=$(wc -c < "$file")
+   test "$size" -gt 0 && test "$size" -lt 2147483648 || exit 1
+   printf '%s %s\n' "$file" "$size" | tee -a sizes.txt
+ done
+ shasum -a 256 "${files[@]}" sizes.txt > SHA256SUMS
+ shasum -a 256 -c SHA256SUMS
+)

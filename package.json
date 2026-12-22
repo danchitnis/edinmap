@@ -4,9 +4,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "city:generate": "node scripts/city/assets.ts generate",
-    "city:download": "node scripts/city/assets.ts download",
-    "city:ensure": "node scripts/city/assets.ts ensure",
+    "city:generate": "node cities/edinburgh/pipeline/assets.ts generate",
+    "city:download": "node cities/edinburgh/pipeline/assets.ts download",
+    "city:ensure": "node cities/edinburgh/pipeline/assets.ts ensure",
     "predev": "npm run city:ensure",
     "dev": "astro dev",
     "prebuild": "npm run city:ensure",
@@ -19,10 +19,14 @@
     "test:e2e": "playwright test",
     "check": "npm run typecheck && npm run lint && npm test && npm run build",
     "test:survey": "node --test tests/survey.live.ts",
-    "format": "prettier --write src tests astro.config.mjs playwright.config.ts",
+    "format": "prettier --write apps/web cities shared modes tools tests astro.config.mjs playwright.config.ts",
     "generate-types": "cf workers types",
     "predeploy": "npm run build",
-    "deploy": "cf deploy"
+    "deploy": "cf deploy",
+    "test:fixtures": "node --test tests/contracts.test.ts tests/walkProfile.test.ts tests/map.test.ts",
+    "city:pack": "node tools/pack.ts",
+    "city:verify": "node tools/verify.ts",
+    "ci:offline": "bash tools/ci-offline.sh"
   },
   "dependencies": {
     "@astrojs/cloudflare": "^15.0.0",
@@ -37,6 +41,7 @@
   },
   "devDependencies": {
     "@astrojs/ts-content-mapper": "^0.2.1",
+    "@napi-rs/canvas": "^1.2.1",
     "@playwright/test": "^1.66.1",
     "@types/node": "^26.6.12",
     "@types/three": "^0.187.0",
@@ -46,5 +51,8 @@
     "prettier": "^3.10.3",
     "prettier-plugin-astro": "^1.1.2",
     "typescript": "^7.1.2"
+  },
+  "imports": {
+    "#city/*": "./cities/edinburgh/*"
   }
 }

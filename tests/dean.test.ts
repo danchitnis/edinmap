@@ -2,10 +2,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
-import { decode, type Street } from '../src/map/city/data.ts';
-import { floorAt, obstacles } from '../src/map/city/collision.ts';
-import { fittedHeight } from '../src/map/city/grades.ts';
-import { crossings, regent } from '../src/map/city/oldTown.ts';
+import { decode, type Street } from '../cities/edinburgh/data.ts';
+import { floorAt, obstacles } from '../cities/edinburgh/collision.ts';
+import { fittedHeight } from '../cities/edinburgh/grades.ts';
+import { crossings, regent } from '../cities/edinburgh/oldTown.ts';
 import {
   localDecks,
   bernardCell,
@@ -16,8 +16,8 @@ import {
   northBridge,
   bernard,
   belford,
-} from '../src/map/city/dean.ts';
-import { spanIndex, fitSpans, type Span } from '../src/map/city/spans.ts';
+} from '../cities/edinburgh/dean.ts';
+import { spanIndex, fitSpans, type Span } from '../cities/edinburgh/spans.ts';
 const base = 'public/city/v1/';
 function compressed<T>(file: string): T {
   return JSON.parse(gunzipSync(readFileSync(base + file + '.dat')).toString()) as T;

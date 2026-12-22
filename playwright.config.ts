@@ -9,6 +9,17 @@ export default defineConfig({
   use: {
     baseURL: 'http://127.0.0.1:4387',
     channel: 'chrome',
+    ...(process.env.EDINMAP_OFFLINE === '1'
+      ? {
+          serviceWorkers: 'block' as const,
+          launchOptions: {
+            args: [
+              '--disable-background-networking',
+              '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1',
+            ],
+          },
+        }
+      : {}),
     viewport: { width: 1440, height: 900 },
     screenshot: 'only-on-failure',
   },

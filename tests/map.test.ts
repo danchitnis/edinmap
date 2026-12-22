@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { PageCache } from '../src/map/cache.ts';
-import { bounds, children, key, rasterWindow, roots, urlFor, type Patch } from '../src/map/grid.ts';
-import { localPoint } from '../src/map/streets.ts';
+import { PageCache } from '../shared/cache.ts';
+import { bounds, children, key, rasterWindow, roots, urlFor, type Patch } from '../cities/edinburgh/grid.ts';
+import { localPoint } from '../apps/web/map/streets.ts';
 
 await test('15 tiles per layer cover 25 × 15 km with a north-up grid', () => {
   const patches = [...roots('dtm'), ...roots('dsm')];
