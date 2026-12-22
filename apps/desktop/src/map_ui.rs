@@ -1,3 +1,4 @@
+mod hud;
 mod icons;
 use crate::{atlas::Layer, Game};
 use egui::{
@@ -6,11 +7,11 @@ use egui::{
 use glam::{Vec2, Vec3};
 use icons::{action, button, Icon::*};
 use winit::window::Fullscreen;
-const ACCENT: Color32 = Color32::from_rgb(125, 211, 252);
+const ACCENT: Color32 = Color32::from_rgb(134, 229, 255);
 pub fn panel() -> Frame {
     Frame::new()
-        .fill(Color32::from_rgba_unmultiplied(13, 24, 38, 236))
-        .stroke(Stroke::new(1_f32, Color32::from_white_alpha(45)))
+        .fill(Color32::from_rgba_unmultiplied(8, 24, 39, 181))
+        .stroke(Stroke::new(1_f32, Color32::from_white_alpha(32)))
         .inner_margin(6.)
         .corner_radius(12.)
 }
@@ -22,24 +23,20 @@ fn area(id: &str, anchor: Align2, x: f32, y: f32) -> Area {
 impl Game {
     pub fn map_ui(&mut self, ctx: &Context) {
         self.stick = Vec2::ZERO;
+        hud::edges(ctx);
         let map = self.nav.active;
         if map {
             self.annotate(ctx)
         }
         area("brand", Align2::LEFT_TOP, 16., 16.).show(ctx, |ui| {
-            panel().show(ui, |ui| {
+            hud::controls().show(ui, |ui| {
                 ui.horizontal(|ui| {
                     ui.spacing_mut().item_spacing.x = 2.;
                     if button(ui, Brand, "Opening map", true) {
                         self.back_to_map();
                         self.nav.orbit = crate::atlas::Orbit::new(&self.city)
                     }
-                    ui.label(
-                        RichText::new(format!("{} Map", self.city.name))
-                            .size(19.)
-                            .strong()
-                            .color(Color32::WHITE),
-                    );
+                    hud::label(ui, &format!("{} Map", self.city.name), 23., Color32::WHITE);
                     ui.add_space(10.);
                     if map {
                         if button(ui, Search, "Find a street or place", self.nav.search) {
@@ -61,7 +58,7 @@ impl Game {
             });
         });
         area("tools", Align2::RIGHT_TOP, -16., 16.).show(ctx, |ui| {
-            panel().show(ui, |ui| {
+            hud::controls().show(ui, |ui| {
                 ui.horizontal(|ui| {
                     if button(ui, Info, "Map information and controls", self.nav.info) {
                         self.nav.info = !self.nav.info
@@ -89,7 +86,7 @@ impl Game {
             });
         });
         area("navigation", Align2::RIGHT_CENTER, -16., 0.).show(ctx, |ui| {
-            panel().show(ui, |ui| {
+            hud::controls().show(ui, |ui| {
                 ui.spacing_mut().item_spacing.y = 3.;
                 if map {
                     if button(ui, North(self.nav.orbit.yaw), "Face north", false) {
@@ -129,18 +126,34 @@ impl Game {
             }
         } else {
             area("return", Align2::RIGHT_BOTTOM, -16., -36.).show(ctx, |ui| {
-                panel().show(ui, |ui| {
+                hud::controls().show(ui, |ui| {
                     if action(ui, Layers, "Back to map", false) {
                         self.back_to_map()
                     }
                 });
             });
+            if !self.camera.fly {
+                let (x, y) = if ctx.screen_rect().width() < 440. {
+                    (-16., -90.)
+                } else {
+                    (-172., -36.)
+                };
+                area("camera", Align2::RIGHT_BOTTOM, x, y).show(ctx, |ui| {
+                    hud::controls().show(ui, |ui| {
+                        if action(ui, Camera, "Camera", false) {
+                            self.open_phone()
+                        }
+                    });
+                });
+            }
             self.travel_hud(ctx);
         }
         if self.nav.info {
-            egui::Window::new("Map information and controls").open(&mut self.nav.info).collapsible(false).resizable(false).default_width(350.).show(ctx,|ui|{
+            egui::Window::new("Map information and controls").frame(panel().inner_margin(16.)).open(&mut self.nav.info).collapsible(false).resizable(false).default_width(350.).show(ctx,|ui|{
                 ui.label("Drag to pan. Right-drag or Control-drag to rotate and tilt. Pinch or scroll to zoom. Use the arrow keys to pan and + or − to zoom.");
                 ui.label("Click to centre a location, double-click to zoom, or search by name. Select Walk or Drone to explore from the centre. Press M or Escape to return.");
+                ui.label("Walk with WASD or arrows. C opens the camera. Drag to aim, pinch or scroll to zoom and press Space to take a photo.");
+                ui.label("Drone · WASD travels, Q/E changes altitude. Left/right arrows steer, drag to look around and F faces forward.");
                 ui.label("Home fits the full map. R restores the opening view. F3 shows performance.");
                 ui.separator();
                 ui.label("Offline city pack · Open Settings for data credits and graphics options.");
@@ -157,9 +170,14 @@ impl Game {
                 });
             });
         }
-        area("credits",Align2::RIGHT_BOTTOM,-8.,-4.).show(ctx,|ui|{
-            Frame::new().fill(Color32::from_black_alpha(155)).inner_margin(3.).show(ui,|ui|{
-                ui.label(RichText::new("© OpenStreetMap contributors · ODbL 1.0    Scottish Government LiDAR · OGL").small().color(Color32::WHITE));
+        area("credits", Align2::RIGHT_BOTTOM, -8., -4.).show(ctx, |ui| {
+            Frame::new().inner_margin(3.).show(ui, |ui| {
+                hud::label(
+                    ui,
+                    "© OpenStreetMap contributors · ODbL 1.0    Scottish Government LiDAR · OGL",
+                    11.,
+                    Color32::WHITE,
+                );
             });
         });
     }
@@ -217,7 +235,7 @@ impl Game {
     }
     fn map_tools(&mut self, ctx: &Context) {
         area("dock", Align2::CENTER_BOTTOM, 0., -32.).show(ctx, |ui| {
-            panel().show(ui, |ui| {
+            hud::controls().show(ui, |ui| {
                 ui.horizontal(|ui| {
                     if action(ui, Layers, "Layers", self.nav.layers) {
                         self.nav.layers = !self.nav.layers;
@@ -254,7 +272,7 @@ impl Game {
         }
         if self.nav.measuring {
             area("measure", Align2::LEFT_BOTTOM, 16., -32.).show(ctx, |ui| {
-                panel().inner_margin(12.).show(ui, |ui| {
+                hud::readout().show(ui, |ui| {
                     ui.strong("Ground slope");
                     if let [a, b] = self.nav.points[..] {
                         let run = a.distance(b);
@@ -305,7 +323,7 @@ impl Game {
             });
         } else if self.nav.layer != Layer::Buildings {
             area("legend", Align2::LEFT_BOTTOM, 16., -32.).show(ctx, |ui| {
-                panel().inner_margin(12.).show(ui, |ui| {
+                hud::readout().show(ui, |ui| {
                     let slope = self.nav.layer == Layer::Slope;
                     ui.strong(if slope { "Slope (%)" } else { "Elevation (m)" });
                     let colors = if slope {
@@ -332,7 +350,12 @@ impl Game {
     }
     fn travel_hud(&mut self, ctx: &Context) {
         if !self.camera.fly {
-            area("walk-pad", Align2::CENTER_BOTTOM, 0., -32.).show(ctx, |ui| {
+            let pad = if ctx.screen_rect().width() < 720. {
+                area("walk-pad", Align2::LEFT_BOTTOM, 14., -34.)
+            } else {
+                area("walk-pad", Align2::CENTER_BOTTOM, 0., -32.)
+            };
+            pad.show(ctx, |ui| {
                 let (r, response) = ui.allocate_exact_size(vec2(90., 90.), egui::Sense::drag());
                 if !self.menu && response.dragged() {
                     if let Some(p) = response.interact_pointer_pos() {
@@ -344,7 +367,7 @@ impl Game {
                     }
                 }
                 ui.painter()
-                    .circle_filled(r.center(), 43., Color32::from_black_alpha(132));
+                    .circle_filled(r.center(), 43., Color32::from_black_alpha(65));
                 ui.painter().circle_stroke(
                     r.center(),
                     42.,
@@ -359,56 +382,7 @@ impl Game {
             });
         }
 
-        area("movement", Align2::LEFT_BOTTOM, 16., -36.).show(ctx, |ui| {
-            panel().inner_margin(12.).show(ui, |ui| {
-                let pos = self.target();
-                if self.camera.fly {
-                    ui.strong(format!(
-                        "{:.0} m above ground",
-                        self.camera.pos.y - self.ground(pos)
-                    ));
-                    ui.label("WASD  Move    Q / E  Down / up    Shift  Fast    Drag  Look");
-                } else {
-                    let f = Vec2::new(self.camera.yaw.sin(), -self.camera.yaw.cos());
-                    let profile = crate::walking::profile(self.camera.pos, f, |p, y| {
-                        self.city.floor(&self.tiles, p, Some(y))
-                    });
-                    let grade = profile
-                        .grade
-                        .map_or("—".into(), |g| format!("{:+.1}%", g * 100.));
-                    ui.strong(format!(
-                        "Gradient  {grade}       Speed  {:.1} m/s",
-                        self.speed
-                    ));
-                    let extent = profile
-                        .heights
-                        .iter()
-                        .flatten()
-                        .map(|h| (*h - self.camera.pos.y).abs())
-                        .fold(0.5, f32::max);
-                    let (r, _) = ui.allocate_exact_size(vec2(220., 44.), egui::Sense::hover());
-                    let line: Vec<_> = profile
-                        .heights
-                        .iter()
-                        .enumerate()
-                        .filter_map(|(i, h)| {
-                            h.map(|y| {
-                                pos2(
-                                    r.left() + i as f32 * 11.,
-                                    r.center().y - 18. * (y - self.camera.pos.y) / extent,
-                                )
-                            })
-                        })
-                        .collect();
-                    if line.len() > 1 {
-                        ui.painter()
-                            .add(egui::Shape::line(line, Stroke::new(2_f32, ACCENT)));
-                    }
-                    ui.painter().circle_filled(r.center(), 4., Color32::WHITE);
-                    ui.label("WASD  Walk    Shift  Run    Drag  Look");
-                }
-            });
-        });
+        hud::travel(self, ctx);
     }
     fn annotate(&self, ctx: &Context) {
         let painter = ctx.layer_painter(egui::LayerId::background());
@@ -504,13 +478,7 @@ impl Game {
             }
             seen.insert(name);
             boxes.push(bounds.expand2(vec2(46., 33.)));
-            if *rank <= 3 {
-                painter.rect_filled(
-                    bounds.expand2(vec2(5., 2.)),
-                    5.,
-                    Color32::from_black_alpha(118),
-                );
-            }
+
             let shadow = Color32::from_black_alpha(235);
             for d in [vec2(-1., 0.), vec2(1., 0.), vec2(0., -1.), vec2(0., 1.)] {
                 painter.galley_with_override_text_color(bounds.min + d, text.clone(), shadow);

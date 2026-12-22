@@ -8,6 +8,7 @@ pub enum Icon {
     Home,
     Walk,
     Drone,
+    Camera,
     Layers,
     Ruler,
     Search,
@@ -20,9 +21,17 @@ pub enum Icon {
 pub fn button(ui: &mut Ui, icon: Icon, label: &str, selected: bool) -> bool {
     let (rect, res) = ui.allocate_exact_size(vec2(38., 38.), Sense::click());
     let active = selected || res.hovered();
-    if active {
-        ui.painter()
-            .rect_filled(rect, 8., Color32::from_rgba_unmultiplied(94, 187, 235, 38));
+    if !matches!(icon, Icon::Brand) {
+        let tint = if active {
+            Color32::from_rgba_unmultiplied(6, 64, 91, 193)
+        } else {
+            Color32::from_rgba_unmultiplied(4, 20, 36, 124)
+        };
+        ui.painter().circle_filled(rect.center(), 19., tint);
+        if selected {
+            ui.painter()
+                .circle_stroke(rect.center(), 18., Stroke::new(1_f32, ACCENT));
+        }
     }
     paint(ui, &res, icon, active);
     res.on_hover_text(label).clicked()
@@ -31,11 +40,20 @@ pub fn action(ui: &mut Ui, icon: Icon, label: &str, selected: bool) -> bool {
     let width = if label.len() > 8 { 142. } else { 108. };
     let (rect, res) = ui.allocate_exact_size(vec2(width, 38.), Sense::click());
     let active = selected || res.hovered();
-    if active {
-        ui.painter()
-            .rect_filled(rect, 8., Color32::from_rgba_unmultiplied(94, 187, 235, 38));
+    let tint = if active {
+        Color32::from_rgba_unmultiplied(6, 64, 91, 195)
+    } else {
+        Color32::from_rgba_unmultiplied(4, 20, 36, 140)
+    };
+    ui.painter().rect_filled(rect, 20., tint);
+    if selected {
+        ui.painter().hline(
+            rect.shrink(16.).x_range(),
+            rect.bottom() - 1.,
+            Stroke::new(2_f32, ACCENT),
+        );
     }
-    paint(ui, &res, icon, active);
+    paint(ui, &res, icon, true);
     ui.painter().text(
         rect.center() + vec2(11., 0.),
         Align2::CENTER_CENTER,
@@ -65,6 +83,20 @@ fn paint(ui: &Ui, res: &Response, icon: Icon, active: bool) {
             line(&[[12, 8], [10, 14], [14, 17], [15, 22]]);
             line(&[[10, 14], [8, 19], [4, 21]]);
         }
+        Camera => {
+            line(&[
+                [3, 7],
+                [8, 7],
+                [10, 4],
+                [14, 4],
+                [16, 7],
+                [21, 7],
+                [21, 20],
+                [3, 20],
+                [3, 7],
+            ]);
+            p.circle_stroke(at(12., 13.), 4., stroke);
+        }
         Drone => {
             for x in [5., 19.] {
                 for y in [5., 19.] {
@@ -78,7 +110,7 @@ fn paint(ui: &Ui, res: &Response, icon: Icon, active: bool) {
             line(&[[2, 9], [12, 3], [22, 9], [12, 15], [2, 9]]);
             line(&[[2, 12], [12, 18], [22, 12]]);
             line(&[[2, 15], [12, 21], [22, 15]]);
-            if matches!(icon, Brand) {
+            if matches!(icon, Icon::Brand) {
                 line(&[[8, 9], [12, 11], [16, 9]])
             }
         }
@@ -104,7 +136,7 @@ fn paint(ui: &Ui, res: &Response, icon: Icon, active: bool) {
         North(yaw) => {
             let v = vec2(-yaw.sin(), -yaw.cos());
             let w = vec2(v.y, -v.x) * 4.5;
-            for (s, hue) in [(1., Color32::from_rgb(255, 92, 97)), (-1., Color32::WHITE)] {
+            for (s, hue) in [(1., ACCENT), (-1., Color32::from_rgb(144, 168, 186))] {
                 p.add(Shape::convex_polygon(
                     vec![c + w, c + v * 13. * s, c - w],
                     hue,

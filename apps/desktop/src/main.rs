@@ -8,6 +8,7 @@ mod inspect;
 mod map_check;
 mod map_ui;
 mod navigation;
+mod phone;
 mod render;
 mod replay;
 mod streets;
@@ -102,6 +103,7 @@ impl Settings {
 struct Camera {
     pos: Vec3,
     yaw: f32,
+    look_offset: f32,
     pitch: f32,
     fly: bool,
 }
@@ -110,15 +112,30 @@ impl Camera {
         Self {
             pos: view.pos.into(),
             yaw: view.yaw,
+            look_offset: 0.,
             pitch: view.pitch,
             fly: !view.walk,
         }
     }
+    fn bearing(&self) -> f32 {
+        self.yaw + self.look_offset
+    }
+    fn look(&mut self, dx: f32, dy: f32) {
+        if self.fly {
+            self.look_offset += dx;
+        } else {
+            self.yaw += dx;
+        }
+        self.pitch = (self.pitch + dy).clamp(-1.5, 1.5);
+    }
+    fn forward(&self) -> Vec2 {
+        Vec2::new(self.yaw.sin(), -self.yaw.cos())
+    }
     fn direction(&self) -> Vec3 {
         Vec3::new(
-            self.yaw.sin() * self.pitch.cos(),
+            self.bearing().sin() * self.pitch.cos(),
             self.pitch.sin(),
-            -self.yaw.cos() * self.pitch.cos(),
+            -self.bearing().cos() * self.pitch.cos(),
         )
     }
     fn eye(&self) -> Vec3 {
@@ -151,6 +168,7 @@ struct Game {
     failed: HashSet<i32>,
     camera: Camera,
     nav: navigation::Navigation,
+    phone: phone::Phone,
     keys: HashSet<Key>,
     pointer: Vec2,
     stick: Vec2,
@@ -258,6 +276,7 @@ impl Game {
             paint,
             street_worker: streets::Worker::new(city.clone()),
             nav: navigation::Navigation::new(&city),
+            phone: phone::Phone::default(),
             city,
             tiles: HashMap::new(),
             requests,
@@ -332,7 +351,8 @@ impl Game {
                         self.camera = Camera {
                             pos: Vec3::new(p.x, y, p.y),
                             pitch: 0.,
-                            yaw: self.camera.yaw,
+                            yaw: self.camera.bearing(),
+                            look_offset: 0.,
                             fly: false,
                         };
                         self.notice.clear();
@@ -349,6 +369,19 @@ impl Game {
         }
     }
     fn update(&mut self, dt: f32) {
+        if self.phone.active {
+            self.speed = 0.;
+            self.stick = Vec2::ZERO;
+            if self.phone.live() {
+                let held = |k| f32::from(self.keys.contains(&k));
+                let step = dt * 0.9 / self.phone.zoom;
+                self.camera.look(
+                    (held(Key::ArrowRight) - held(Key::ArrowLeft)) * step,
+                    (held(Key::ArrowUp) - held(Key::ArrowDown)) * step,
+                );
+            }
+            return;
+        }
         if self.menu {
             self.speed = 0.;
             self.stick = Vec2::ZERO;
@@ -364,7 +397,7 @@ impl Game {
             c.yaw += (held(Key::ArrowRight) - held(Key::ArrowLeft)) * dt * 1.6;
             c.pitch = (c.pitch + (held(Key::ArrowUp) - held(Key::ArrowDown)) * dt).clamp(-1.5, 1.5);
         }
-        let f = Vec2::new(c.yaw.sin(), -c.yaw.cos());
+        let f = c.forward();
         let down = |k, arrow| held(k).max(if c.fly { 0. } else { held(arrow) });
         let dir = (f
             * (down(Key::KeyW, Key::ArrowUp) - down(Key::KeyS, Key::ArrowDown) - self.stick.y)
@@ -410,6 +443,10 @@ impl Game {
         }
     }
     fn controls(&mut self, ctx: &egui::Context) {
+        if self.phone.active {
+            self.phone_ui(ctx);
+            return;
+        }
         let rect = ctx.screen_rect();
         ctx.layer_painter(egui::LayerId::background()).image(
             self.texture,
@@ -418,33 +455,12 @@ impl Game {
             egui::Color32::WHITE,
         );
         self.map_ui(ctx);
-        let panel = map_ui::panel;
         if self.settings.overlay {
-            egui::Area::new("fps".into())
-                .anchor(egui::Align2::RIGHT_TOP, [-16., 78.])
-                .show(ctx, |ui| {
-                    panel().show(ui, |ui| {
-                        let mib = self.renderer.memory(&self.frame) >> 20;
-                        let [width, height] = self.frame.size;
-                        ui.monospace(format!("{:.0} FPS  ·  {:.1} ms", 1000. / self.ms, self.ms));
-                        ui.monospace(format!("GPU buffers + textures ≈ {mib} MiB"));
-                        ui.monospace(format!(
-                            "{} loaded · {} distant · {width} × {height}",
-                            self.tiles.len(),
-                            self.distant
-                        ));
-                        ui.monospace(&self.renderer.gpu);
-                        if self.settings.adaptive
-                            && self.scale <= 0.46
-                            && self.ms * self.settings.target as f32 > 1120.
-                        {
-                            ui.label("Below target at minimum resolution");
-                        }
-                    });
-                });
+            self.performance_hud(ctx);
         }
         if self.menu {
             egui::Window::new("Graphics & navigation")
+                .frame(map_ui::panel().inner_margin(16.))
                 .collapsible(false)
                 .resizable(false)
                 .default_width(342.)
@@ -553,8 +569,11 @@ impl Game {
             Ok(None) => {}
         }
         let gpu = &self.renderer;
-        let dims = [self.config.width, self.config.height]
-            .map(|v| ((v as f32 * self.scale) as u32).max(1));
+        let dims = if self.phone.active {
+            phone::finder_size(self.size(), self.ctx.pixels_per_point())
+        } else {
+            [self.config.width, self.config.height].map(|v| ((v as f32 * self.scale) as u32).max(1))
+        };
         if dims != self.frame.size {
             self.frame = Frame::new(&gpu.device, dims);
             self.paint.update_egui_texture_from_wgpu_texture(
@@ -587,10 +606,15 @@ impl Game {
                             self.settings.eye_height
                         },
                 self.camera.direction(),
-                self.settings.visibility_km * 1000.,
+                self.phone.visibility(self.settings.visibility_km * 1000.),
             )
         };
         gpu.map = self.nav.uniforms();
+        gpu.lens = if self.phone.active {
+            Some(self.phone.zoom)
+        } else {
+            None
+        };
         gpu.shadows_on = self.settings.shadows && gpu.map[0] < 2.;
         let image = match self.surface.get_current_texture() {
             Ok(v) => v,
@@ -607,19 +631,25 @@ impl Game {
             pixels_per_point: output.pixels_per_point,
         };
         let mut encoder = gpu.device.create_command_encoder(&Default::default());
-        self.distant = gpu.draw(
-            &self.frame,
-            eye,
-            direction,
-            range,
-            self.settings.detail
-                * if self.settings.adaptive {
-                    self.scale
+        if !self.phone.reviewing() {
+            self.distant = gpu.draw(
+                &self.frame,
+                eye,
+                direction,
+                range,
+                if self.phone.active {
+                    self.settings.detail.max(500.) * self.phone.zoom.max(1.)
                 } else {
-                    1.
+                    self.settings.detail
+                        * if self.settings.adaptive {
+                            self.scale
+                        } else {
+                            1.
+                        }
                 },
-            &mut encoder,
-        );
+                &mut encoder,
+            );
+        }
         for (id, delta) in &output.textures_delta.set {
             self.paint
                 .update_texture(&gpu.device, &gpu.queue, *id, delta);
@@ -660,6 +690,11 @@ impl Game {
             .submit(commands.into_iter().chain([encoder.finish()]));
         self.window.pre_present_notify();
         image.present();
+        if self.phone.ready(self.pending.is_none()) {
+            let rgb = gpu.read_rgb(&self.frame)?;
+            self.phone
+                .finish(&self.ctx, self.frame.size, rgb, &self.city.name);
+        }
         if let (Some(texture), Some(file)) = (copy, capture) {
             use std::io::Write;
             let mut f = std::fs::File::create_new(file)?;
@@ -781,6 +816,8 @@ impl ApplicationHandler for App {
                 if let PhysicalKey::Code(code) = k.physical_key {
                     if k.state == ElementState::Released {
                         g.keys.remove(&code);
+                    } else if !k.repeat && g.phone.active {
+                        g.phone_key(code);
                     } else if !k.repeat {
                         let map = g.nav.active;
                         match code {
@@ -800,6 +837,8 @@ impl ApplicationHandler for App {
                             }
                             Key::F3 => g.settings.overlay = !g.settings.overlay,
                             _ if g.menu || g.ctx.wants_keyboard_input() => {}
+                            Key::KeyC if !map && !g.camera.fly => g.open_phone(),
+                            Key::KeyF if !map && g.camera.fly => g.camera.look_offset = 0.,
                             Key::KeyM if !map => g.back_to_map(),
                             Key::Tab if !map => g.toggle(),
                             Key::KeyR if map => {
@@ -844,6 +883,9 @@ impl ApplicationHandler for App {
                     }
                 }
             }
+            WindowEvent::PinchGesture { delta, .. } if g.phone.active => {
+                g.phone.magnify((delta as f32).exp())
+            }
             WindowEvent::PinchGesture { delta, .. }
                 if g.nav.active && !g.menu && !response.consumed =>
             {
@@ -858,14 +900,15 @@ impl ApplicationHandler for App {
                 let next = Vec2::new(position.x as f32, position.y as f32);
                 if g.nav.active {
                     g.drag_map(next)
-                } else if g.drag {
+                } else if g.drag && !g.phone.active {
                     let d = (next - g.pointer) * 0.003;
-                    g.camera.yaw += d.x;
-                    g.camera.pitch = (g.camera.pitch - d.y).clamp(-1.5, 1.5);
+                    g.camera.look(d.x, -d.y);
                 }
                 g.pointer = next;
             }
-            WindowEvent::MouseWheel { delta, .. } if !g.menu && !response.consumed => {
+            WindowEvent::MouseWheel { delta, .. }
+                if !g.menu && (g.phone.active || !response.consumed) =>
+            {
                 let (x, y) = match delta {
                     MouseScrollDelta::LineDelta(x, y) => (x * 20., y * 20.),
                     MouseScrollDelta::PixelDelta(p) => (p.x as f32, p.y as f32),
@@ -874,8 +917,13 @@ impl ApplicationHandler for App {
                     g.zoom(g.pointer, (-y * 0.003).exp());
                     return;
                 }
-                g.camera.yaw += x * 0.003;
-                g.camera.pitch = (g.camera.pitch + y * 0.003).clamp(-1.5, 1.5);
+                if g.phone.active {
+                    g.phone.magnify((y * 0.003).exp())
+                } else if !g.camera.fly && y > 0. && y > x.abs() {
+                    g.open_phone()
+                } else {
+                    g.camera.look(x * 0.003, y * 0.003)
+                }
             }
             _ => {}
         }
@@ -930,6 +978,28 @@ fn main() -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn drone_free_look_preserves_travel() {
+        let mut c = Camera {
+            pos: Vec3::ZERO,
+            yaw: 0.3,
+            pitch: 0.,
+            look_offset: 0.,
+            fly: true,
+        };
+        let before = c.forward();
+        c.look(std::f32::consts::FRAC_PI_2, 0.15);
+        assert!(before.dot(c.direction().xz()).abs() < 0.0001);
+        assert_eq!(before, c.forward());
+        let dir = c.forward();
+        drone::advance(&mut c.pos, dir, 0., 10.);
+        assert!(c.pos.xz().distance(before * 10.) < 0.0001);
+        c.look_offset = 0.;
+        assert!(before.dot(c.direction().xz()) > 0.98);
+        c.fly = false;
+        c.look(1., 0.);
+        assert!(before.distance(c.forward()) > 0.5);
+    }
     #[test]
     fn old_preferences_do_not_limit_visibility() {
         let mut json = serde_json::to_value(Settings::default()).unwrap();

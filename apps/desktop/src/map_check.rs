@@ -10,7 +10,7 @@ pub struct Check {
     start: Instant,
     pan: LevelPan,
 }
-const VIEWS: [&str; 12] = [
+const VIEWS: [&str; 18] = [
     "opening",
     "pan",
     "overview",
@@ -18,7 +18,13 @@ const VIEWS: [&str; 12] = [
     "elevation",
     "search",
     "drone",
+    "free-look",
     "walk",
+    "phone",
+    "telephoto",
+    "review",
+    "retake",
+    "resume",
     "return",
     "district",
     "block",
@@ -81,6 +87,10 @@ fn click(g: &mut Game, area: &str, offset_from_bottom: f32) -> Result<()> {
         .memory(|m| m.area_rect(area.to_owned()))
         .context("Missing control group")?;
     let pos = rect.center_bottom() - egui::vec2(0., offset_from_bottom);
+    tap(g, pos);
+    Ok(())
+}
+fn tap(g: &mut Game, pos: egui::Pos2) {
     let events = &mut g.ui.egui_input_mut().events;
     events.push(egui::Event::PointerMoved(pos));
     for pressed in [true, false] {
@@ -91,7 +101,6 @@ fn click(g: &mut Game, area: &str, offset_from_bottom: f32) -> Result<()> {
             modifiers: Default::default(),
         });
     }
-    Ok(())
 }
 impl Check {
     pub fn new(dir: PathBuf) -> Result<Self> {
@@ -181,13 +190,59 @@ impl Check {
             }
             "drone" => {
                 ensure!(!g.nav.active && g.camera.fly);
+                let start = g.camera.pos;
+                let forward = g.camera.forward();
+                g.camera.look(1.2, 0.1);
+                g.keys.insert(Key::KeyW);
+                g.update(0.04);
+                g.keys.clear();
+                let delta = (g.camera.pos - start).xz();
+                ensure!(
+                    delta.normalize().dot(forward) > 0.999
+                        && g.camera.direction().xz().dot(forward) < 0.5,
+                    "Looking around steered the drone"
+                );
+                g.camera.pos = start;
+            }
+            "free-look" => {
                 g.back_to_map();
                 g.travel(false);
             }
             "walk" => {
                 ensure!(!g.nav.active && !g.camera.fly);
-                click(g, "return", 26.)?;
+                click(g, "camera", 26.)?;
             }
+            "phone" => {
+                ensure!(g.phone.live());
+                g.phone_key(Key::KeyG);
+                let layout = phone::Layout::new(g.ctx.screen_rect().size());
+                tap(g, layout.lens_position(2));
+            }
+            "telephoto" => {
+                ensure!(g.phone.live() && g.renderer.lens == Some(2.));
+                let layout = phone::Layout::new(g.ctx.screen_rect().size());
+                tap(g, layout.rail.center());
+            }
+            "review" => {
+                let file = g.phone.save_to(&self.dir)?;
+                println!("Saved photo · {} bytes", std::fs::metadata(file)?.len());
+                let layout = phone::Layout::new(g.ctx.screen_rect().size());
+                let axis = if layout.vertical {
+                    egui::Vec2::X
+                } else {
+                    egui::Vec2::Y
+                };
+                tap(
+                    g,
+                    layout.rail.center() - axis * layout.rail.size().max_elem() * 0.32,
+                );
+            }
+            "retake" => {
+                ensure!(g.phone.live());
+                g.phone_key(Key::Escape);
+                ensure!(!g.phone.active && !g.nav.active && !g.camera.fly);
+            }
+            "resume" => click(g, "return", 26.)?,
             "return" => {
                 ensure!(g.nav.active && g.target().distance(g.camera.pos.xz()) < 0.01);
                 // Exercise a travel cutoff shorter than both map test distances.

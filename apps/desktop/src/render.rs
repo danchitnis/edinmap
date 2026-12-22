@@ -101,6 +101,7 @@ pub struct Renderer {
     pub queue: w::Queue,
     pub gpu: String,
     pub map: [f32; 4],
+    pub lens: Option<f32>,
     map_area: [f32; 4],
     network_bytes: usize,
     pipeline: w::RenderPipeline,
@@ -302,6 +303,7 @@ impl Renderer {
             horizon_bytes,
             network_bytes: pixels.len(),
             map: [0., 1., 0., 1.],
+            lens: None,
             map_area: [min.x, min.y, max.x - min.x, max.y - min.y],
             camera,
             scene,
@@ -514,6 +516,8 @@ impl Renderer {
         let matrix = Mat4::perspective_rh(
             if self.map[0] > 0. {
                 crate::atlas::FOV
+            } else if let Some(z) = self.lens {
+                crate::phone::fov(z)
             } else {
                 1.06
             },

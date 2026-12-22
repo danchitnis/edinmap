@@ -264,6 +264,7 @@ impl Game {
             pos: Vec3::new(p.x, self.ground(p) + 65., p.y),
             fly: true,
             yaw: self.nav.orbit.yaw,
+            look_offset: 0.,
             pitch: -0.46,
         };
         self.notice.clear();
