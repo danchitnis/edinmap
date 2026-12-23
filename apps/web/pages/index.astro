@@ -3,6 +3,18 @@ import '@fontsource-variable/manrope/index.css';
 import '@fontsource/ibm-plex-mono/latin-400.css';
 import '../styles/main.css';
 import '../styles/phone.css';
+import '../styles/interface.css';
+import glyphs from '../../../shared/icons.json';
+import ui from '../../../shared/interface.json';
+import views from '#city/views.json';
+import districts from '#city/district-views.json';
+import { mileViews } from '#city/mile/index.ts';
+const places = [...views, ...mileViews, ...districts].map(({ label, pos, aliases }) => ({
+  label,
+  x: pos[0],
+  z: pos[2],
+  aliases,
+}));
 import { visibility } from '../map/city/visibility';
 import { openingView } from '#city/view.ts';
 
@@ -10,25 +22,16 @@ import Credits from '#city/Credits.astro';
 import { city } from '#city/index.ts';
 const appName = city.name + ' Map';
 const icons = {
-  camera:
-    'M3 7h4l2-3h6l2 3h4a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1 M16 13a4 4 0 1 1-8 0 4 4 0 0 1 8 0',
   grid: 'M3 3h18v18H3z M9 3v18 M15 3v18 M3 9h18 M3 15h18',
   download: 'M12 3v12 M7 10l5 5 5-5 M4 15v5h16v-5',
-  walk: 'M14 4a1.5 1.5 0 1 0 0-.01 M6 13l1-4 5-2 3 5 4 1 M12 8l-2 6 4 3 1 5 M10 14l-2 5-4 2',
-  layers: 'M2 8l10-5 10 5-10 5z M2 12l10 5 10-5 M2 16l10 5 10-5',
-  ruler: 'M2 16 16 2l6 6L8 22z M6 12l3 3 M10 8l2 2 M14 4l3 3',
   slope: 'M2 19h20V5L2 19Z M9 14q2 2 2 5',
   check: 'M4 12l5 5L20 6',
   down: 'M6 9l6 6 6-6',
   globe: 'M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0 M2 12h20 M12 2Q3 12 12 22Q21 12 12 2',
   terrain: 'M2 19 10 4l5 9 3-5 5 11Z M7.5 9l2.5 2 2.5-2',
   surface: 'M2 21h20 M4 21V6l10-3v18 M14 9h6v12 M8 8h2 M8 12h2 M8 16h2 M17 13h.1 M17 17h.1',
-  full: 'M4 9V4h5 M15 4h5v5 M20 15v5h-5 M9 20H4v-5',
   exit: 'M9 4v5H4 M20 9h-5V4 M4 15h5v5 M15 20v-5h5',
-  plus: 'M5 12h14 M12 5v14',
-  minus: 'M5 12h14',
   reset: 'M4 10a8 8 0 1 1 1 7 M4 4v6h6',
-  info: 'M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0 M12 11v5 M12 7.5v.2',
   close: 'M6 6l12 12M6 18 18 6',
   vertical: 'M6 3v18 M3 6l3-3 3 3 M3 18l3 3 3-3 M13 5h8 M13 12h5 M13 19h8',
   roads: 'M3 5l6-2 6 3 6-2v15l-6 2-6-3-6 2Z M9 3v15 M15 6v15',
@@ -48,89 +51,188 @@ const icons = {
   </head>
   <body>
     <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+      {Object.entries(glyphs).map(([name, glyph]) => (
+        <symbol id={'i-' + name} viewBox="0 0 24 24">
+          {glyph.lines.map((line) => (
+            <polyline points={line.map((point) => point.join(',')).join(' ')} />
+          ))}
+          {'circles' in glyph &&
+            glyph.circles.map(([cx, cy, r]) => <circle cx={cx} cy={cy} r={r} />)}
+        </symbol>
+      ))}
       {Object.entries(icons).map(([name, d]) => (
         <symbol id={'i-' + name} viewBox="0 0 24 24">
           <path d={d} />
         </symbol>
       ))}
     </svg>
-    <main data-slopes>
+    <main
+      style={`--inset:${ui.inset}px;--control:${ui.button}px;--rail-gap:${ui.gap}px;--dock-bottom:${ui.dockBottom}px`}
+    >
       <canvas
         tabindex="0"
         aria-label={`Interactive 3D terrain map of ${city.name}. Drag to pan, right-drag or Ctrl-drag to rotate and tilt, scroll to zoom. Use arrow keys to pan, plus and minus to zoom, and Home to reset.`}
       ></canvas>
+      <span id="reticle" aria-hidden="true"></span>
       <header>
         <div class="brand">
-          <img src="/mark.svg" width="44" height="44" alt="" />
+          <button class="icon" id="opening" title="Opening map · R" aria-label="Opening map">
+            <svg>
+              <use href="#i-brand" />
+            </svg>
+          </button>
           <h1>{appName}</h1>
+          <button
+            class="icon"
+            id="search"
+            aria-label={ui.search.placeholder}
+            title={ui.search.placeholder}
+            aria-expanded="false"
+            aria-controls="search-panel"
+          >
+            <svg>
+              <use href="#i-search" />
+            </svg>
+          </button>
+          <strong id="travel-mode"></strong>
         </div>
         <div class="tools">
+          {ui.tools.map(({ id, icon, label }) => (
+            <button id={id} class="icon" title={label} aria-label={label}>
+              {icon === 'survey' ? (
+                'P'
+              ) : (
+                <svg>
+                  <use href={'#i-' + icon} />
+                </svg>
+              )}
+            </button>
+          ))}
           <button
-            class="panel icon"
-            id="about"
-            title="Map information and controls"
-            aria-label="Map information and controls"
+            id="walk-adjust"
+            class="icon"
+            title="Walk settings"
+            aria-label="Walk settings"
+            aria-controls="walk-settings"
+            aria-expanded="false"
           >
             <svg>
-              <use href="#i-info" />
+              <use href="#i-settings" />
             </svg>
           </button>
-          <button class="panel icon" id="fullscreen" title="Full screen" aria-label="Full screen">
-            <svg>
-              <use href="#i-full" />
-            </svg>
-          </button>
-          <a
-            class="panel icon"
-            href="https://github.com/danchitnis/edinmap"
-            target="_blank"
-            rel="noopener noreferrer"
-            title={`View ${appName} on GitHub`}
-          >
-            <img src="/github.svg" width="21" height="21" alt={`View ${appName} on GitHub`} />
-          </a>
         </div>
       </header>
-      <nav aria-label="Map controls">
-        <button id="compass" aria-label="Face north" title="Face north">
-          <span>N</span>
-          <svg viewBox="0 0 40 40" aria-hidden="true">
-            <path d="M20 2 13 22 20 18 27 22Z" fill="var(--accent)" />
-            <path d="M20 38 13 22 20 18 27 22Z" fill="#7790a1" />
-          </svg>
-        </button>
-        <div class="panel zoom">
-          <button class="icon" id="in" aria-label="Zoom in" title="Zoom in">
+      <section id="search-panel" class="panel popover" aria-label="Search" hidden>
+        <input
+          type="search"
+          id="find"
+          autocomplete="off"
+          placeholder={ui.search.placeholder}
+          aria-label={ui.search.placeholder}
+          data-places={JSON.stringify(places)}
+        />
+        <div id="results" aria-live="polite"></div>
+      </section>
+      <section id="preferences" class="panel popover" aria-label="Settings" hidden>
+        <div class="heading">
+          Settings
+          <button class="icon" id="close-settings" aria-label="Close settings">
             <svg>
-              <use href="#i-plus" />
-            </svg>
-          </button>
-          <button class="icon" id="out" aria-label="Zoom out" title="Zoom out">
-            <svg>
-              <use href="#i-minus" />
+              <use href="#i-close" />
             </svg>
           </button>
         </div>
-        <button class="panel icon" id="home" aria-label="Home" title="Home · Show the full map">
+        <label>
+          <input type="checkbox" id="names" checked /> Place and street names
+        </label>
+        <label>
+          <input type="checkbox" id="retina" checked /> High resolution
+        </label>
+        <label for="flight-distance">
+          Drone visibility
+          <select id="flight-distance">
+            <option value="1000">1 km</option>
+            <option value="3000" selected>
+              3 km
+            </option>
+            <option value="5000">5 km</option>
+            <option value="10000">10 km</option>
+          </select>
+        </label>
+        <button class="option" id="reset-map">
+          Opening map · R
+        </button>
+        <p>Drag to pan. Right-drag to rotate. Pinch or scroll to zoom. Home fits the city.</p>
+        <p>
+          Walk or fly with WASD. Drag to look around. Press C for the walking camera, M to return to
+          the map.
+        </p>
+        <p>Drone · Q/E changes altitude. Arrows steer. F faces forward. Hold Shift for speed.</p>
+      </section>
+      <nav aria-label="Map controls">
+        {ui.rail.map(({ id, icon, label }) => (
+          <button
+            class="icon"
+            id={id}
+            aria-label={label}
+            title={label}
+            aria-pressed={id === 'walk' || id === 'drone' ? 'false' : undefined}
+          >
+            {icon === 'north' ? (
+              <svg viewBox="0 0 40 40" aria-hidden="true">
+                <path d="M20 2 13 22 20 18 27 22Z" fill="var(--accent)" />
+                <path d="M20 38 13 22 20 18 27 22Z" fill="#90a8ba" />
+              </svg>
+            ) : icon === 'perspective' ? (
+              '2D'
+            ) : (
+              <svg>
+                <use href={'#i-' + icon} />
+              </svg>
+            )}
+          </button>
+        ))}
+      </nav>
+      <div id="flight-panel">
+        <dl>
+          <div>
+            <dt>Altitude</dt>
+            <dd id="flight-altitude"></dd>
+          </div>
+          <div>
+            <dt>Heading</dt>
+            <dd id="flight-heading"></dd>
+          </div>
+          <div>
+            <dt>View</dt>
+            <dd id="flight-view"></dd>
+          </div>
+        </dl>
+        <div id="bearing-strip" aria-hidden="true">
+          <div>
+            {[...ui.directions, ...ui.directions].map((name) => (
+              <span>{name}</span>
+            ))}
+          </div>
+        </div>
+        <button class="icon" id="steer-left" aria-label="Steer left">
+          ←
+        </button>
+        <button class="icon" id="steer-right" aria-label="Steer right">
+          →
+        </button>
+        <button class="icon" id="ascend" aria-label="Ascend">
+          ↑
+        </button>
+        <button class="icon" id="descend" aria-label="Descend">
+          ↓
+        </button>
+        <button class="icon" id="forward-view" aria-label="Face forward">
           <svg>
             <use href="#i-reset" />
           </svg>
         </button>
-        <button id="perspective" class="panel icon" aria-label="Switch to 2D" title="Switch to 2D">
-          2D
-        </button>
-        <button
-          class="panel icon"
-          id="walk"
-          title="Walk at street level"
-          aria-label="Walk at street level"
-          aria-pressed="false"
-        >
-          <svg>
-            <use href="#i-walk" />
-          </svg>
-        </button>
-      </nav>
+      </div>
       <section id="walk-profile" aria-label="Walking profile" hidden>
         <dl class="walk-readings">
           <div>
@@ -209,17 +311,6 @@ const icons = {
             </svg>
             <span>Camera</span>
           </button>
-          <button
-            id="walk-adjust"
-            class="panel action"
-            aria-controls="walk-settings"
-            aria-expanded="false"
-          >
-            Walk settings
-            <svg class="chevron" aria-hidden="true">
-              <use href="#i-down" />
-            </svg>
-          </button>
           <section id="walk-settings" class="panel" aria-label="Walking settings" hidden>
             <div class="heading">
               <label for="walk-speed">Walking speed</label>
@@ -266,6 +357,9 @@ const icons = {
             </button>
           </section>
           <button id="walk-exit" class="panel action">
+            <svg>
+              <use href="#i-layers" />
+            </svg>{' '}
             Back to map
           </button>
         </div>
@@ -291,27 +385,20 @@ const icons = {
         B
       </div>
       <div class="dock">
-        <button id="layers" class="panel action" aria-expanded="false" aria-controls="layer-panel">
-          <svg>
-            <use href="#i-layers" />
-          </svg>{' '}
-          Layers{' '}
-          <svg class="chevron">
-            <use href="#i-down" />
-          </svg>
-        </button>
-        <button
-          id="measure-tool"
-          class="panel action"
-          aria-pressed="false"
-          aria-controls="measure"
-          title="Measure slope between two points"
-        >
-          <svg>
-            <use href="#i-ruler" />
-          </svg>
-          <span>Measure</span>
-        </button>
+        {ui.dock.map(({ id, icon, label }) => (
+          <button
+            id={id}
+            class="panel action"
+            aria-expanded={id === 'layers' ? 'false' : undefined}
+            aria-pressed={id === 'measure-tool' ? 'false' : undefined}
+            aria-controls={id === 'layers' ? 'layer-panel' : 'measure'}
+          >
+            <svg>
+              <use href={'#i-' + icon} />
+            </svg>
+            <span>{label}</span>
+          </button>
+        ))}
       </div>
       <section id="layer-panel" class="panel" aria-label="Layers" hidden>
         <div class="heading">
@@ -323,28 +410,20 @@ const icons = {
           </button>
         </div>
         <div class="modes" role="group" aria-label="Map colour">
-          <button id="slope-view" aria-pressed="true">
-            <svg>
-              <use href="#i-slope" />
-            </svg>
-            Slope
-          </button>
-          <button id="elevation" aria-pressed="false">
-            <svg>
-              <use href="#i-terrain" />
-            </svg>
-            Elevation
-          </button>
-          <button id="satellite" aria-pressed="false">
-            <svg>
-              <use href="#i-globe" />
-            </svg>
-            Satellite
-          </button>
+          {[...ui.layers, { id: 'satellite', icon: 'globe', label: 'Satellite' }].map(
+            ({ id, label, icon }) => (
+              <button id={id} aria-pressed={id === 'slope-view'}>
+                <svg>
+                  <use href={'#i-' + icon} />
+                </svg>
+                {label}
+              </button>
+            ),
+          )}
         </div>
         {(
           [
-            ['streets', 'roads', 'Streets and names'],
+            ['streets', 'roads', 'Place and street names'],
             ['buildings', 'surface', 'Buildings and trees'],
           ] as const
         ).map(([id, icon, label]) => (
@@ -603,7 +682,7 @@ const icons = {
           [
             'satellite',
             'buildings',
-            'Buildings & walk',
+            'Satellite & buildings',
             'Explore the 3D city. Select the walking icon for a street-level view.',
           ],
         ].map(([view, preview, title, description]) => (
@@ -626,6 +705,9 @@ const icons = {
         ))}
       </div>
       <button id="open-survey">Photo survey and image credits →</button>
+      <a href="https://github.com/danchitnis/edinmap" target="_blank" rel="noopener noreferrer">
+        View {appName} on GitHub ↗
+      </a>
       <Credits />
     </dialog>
     <script>

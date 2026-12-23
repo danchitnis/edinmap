@@ -13,7 +13,9 @@ export type Castle = {
   portcullis: number;
 };
 export const castleCell = 424;
-export const castleBuildings = new Set([82599984, 82599974, 82599970, 581223964]);
+export const castleBuildings = new Set([
+  82599984, 82599974, 82599970, 581223964, 82588694, 82599968, 935007690, 935007692, 1022687842,
+]);
 export function routes(c: Castle) {
   return [c.road, c.stairs, c.chapel, c.square];
 }

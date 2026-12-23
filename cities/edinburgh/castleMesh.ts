@@ -1,6 +1,15 @@
+import { castleCourt } from './castleCourt.ts';
+import { castleRock } from './castleRock.ts';
 import { beam } from './bridges.ts';
 import { type Castle, type Station, crossSections, routes } from './castle.ts';
-import { Batch, masonryStyle, pavingStyle, settStyle, timberStyle, type V } from '../../shared/geometry.ts';
+import {
+  Batch,
+  weatheredStoneStyle as masonryStyle,
+  pavingStyle,
+  settStyle,
+  timberStyle,
+  type V,
+} from '../../shared/geometry.ts';
 
 const rubble = 0x988877,
   ashlar = 0xc3ac89,
@@ -466,6 +475,8 @@ function palace(m: Batch, detail: boolean) {
 }
 
 export function castleMesh(m: Batch, c: Castle, detail: boolean) {
+  castleRock(m, detail);
+  castleCourt(m, detail);
   for (const path of routes(c)) pathMesh(m, path, path === c.stairs, path === c.road, detail);
   // Retaining wall on the uphill side of the approach (way 305011959).
   m.followElevation = true;

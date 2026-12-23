@@ -1,0 +1,373 @@
+/* Desktop measurements come from shared/interface.json in logical pixels. */
+main {
+  --pad: calc(var(--inset) + 7px);
+  --bottom: calc(var(--dock-bottom) + 7px);
+  --diameter: var(--control);
+}
+header {
+  top: var(--pad);
+  z-index: 3;
+}
+.brand {
+  gap: 2px;
+}
+h1 {
+  font-size: 23px;
+  font-weight: 600;
+  letter-spacing: -0.6px;
+  margin-right: 10px;
+}
+.tools {
+  gap: 8px;
+}
+#travel-mode {
+  color: var(--accent);
+}
+nav {
+  top: 50%;
+  gap: var(--rail-gap);
+}
+header .icon,
+nav .icon,
+#compass,
+#flight-panel .icon {
+  width: var(--diameter);
+  height: var(--diameter);
+  border-radius: 50%;
+  background: #0414247c;
+  box-shadow: none;
+  border: none;
+  margin: 0;
+  color: white;
+  text-shadow: var(--shade);
+  backdrop-filter: blur(5px);
+}
+header svg,
+nav svg {
+  width: 22px;
+  height: 22px;
+  filter: drop-shadow(0 1px 2px #021322aa);
+}
+#opening {
+  background: none;
+  color: var(--accent);
+  backdrop-filter: none;
+}
+#opening svg {
+  width: 25px;
+  height: 25px;
+}
+#compass svg {
+  width: 28px;
+  height: 28px;
+}
+:is(header, nav, #flight-panel) .icon:is(:hover, [aria-pressed='true'], [aria-expanded='true']) {
+  color: var(--accent);
+  background: #06405bc1;
+}
+:is(header, nav) .icon:is([aria-pressed='true'], [aria-expanded='true']) {
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.dock {
+  justify-content: center;
+  gap: 8px;
+}
+.dock .action,
+#walk-actions .action {
+  min-width: 108px;
+  height: var(--control);
+  padding: 0 12px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.lower {
+  left: var(--pad);
+  right: auto;
+  justify-content: flex-start;
+}
+#layer-panel {
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: calc(var(--bottom) + var(--control) + 13px);
+  width: min(330px, calc(100% - 24px));
+}
+#layer-panel .modes {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+}
+#layer-panel .modes button {
+  flex-direction: row;
+  min-height: 40px;
+  font-size: 12px;
+}
+main:not([data-walking]) #walk-adjust,
+main[data-walking]:not([data-drone]) #settings,
+main[data-natural] :is(#buildings, .scale),
+main[data-walking] :is(#search, nav button:not(#walk, #drone, #compass)),
+main[data-drone] :is(#walk-profile, #open-camera, #walk-adjust),
+main:not([data-drone]) #flight-panel {
+  display: none;
+}
+#flight-panel {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  position: absolute;
+  left: var(--pad);
+  top: calc(var(--pad) + 56px);
+  font: 13px var(--mono);
+  text-shadow: var(--shade);
+}
+#flight-panel button {
+  touch-action: none;
+}
+.popover {
+  position: absolute;
+  top: calc(var(--pad) + var(--diameter) + 15px);
+  padding: 12px;
+  width: min(300px, calc(100% - 32px));
+  z-index: 5;
+  max-height: calc(100% - 100px);
+  overflow: auto;
+  background: #081827da;
+}
+#search-panel {
+  left: var(--pad);
+}
+#find {
+  width: 100%;
+  background: #020d1699;
+  border-radius: 6px;
+  padding: 10px;
+  cursor: text;
+}
+#results button {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 9px;
+  border-radius: 6px;
+}
+#results {
+  padding-top: 8px;
+}
+#preferences {
+  right: var(--pad);
+}
+#preferences .heading {
+  justify-content: space-between;
+}
+#preferences label {
+  display: flex;
+  gap: 10px;
+  padding: 9px 0;
+  align-items: center;
+  cursor: pointer;
+}
+#preferences input {
+  accent-color: var(--accent);
+}
+#preferences p {
+  margin: 10px 0 3px;
+  color: #cfdee8;
+  font-size: 13px;
+  line-height: 1.5;
+}
+main:not([data-walking]):not([data-measuring]) #reticle {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 10px;
+  height: 10px;
+  border: 2px solid #ffffffcf;
+  border-radius: 50%;
+  background: radial-gradient(white 1.5px, transparent 2px);
+  box-shadow: 0 0 2px 1px #0009;
+  pointer-events: none;
+}
+@media (max-width: 1060px) {
+  .lower {
+    left: var(--pad);
+    right: var(--pad);
+    align-items: center;
+    justify-content: center;
+    bottom: calc(var(--bottom) + 49px);
+  }
+}
+@media (max-width: 750px) {
+  main {
+    --pad: 12px;
+    --bottom: 52px;
+  }
+  .tools {
+    gap: 4px;
+  }
+  h1 {
+    font-size: 18px;
+    margin-right: 4px;
+  }
+  #travel-mode {
+    font-size: 12px;
+  }
+  #walk-actions .action {
+    min-width: auto;
+  }
+}
+@media (max-width: 480px) {
+  main {
+    --pad: 8px;
+    --bottom: 72px;
+    --diameter: 36px;
+  }
+  h1 {
+    font-size: 16px;
+    letter-spacing: -0.4px;
+  }
+  #travel-mode {
+    display: none;
+  }
+  .tools {
+    gap: 2px;
+  }
+  header .icon {
+    width: 32px;
+    height: 32px;
+  }
+  header svg {
+    width: 18px;
+    height: 18px;
+  }
+  #walk-actions #open-camera {
+    width: 40px;
+    height: 40px;
+  }
+}
+@media (max-width: 360px) {
+  h1 {
+    max-width: 85px;
+    font-size: 14px;
+  }
+}
+@media (max-height: 510px) {
+  main {
+    --pad: 6px;
+    --bottom: 32px;
+    --diameter: 32px;
+  }
+  nav {
+    top: 53%;
+    max-height: calc(100% - 98px);
+    overflow: auto;
+  }
+}
+
+main[data-natural] #street-names span {
+  font-weight: 500;
+  font-size: 12px;
+  text-transform: none;
+  color: #fff;
+  letter-spacing: 0;
+  -webkit-text-stroke: 2px #091426;
+}
+main[data-natural] #street-names .district {
+  font-size: 15px;
+}
+
+#flight-distance {
+  margin-left: auto;
+  font: inherit;
+  color: inherit;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: #081827;
+  padding: 4px 8px;
+}
+#flight-panel dl {
+  display: flex;
+  gap: 44px;
+  margin: 0;
+}
+#flight-panel dt {
+  font: 11px var(--mono);
+  text-transform: uppercase;
+  color: var(--accent);
+}
+#flight-panel dd {
+  margin: 0;
+  font-size: 22px;
+  font-family: 'Manrope Variable', sans-serif;
+}
+#bearing-strip {
+  position: fixed;
+  top: 18px;
+  left: 50%;
+  width: 300px;
+  transform: translateX(-50%);
+  overflow: hidden;
+  height: 38px;
+  pointer-events: none;
+}
+#bearing-strip::after {
+  content: '';
+  position: absolute;
+  top: 27px;
+  left: 145px;
+  border: 5px solid transparent;
+  border-top: 0;
+  border-bottom: 8px solid var(--accent);
+}
+#bearing-strip div {
+  display: flex;
+  position: absolute;
+  left: 150px;
+  top: 0;
+  height: 26px;
+  background: repeating-linear-gradient(90deg, #fff 0 1px, transparent 1px 15px) bottom left / 100%
+    4px no-repeat;
+}
+#bearing-strip span {
+  width: 135px;
+  flex-shrink: 0;
+  text-align: center;
+  transform: translateX(-50%);
+  font-size: 12px;
+}
+@media (max-width: 860px) {
+  #bearing-strip {
+    display: none;
+  }
+}
+@media (pointer: fine) {
+  #flight-panel button {
+    display: none;
+  }
+}
+@media (max-width: 550px) {
+  #flight-panel {
+    flex-wrap: wrap;
+    right: var(--pad);
+  }
+  #flight-panel dl {
+    gap: 24px;
+    width: 100%;
+  }
+  #flight-panel dd {
+    font-size: 18px;
+  }
+}
+@media (min-width: 920px) {
+  main[data-walking]:not([data-drone]) #walk-pad {
+    display: grid;
+    position: absolute;
+    left: 50%;
+    bottom: 0;
+    transform: translateX(-50%);
+    width: 86px;
+    height: 86px;
+  }
+  main[data-walking]:not([data-drone]) #walk-hint {
+    max-width: 38%;
+    white-space: normal;
+  }
+}

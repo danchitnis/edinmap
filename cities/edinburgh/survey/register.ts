@@ -4,6 +4,7 @@ import buildings from './observations.json' with { type: 'json' };
 import streets from './streets.json' with { type: 'json' };
 import studies from './studies.json' with { type: 'json' };
 import mile from '../mile/survey.json' with { type: 'json' };
+import castleViews from './castle.json' with { type: 'json' };
 import castle from '../castle-photo.json' with { type: 'json' };
 
 export type Photo = {
@@ -94,6 +95,8 @@ export function surveyPhotos(includeCastle = true): Photo[] {
       site: id,
     });
   }
+  // The shared study is independent of the optional north wall relief.
+  photos.push(...castleViews);
   if (includeCastle)
     photos.push({
       id: -castle.id,

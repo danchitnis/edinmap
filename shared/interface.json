@@ -1,0 +1,50 @@
+{
+  "inset": 16,
+  "button": 38,
+  "gap": 3,
+  "dockBottom": 32,
+  "zoom": 0.55,
+  "labelRanks": [
+    [650, 11],
+    [1350, 9],
+    [3000, 8],
+    [6500, 4],
+    [16000, 3]
+  ],
+  "search": { "placeholder": "Find a street or place", "limit": 7, "near": 480, "far": 1600 },
+  "walkHint": "WASD to walk · Shift to run · Drag to look · C for camera",
+  "flightHint": "WASD to fly · Q/E altitude · Arrows steer · Drag to look · F forward",
+  "directions": ["N", "NE", "E", "SE", "S", "SW", "W", "NW"],
+  "flight": {
+    "speed": 24,
+    "fast": 110,
+    "turn": 1.6,
+    "height": 65,
+    "pitch": -0.46,
+    "ceiling": 1800
+  },
+  "tools": [
+    { "id": "survey-tool", "icon": "survey", "label": "Photo survey · P" },
+    { "id": "about", "icon": "info", "label": "Map information and controls" },
+    { "id": "fullscreen", "icon": "full", "label": "Full screen" },
+    { "id": "settings", "icon": "settings", "label": "Settings" }
+  ],
+  "rail": [
+    { "id": "compass", "icon": "north", "label": "Face north" },
+    { "id": "in", "icon": "plus", "label": "Zoom in" },
+    { "id": "out", "icon": "minus", "label": "Zoom out" },
+    { "id": "home", "icon": "home", "label": "Home · Show the full map" },
+    { "id": "perspective", "icon": "perspective", "label": "Switch perspective" },
+    { "id": "walk", "icon": "walk", "label": "Walk at street level" },
+    { "id": "drone", "icon": "drone", "label": "Explore by drone" }
+  ],
+  "dock": [
+    { "id": "layers", "icon": "layers", "label": "Layers" },
+    { "id": "measure-tool", "icon": "ruler", "label": "Measure" }
+  ],
+  "layers": [
+    { "id": "slope-view", "icon": "slope", "label": "Slope" },
+    { "id": "elevation", "icon": "terrain", "label": "Elevation" },
+    { "id": "city-view", "icon": "surface", "label": "3D buildings" }
+  ]
+}

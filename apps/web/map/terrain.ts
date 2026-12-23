@@ -60,6 +60,7 @@ export const exaggeration: { value: number } = { value: openingView.terrainScale
 export const streetMap: { value: CanvasTexture | null } = { value: null };
 export const streetArea = { value: new Vector3() };
 export const photo: { value: CanvasTexture | null } = { value: null };
+export const natural = { value: false };
 export const satellite = { value: false };
 export const photoMix = { value: 1 };
 export const slopes = { value: true };
@@ -158,6 +159,7 @@ ${mosaicShader}
 ${planShader}
 ${hydroShader}
 uniform bool satellite;
+uniform bool cityMode;
 uniform bool walking;
 ${fogShader}
 uniform sampler2D cityMask;
@@ -259,6 +261,9 @@ void main() {
     // project rooftops down the vertical sides of a raised LiDAR surface.
     color=mix(color,fine.rgb*(.94+.12*light),fine.a*(raised?roof:1.));
   }
+  if (cityMode && !walking) {
+    color=(raised?vec3(.58,.54,.47):vec3(.48,.54,.36))*(.78+.32*light);
+  }
   if (side>0.) {
     color = mix(color*.45,vec3(.02,.065,.100),sqrt(side));
   }
@@ -271,13 +276,13 @@ void main() {
   }
   // At telephoto magnification the skirts between terrain tiles can cover
   // several pixels. Carry the ground material over those interior seams.
-  if(!raised && ((walking && side==0.) || (satellite && planArea.z>0. && wall==0.))){
+  if(!raised && (((walking || cityMode) && side==0.) || (satellite && planArea.z>0. && wall==0.))){
     vec2 edge=abs((worldXZ-planArea.xy)/max(planArea.z,1.)-.5);
     float inside=1.-smoothstep(.405,.5,max(edge.x,edge.y));
     float dist=length(cameraPosition.xz-worldXZ);
-    float blend=walking?1.:inside*(1.-smoothstep(285.,620.,dist));
+    float blend=(walking || cityMode)?1.:inside*(1.-smoothstep(285.,620.,dist));
     bool detailed=inside>.0 && planArea.z>0.;
-    vec4 fine=detailAt(worldXZ);
+    vec4 fine=(cityMode && !walking)?vec4(0.):detailAt(worldXZ);
     // Satellite colour supplies a ground class and a small tonal shift only.
     // Avoid reproducing bright roofs or sky reflections across the pavement.
     float grass=smoothstep(.45,.7,greenery(fine.rgb))*fine.a;
@@ -289,7 +294,7 @@ void main() {
         mix(groundColour(uv+du.yx,grass,detailed),groundColour(uv+du+du.yx,grass,detailed),f.x),f.y);
     // The local cover atlas only spans three cells. Do not stretch its
     // edge texels into stripes across the countryside on a long view.
-    if(walking){
+    if(walking || cityMode){
       float edgeDistance=max(abs(uv.x-.5),abs(uv.y-.5));
       surface=mix(surface,vec4(.48,.54,.36,0.),smoothstep(.46,.5,edgeDistance));
     }
@@ -360,6 +365,7 @@ export function surface({ patch, samples }: Raster) {
       landCover,
       landOrigin,
       satellite,
+      cityMode: natural,
       imagery: photo,
       photoMix,
       imageCentre: { value: new Vector2(...centre) },

@@ -20,6 +20,8 @@ import {
   timberStyle,
   ballastStyle,
   settStyle,
+  cragStyle,
+  weatheredStoneStyle,
   type Buffers,
 } from '../../../../shared/geometry.ts';
 import { planShader, surfaceUniforms } from './surfaces.ts';
@@ -29,14 +31,10 @@ import { planShader, surfaceUniforms } from './surfaces.ts';
 // become too small to resolve, including when zooming back out.
 const facadeShader = `
  float rand(vec2 p){return fract(sin(dot(p,vec2(31.7,56.41)))*1313.29);}
- vec3 shadeFacade(vec3 colour,vec2 uvWall,float style,vec3 pos,vec3 n,float dist){
-   #ifdef PHONE_VIEW
-     vec2 dx=dFdx(uvWall),dy=dFdy(uvWall);
-     vec2 footprint=sqrt(dx*dx+dy*dy);
-     float fade=smoothstep(.25,.9,max(footprint.x,footprint.y));
-   #else
-     float fade=smoothstep(130.,350.,dist);
-   #endif
+ vec3 shadeFacade(vec3 colour,vec2 uvWall,float style,vec3 pos,vec3 n){
+   vec2 dx=dFdx(uvWall),dy=dFdy(uvWall);
+   vec2 footprint=sqrt(dx*dx+dy*dy);
+   float fade=smoothstep(.25,.9,max(footprint.x,footprint.y));
    if(fade>=1.)return colour;
    vec3 c=colour;
    bool mappedDoors=style>=20.;
@@ -166,6 +164,16 @@ const material = viewMaterial({
  flat varying float style;
  varying vec3 pos;
  ${facadeShader}
+ float cragHash(vec2 p){
+   vec3 q=fract(p.xyx*vec3(.1031,.103,.0973));
+   q+=dot(q,q.yzx+33.33);
+   return fract((q.x+q.y)*q.z);
+ }
+ float cragNoise(vec2 p){
+   vec2 a=floor(p),f=fract(p);
+   return mix(mix(cragHash(a),cragHash(a+vec2(1,0)),f.x),
+              mix(cragHash(a+vec2(0,1)),cragHash(a+1.),f.x),f.y);
+ }
  void main(){
  vec3 n=normalize(cross(dFdx(pos),dFdy(pos)));
  float light=.69+.4*max(0.,dot(n,normalize(vec3(-.68,.73,.52))))+.11*n.y;
@@ -189,14 +197,32 @@ const material = viewMaterial({
      c*=1.-.21*row*(1.-smoothstep(.45,1.15,aa.y));
    }
  }
- if(style==${masonryStyle}. || style==${pavingStyle}.){
-   bool wall=style==${masonryStyle}.;
+ if(style==${masonryStyle}. || style==${weatheredStoneStyle}. || style==${pavingStyle}.){
+   bool wall=style!=${pavingStyle}.;
    vec2 pattern=wall?vec2(abs(n.x)>abs(n.z)?pos.z:pos.x,pos.y)*vec2(1.09,2.55):pos.xz*vec2(1.3,1.85);
+   if(style==${weatheredStoneStyle}.){
+     float mineral=cragNoise(pattern*vec2(.38,.09));
+     float fleck=cragNoise(pattern*vec2(1.,.56));
+     c*=.975+.32*(mineral-.5)+.27*(fleck-.5);
+   }
    pattern.x+=mod(floor(pattern.y),2.)*.5;
    vec2 aa=max(fwidth(pattern),.002);
    vec2 gap=.5-abs(fract(pattern)-.5);
    float joint=1.-min(smoothstep(.0,.04+aa.x,gap.x),smoothstep(.0,.04+aa.y,gap.y));
    c*=1.+(.09*(rand(floor(pattern))-.5)-joint*.28)*(1.-smoothstep(.08,.45,max(aa.x,aa.y)));
+ }
+ if(style==${cragStyle}.){
+   // Skew the joints across the escarpment. Keep the same coordinates
+   // across adjacent facets and filter the fine grain at map scale.
+   vec2 p=uvWall+uvWall.yx*vec2(.28,-.19);
+   float pixel=length(fwidth(p));
+   float seam=cragNoise(p*vec2(.27,.17)+cragNoise(p*.63)*.64);
+   float cleft=1.-smoothstep(.035,.13+.07*pixel,abs(seam-.39));
+   float grain=cragNoise(p*1.45)-.5;
+   float lichen=smoothstep(.61,.81,cragNoise(p*.19+grain*.32));
+   c=mix(c,vec3(.53,.51,.30),lichen*.5);
+   c*=1.+(.57*(seam-.43)-.26*cleft)*(1.-smoothstep(1.5,4.,pixel))
+     +.51*grain*(1.-smoothstep(.48,1.6,pixel));
  }
  if(style==${settStyle}.){
    vec2 block=uvWall*vec2(6.4,3.6);
@@ -249,7 +275,7 @@ const material = viewMaterial({
    float leaves=rand(floor(foliage*11.));
    c*=1.+(.27*(cluster-.5)+.32*(leaves-.5))*(1.-smoothstep(25.,150.,dist));
  }
- if(style>.5)c=shadeFacade(colour,uvWall,style,pos,n,dist);
+ if(style>.5)c=shadeFacade(colour,uvWall,style,pos,n);
  c*=light;
  if(walking)c=walkFog(c,dist);
  ${phoneDepth}
@@ -303,7 +329,7 @@ function skylineMaterial(walls: boolean) {
       float dist=length(cameraPosition-pos);
       vec3 c=colour;
       #if defined(WALLS) && defined(PHONE_VIEW)
-        c=shadeFacade(colour,uvWall,style,pos,n,dist);
+        c=shadeFacade(colour,uvWall,style,pos,n);
       #endif
       ${phoneDepth}
       gl_FragColor=vec4(walkFog(c*light,dist),1.);

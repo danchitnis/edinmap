@@ -18,7 +18,7 @@ for (const touch of [false, true]) {
       page.on('request', (r) => {
         if (r.url().includes('/city/v1/') && !r.url().endsWith('/water.dat')) assets.push(r.url());
       });
-      await page.goto('/');
+      await page.goto('/#waverley');
       await expect(page.locator('#status')).toBeHidden();
       expect(assets).toHaveLength(0);
       if (!touch) {
@@ -151,7 +151,7 @@ for (const touch of [false, true]) {
 test('Retry a missing landmark and walk without changing a measurement', async ({ page }) => {
   const landmark = '**/city/v1/balmoral.mesh';
   await page.route(landmark, (route) => route.abort());
-  await page.goto('/');
+  await page.goto('/#waverley');
   await expect(page.locator('#status')).toBeHidden();
   await page.locator('#measure-tool').click();
   await page.mouse.click(620, 493);

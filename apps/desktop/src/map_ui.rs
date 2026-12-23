@@ -1,4 +1,5 @@
 mod hud;
+use crate::interface::UI;
 mod icons;
 use crate::{atlas::Layer, Game};
 use egui::{
@@ -25,21 +26,22 @@ impl Game {
         self.stick = Vec2::ZERO;
         hud::edges(ctx);
         let map = self.nav.active;
+        let inset = UI.inset;
         if map {
             self.annotate(ctx)
         }
-        area("brand", Align2::LEFT_TOP, 16., 16.).show(ctx, |ui| {
+        area("brand", Align2::LEFT_TOP, inset, inset).show(ctx, |ui| {
             hud::controls().show(ui, |ui| {
                 ui.horizontal(|ui| {
                     ui.spacing_mut().item_spacing.x = 2.;
-                    if button(ui, Brand, "Opening map", true) {
+                    if button(ui, Glyph("brand"), "Opening map", true) {
                         self.back_to_map();
-                        self.nav.orbit = crate::atlas::Orbit::new(&self.city)
+                        self.nav = crate::navigation::Navigation::new(&self.city)
                     }
                     hud::label(ui, &format!("{} Map", self.city.name), 23., Color32::WHITE);
                     ui.add_space(10.);
                     if map {
-                        if button(ui, Search, "Find a street or place", self.nav.search) {
+                        if button(ui, Glyph("search"), &UI.search.placeholder, self.nav.search) {
                             self.nav.search = !self.nav.search;
                             self.keys.clear();
                             if self.nav.search {
@@ -57,70 +59,76 @@ impl Game {
                 });
             });
         });
-        area("tools", Align2::RIGHT_TOP, -16., 16.).show(ctx, |ui| {
+        area("tools", Align2::RIGHT_TOP, -inset, inset).show(ctx, |ui| {
             hud::controls().show(ui, |ui| {
                 ui.horizontal(|ui| {
-                    if self.city.survey.is_some()
-                        && button(ui, Text("P"), "Photo survey · P", self.survey.open)
-                    {
-                        self.open_survey();
-                    }
-                    if button(ui, Info, "Map information and controls", self.nav.info) {
-                        self.nav.info = !self.nav.info
-                    }
-                    if button(
-                        ui,
-                        Screen,
-                        "Full screen",
-                        self.window.fullscreen().is_some(),
-                    ) {
-                        self.window
-                            .set_fullscreen(if self.window.fullscreen().is_some() {
-                                None
-                            } else {
-                                Some(Fullscreen::Borderless(None))
-                            });
-                    }
-                    if button(ui, Settings, "Settings", self.menu) {
-                        self.menu = !self.menu;
-                        self.keys.clear();
-                        self.drag = false;
-                        self.nav.dismiss();
+                    for item in &UI.tools {
+                        let (icon, selected) = match item.id.as_str() {
+                            "survey-tool" if self.city.survey.is_some() => {
+                                (Text("P"), self.survey.open)
+                            }
+                            "about" => (Glyph(&item.icon), self.nav.info),
+                            "fullscreen" => (Glyph(&item.icon), self.window.fullscreen().is_some()),
+                            "settings" => (Glyph(&item.icon), self.menu),
+                            _ => continue,
+                        };
+                        if button(ui, icon, &item.label, selected) {
+                            match item.id.as_str() {
+                                "survey-tool" => self.open_survey(),
+                                "about" => self.nav.info = !self.nav.info,
+                                "fullscreen" => self.window.set_fullscreen(
+                                    (!selected).then_some(Fullscreen::Borderless(None)),
+                                ),
+                                "settings" => {
+                                    self.menu = !self.menu;
+                                    self.keys.clear();
+                                    self.drag = false;
+                                    self.nav.dismiss();
+                                }
+                                _ => unreachable!(),
+                            }
+                        }
                     }
                 })
             });
         });
-        area("navigation", Align2::RIGHT_CENTER, -16., 0.).show(ctx, |ui| {
+        area("navigation", Align2::RIGHT_CENTER, -inset, 0.).show(ctx, |ui| {
             hud::controls().show(ui, |ui| {
-                ui.spacing_mut().item_spacing.y = 3.;
-                if map {
-                    if button(ui, North(self.nav.orbit.yaw), "Face north", false) {
-                        self.nav.orbit.yaw = 0.;
+                ui.spacing_mut().item_spacing.y = UI.gap;
+                for item in &UI.rail {
+                    let (icon, selected) = match item.id.as_str() {
+                        "compass" => (
+                            North(if map {
+                                self.nav.orbit.yaw
+                            } else {
+                                self.camera.bearing()
+                            }),
+                            false,
+                        ),
+                        "in" | "out" | "home" if map => (Glyph(&item.icon), false),
+                        "perspective" if map => {
+                            (Text(if self.nav.orbit.flat { "3D" } else { "2D" }), false)
+                        }
+                        "walk" => (Glyph(&item.icon), !map && !self.camera.fly),
+                        "drone" => (Glyph(&item.icon), !map && self.camera.fly),
+                        _ => continue,
+                    };
+                    if button(ui, icon, &item.label, selected) {
+                        match item.id.as_str() {
+                            "compass" if map => self.nav.orbit.yaw = 0.,
+                            "compass" if self.camera.fly => {
+                                self.camera.look_offset = -self.camera.yaw
+                            }
+                            "compass" => self.camera.yaw = 0.,
+                            "in" => self.zoom(self.size() * 0.5, UI.zoom),
+                            "out" => self.zoom(self.size() * 0.5, 1. / UI.zoom),
+                            "home" => self.home(),
+                            "perspective" => self.nav.orbit.flat = !self.nav.orbit.flat,
+                            "walk" | "drone" if selected => self.back_to_map(),
+                            "walk" | "drone" => self.travel(item.id == "drone"),
+                            _ => unreachable!(),
+                        }
                     }
-                    if button(ui, Plus, "Zoom in", false) {
-                        self.zoom(self.size() * 0.5, 0.55)
-                    }
-                    if button(ui, Minus, "Zoom out", false) {
-                        self.zoom(self.size() * 0.5, 1. / 0.55)
-                    }
-                    if button(ui, Home, "Home · Show the full map", false) {
-                        self.home()
-                    }
-                    let flat = self.nav.orbit.flat;
-                    if button(
-                        ui,
-                        Text(if flat { "3D" } else { "2D" }),
-                        "Switch perspective",
-                        false,
-                    ) {
-                        self.nav.orbit.flat = !flat
-                    }
-                }
-                if button(ui, Walk, "Walk at street level", !map && !self.camera.fly) {
-                    self.travel(false)
-                }
-                if button(ui, Drone, "Explore by drone", !map && self.camera.fly) {
-                    self.travel(true)
                 }
             });
         });
@@ -132,7 +140,7 @@ impl Game {
         } else {
             area("return", Align2::RIGHT_BOTTOM, -16., -36.).show(ctx, |ui| {
                 hud::controls().show(ui, |ui| {
-                    if action(ui, Layers, "Back to map", false) {
+                    if action(ui, Glyph("layers"), "Back to map", false) {
                         self.back_to_map()
                     }
                 });
@@ -145,7 +153,7 @@ impl Game {
                 };
                 area("camera", Align2::RIGHT_BOTTOM, x, y).show(ctx, |ui| {
                     hud::controls().show(ui, |ui| {
-                        if action(ui, Camera, "Camera", false) {
+                        if action(ui, Glyph("camera"), "Camera", false) {
                             self.open_phone()
                         }
                     });
@@ -201,7 +209,7 @@ impl Game {
                     egui::TextEdit::singleline(&mut self.nav.query)
                         .id("find".into())
                         .desired_width(275.)
-                        .hint_text("Find a street or place"),
+                        .hint_text(&UI.search.placeholder),
                 );
                 let enter = edit.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
                 let query = self.nav.query.trim().to_lowercase();
@@ -233,11 +241,14 @@ impl Game {
                 if matches.is_empty() {
                     ui.label("No matching places");
                 }
-                for (_, rank, name, p) in matches.into_iter().take(7) {
+                for (_, rank, name, p) in matches.into_iter().take(UI.search.limit) {
                     if ui.selectable_label(false, name).clicked() || enter {
                         self.select(p);
-                        self.nav.orbit.distance =
-                            if (2..=3).contains(&rank) { 1600. } else { 480. };
+                        self.nav.orbit.distance = if (2..=3).contains(&rank) {
+                            UI.search.far
+                        } else {
+                            UI.search.near
+                        };
                         self.nav.search = false;
                         break;
                     }
@@ -246,28 +257,54 @@ impl Game {
         });
     }
     fn map_tools(&mut self, ctx: &Context) {
-        area("dock", Align2::CENTER_BOTTOM, 0., -32.).show(ctx, |ui| {
+        area("dock", Align2::CENTER_BOTTOM, 0., -UI.dock_bottom).show(ctx, |ui| {
             hud::controls().show(ui, |ui| {
                 ui.horizontal(|ui| {
-                    if action(ui, Layers, "Layers", self.nav.layers) {
-                        self.nav.layers = !self.nav.layers;
-                    }
-                    if action(ui, Ruler, "Measure", self.nav.measuring) {
-                        self.nav.measuring = !self.nav.measuring;
-                        self.nav.layers = false;
+                    for item in &UI.dock {
+                        match item.id.as_str() {
+                            "layers"
+                                if action(ui, Glyph(&item.icon), &item.label, self.nav.layers) =>
+                            {
+                                self.nav.layers = !self.nav.layers
+                            }
+                            "measure-tool"
+                                if action(
+                                    ui,
+                                    Glyph(&item.icon),
+                                    &item.label,
+                                    self.nav.measuring,
+                                ) =>
+                            {
+                                self.nav.measuring = !self.nav.measuring;
+                                self.nav.layers = false;
+                            }
+                            _ => (),
+                        }
                     }
                 })
             });
         });
         if self.nav.layers {
-            area("layers", Align2::CENTER_BOTTOM, 0., -90.).show(ctx, |ui| {
+            area(
+                "layers",
+                Align2::CENTER_BOTTOM,
+                0.,
+                -UI.dock_bottom - UI.button - 20.,
+            )
+            .show(ctx, |ui| {
                 panel().inner_margin(14.).show(ui, |ui| {
                     ui.set_width(254.);
                     ui.strong("Layers");
                     ui.horizontal(|ui| {
-                        ui.selectable_value(&mut self.nav.layer, Layer::Slope, "Slope");
-                        ui.selectable_value(&mut self.nav.layer, Layer::Elevation, "Elevation");
-                        ui.selectable_value(&mut self.nav.layer, Layer::Buildings, "3D buildings");
+                        for item in &UI.layers {
+                            let layer = match item.id.as_str() {
+                                "slope-view" => Layer::Slope,
+                                "elevation" => Layer::Elevation,
+                                "city-view" => Layer::Buildings,
+                                _ => continue,
+                            };
+                            ui.selectable_value(&mut self.nav.layer, layer, item.label.as_str());
+                        }
                     });
                     ui.separator();
                     ui.checkbox(&mut self.nav.names, "Place and street names");
@@ -365,7 +402,7 @@ impl Game {
             let pad = if ctx.screen_rect().width() < 720. {
                 area("walk-pad", Align2::LEFT_BOTTOM, 14., -34.)
             } else {
-                area("walk-pad", Align2::CENTER_BOTTOM, 0., -32.)
+                area("walk-pad", Align2::CENTER_BOTTOM, 0., -UI.dock_bottom)
             };
             pad.show(ctx, |ui| {
                 let (r, response) = ui.allocate_exact_size(vec2(90., 90.), egui::Sense::drag());
@@ -453,14 +490,11 @@ impl Game {
             }
         }
         let mut seen = std::collections::HashSet::new();
-        let rank_limit = match o.distance as i32 {
-            0..=650 => 11,
-            651..=1350 => 9,
-            1351..=3000 => 8,
-            3001..=6500 => 4,
-            6501..=16000 => 3,
-            _ => 2,
-        };
+        let rank_limit = UI
+            .label_ranks
+            .iter()
+            .find(|(max, _)| o.distance <= *max)
+            .map_or(2, |&(_, rank)| rank);
         for (rank, name, x, z) in &atlas.labels {
             if *rank > rank_limit || boxes.len() >= 34 {
                 break;

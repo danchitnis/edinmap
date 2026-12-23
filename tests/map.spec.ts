@@ -133,7 +133,7 @@ test('free touch measurement stays put when streets become available', async ({ 
   const page = await newPage(browser, { viewport: { width: 390, height: 844 }, hasTouch: true });
   const tiles = 'https://tiles.openfreemap.org/**';
   await page.route(tiles, (route) => route.abort());
-  await page.goto('/');
+  await page.goto('/#waverley');
   await loaded(page);
   await expect(page.locator('#measure')).toBeHidden();
   await page.locator('#measure-tool').tap();
@@ -163,7 +163,7 @@ test('A to B uses true ground across views and scale changes, without moving the
 }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  await page.goto('/');
+  await page.goto('/#waverley');
   await loaded(page);
   await expect(page.locator('#measure')).toBeHidden();
   await expect(page.locator('#street-names .road').first()).toBeVisible();
@@ -217,7 +217,7 @@ test('A to B uses true ground across views and scale changes, without moving the
 test('browse, rotate, switch perspective and exit Measure without resetting the camera', async ({
   page,
 }) => {
-  await page.goto('/');
+  await page.goto('/#waverley');
   await loaded(page);
   const compass = page.locator('#compass');
   await page.mouse.click(495, 335);
@@ -312,7 +312,7 @@ test('imagery outage leaves terrain usable and late arrivals cannot re-open Meas
   page,
 }) => {
   await page.route('**/TCI.tif', (route) => route.abort());
-  await page.goto('/');
+  await page.goto('/#waverley');
   await page.locator('#layers').click();
   await page.locator('#satellite').click();
   await expect(page.locator('#photo-notice')).toBeVisible();
@@ -352,7 +352,7 @@ test('touch pan, twist, pinch and double-tap leave the slope selection empty', a
       type,
       touchPoints: points.map(([x, y], id) => ({ x: x!, y: y!, id })),
     });
-  await page.goto('/');
+  await page.goto('/#waverley');
   await loaded(page);
   await page.locator('#measure-tool').tap();
   const compass = page.locator('#compass');

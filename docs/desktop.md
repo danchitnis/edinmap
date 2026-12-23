@@ -33,7 +33,7 @@ To try another pack without changing the shortcut, run `apps/desktop/target/rele
 
 The [district guide](districts.md) lists 31 saved street views, how local styles and street furniture are chosen and which details still need visual review.
 
-The desktop opens on the **3D buildings** map over Waverley. The web app starts there in **Slope**. Both use the same opening camera and LiDAR source. No network connection is needed on desktop once the pack is installed.
+Both apps open in **3D buildings** looking north over Edinburgh Castle. Select the blue layers icon next to the title or press **R** to reset the camera and layers. The opening, toolbar order, icons and search settings come from the [shared interface files](../README.md#map-data). No network connection is needed on desktop once the pack is installed.
 
 | Action          | Desktop controls                                                                                                                                                                                                                                                                                            |
 | --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

@@ -7,8 +7,10 @@ mod city;
 mod drone;
 mod horizon;
 mod inspect;
+mod interface;
 mod map_check;
 mod map_ui;
+use interface::UI;
 mod navigation;
 mod phone;
 mod render;
@@ -398,7 +400,7 @@ impl Game {
         let held = |k| f32::from(self.keys.contains(&k));
         let c = &mut self.camera;
         if c.fly {
-            c.yaw += (held(Key::ArrowRight) - held(Key::ArrowLeft)) * dt * 1.6;
+            c.yaw += (held(Key::ArrowRight) - held(Key::ArrowLeft)) * dt * UI.flight.turn;
             c.pitch = (c.pitch + (held(Key::ArrowUp) - held(Key::ArrowDown)) * dt).clamp(-1.5, 1.5);
         }
         let f = c.forward();
@@ -416,7 +418,11 @@ impl Game {
                 &mut c.pos,
                 dir,
                 held(Key::KeyE) - held(Key::KeyQ),
-                dt * if fast { 110. } else { 24. },
+                dt * if fast {
+                    UI.flight.fast
+                } else {
+                    UI.flight.speed
+                },
             );
             let g = &self.city.grid;
             c.pos.x = c
@@ -915,9 +921,9 @@ impl ApplicationHandler for App {
                                 g.keys.clear();
                             }
                             Key::Home if map => g.home(),
-                            Key::Equal | Key::NumpadAdd if map => g.zoom(g.size() * 0.5, 0.55),
+                            Key::Equal | Key::NumpadAdd if map => g.zoom(g.size() * 0.5, UI.zoom),
                             Key::Minus | Key::NumpadSubtract if map => {
-                                g.zoom(g.size() * 0.5, 1. / 0.55)
+                                g.zoom(g.size() * 0.5, 1. / UI.zoom)
                             }
                             Key::KeyR => {
                                 g.camera = Camera::at(&g.city.views[0]);

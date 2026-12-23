@@ -78,8 +78,7 @@ svg {
   fill: none;
   flex-shrink: 0;
 }
-button:hover,
-.tools a:hover {
+button:hover {
   background-color: #233644;
   color: white;
 }
@@ -98,7 +97,7 @@ dialog {
   box-shadow: 0 6px 20px #030a121c;
   backdrop-filter: blur(16px) saturate(115%);
 }
-.panel:is(.action, .icon, .zoom),
+.panel:is(.action, .icon),
 #compass {
   background: var(--hud);
   border: none;
@@ -107,7 +106,7 @@ dialog {
   box-shadow: inset 0 1px 0 #def5ff30;
   text-shadow: var(--shade);
 }
-.panel:is(.action, .icon, .zoom) svg {
+.panel:is(.action, .icon) svg {
   filter: drop-shadow(0 1px 2px #0213229c);
 }
 .panel:is(.icon, .action):hover,
@@ -220,25 +219,10 @@ nav {
   place-items: center;
   position: relative;
 }
-#compass span {
-  position: absolute;
-  top: -19px;
-  font: 12px var(--mono);
-  color: #e7f4f7;
-  text-shadow: 0 1px 3px #001;
-}
 #compass svg {
   width: 38px;
   height: 38px;
   stroke: none;
-}
-.zoom .icon {
-  width: 44px;
-  border-radius: 22px 22px 0 0;
-}
-.zoom .icon + button {
-  border-top: 1px solid var(--line);
-  border-radius: 0 0 22px 22px;
 }
 .heading {
   font-size: 14px;
@@ -877,9 +861,6 @@ footer .resolution {
   .brand {
     gap: 7px;
   }
-  .brand img {
-    width: 32px;
-  }
   h1 {
     font-size: 22px;
   }
@@ -889,8 +870,7 @@ footer .resolution {
   .tools {
     gap: 6px;
   }
-  .icon,
-  .zoom .icon {
+  .icon {
     height: 42px;
     width: 42px;
   }
@@ -972,18 +952,11 @@ footer .resolution {
   main {
     --bottom: 80px;
   }
-  .brand img {
-    width: 29px;
-  }
   h1 {
     font-size: clamp(16px, 5.4vw, 22px);
   }
   .tools {
     gap: 3px;
-  }
-  .tools .icon {
-    width: 39px;
-    height: 41px;
   }
   nav {
     top: 39%;
@@ -1008,13 +981,9 @@ footer .resolution {
     top: 46%;
   }
   nav .icon,
-  nav .zoom .icon,
   #compass {
     height: 34px;
     width: 36px;
-  }
-  #compass span {
-    display: none;
   }
   #compass svg {
     width: 26px;
@@ -1026,9 +995,6 @@ footer .resolution {
   .action {
     height: 39px;
     padding: 0 10px;
-  }
-  .brand img {
-    width: 29px;
   }
   h1 {
     font-size: 19px;
@@ -1199,18 +1165,7 @@ main:not([data-city]) #city-credit,
 }
 main:not([data-walking]) #walk-profile,
 main:not([data-walking]) #walk-controls,
-main[data-walking]
-  :is(
-    .dock,
-    .lower,
-    #street-names,
-    #measurement-line,
-    .endpoint,
-    #perspective,
-    .zoom,
-    #home,
-    #walk
-  ) {
+main[data-walking] :is(.dock, .lower, #street-names, #measurement-line, .endpoint) {
   display: none;
 }
 main[data-walking] canvas {
@@ -1246,10 +1201,10 @@ main[data-walking] canvas:active {
   white-space: nowrap;
 }
 #walk-settings {
-  position: absolute;
-  right: 0;
-  bottom: calc(100% + 10px);
-  width: min(270px, 100%);
+  position: fixed;
+  right: var(--pad);
+  top: calc(var(--pad) + var(--diameter) + 15px);
+  width: min(270px, calc(100% - 2 * var(--pad)));
   max-height: calc(100dvh - var(--bottom) - 120px);
   overflow: auto;
   padding: 14px 16px 6px;
@@ -1333,7 +1288,7 @@ main[data-walking] canvas:active {
     font-size: 13px;
     padding: 0 12px;
   }
-  #walk-controls:has(#walk-adjust[aria-expanded='true']) #walk-hint {
+  main:has(#walk-adjust[aria-expanded='true']) #walk-hint {
     display: none;
   }
 }

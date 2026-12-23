@@ -1,7 +1,9 @@
 import { city as region } from '#city/index.ts';
 import { MathUtils, PerspectiveCamera, Scene, Vector3, WebGLRenderer } from 'three';
 import { MapControls } from 'three/addons/controls/MapControls.js';
-import { openingView } from '#city/view.ts';
+import { openingView, terrainView } from '#city/view.ts';
+import ui from '../../../shared/interface.json' with { type: 'json' };
+import { placeSearch } from './search.ts';
 import { gestures } from './gestures.ts';
 import { createPhotos } from './photos.ts';
 import { createMosaic } from './vhr.ts';
@@ -16,7 +18,7 @@ import { crossingAt, roadFloor } from '#city/forth.ts';
 import { cityLayer } from './city/layer.ts';
 import { walkingView, phoneView } from './city/visibility.ts';
 import { walker } from '../../../modes/walking/walk.ts';
-import { walking, exaggeration, pivot, slopes, satellite, photoMix } from './terrain.ts';
+import { walking, exaggeration, pivot, slopes, natural, satellite, photoMix } from './terrain.ts';
 
 function element<T extends Element = HTMLElement>(selector: string) {
   const found = document.querySelector<T>(selector);
@@ -52,6 +54,13 @@ export function start() {
       surveyButton.disabled = false;
     }
   };
+  element('#survey-tool').onclick = () => {
+    dialog.showModal();
+    surveyButton.click();
+  };
+  const resolution = element<HTMLInputElement>('#retina');
+  const pixelRatio = () => (resolution.checked ? devicePixelRatio : 1);
+  resolution.onchange = () => resize();
   const fullscreen = element('#fullscreen');
   if (!document.fullscreenEnabled) fullscreen.hidden = true;
   fullscreen.onclick = () => {
@@ -99,6 +108,7 @@ export function start() {
   let moving = false;
   let settle = 0;
   let atHome = true;
+  let acquireHeight = false;
   let tween = 0;
   let requestedZoom: number | undefined;
   function stopFlight() {
@@ -131,9 +141,12 @@ export function start() {
   retry.onclick = stream.retry;
 
   let streetsLayer: ReturnType<typeof import('./streets').streets> | undefined;
+  const names = element<HTMLInputElement>('#names');
+  names.onchange = () => void toggleStreets(names.checked);
   const streetsButton = element('#streets');
   const streetNotice = element('#street-notice');
   async function toggleStreets(enabled: boolean) {
+    names.checked = enabled;
     streetsButton.setAttribute('aria-pressed', String(enabled));
     streetNotice.hidden = true;
     try {
@@ -160,7 +173,42 @@ export function start() {
   const tool = element('#measure-tool');
   const panel = element('#layer-panel');
   const layers = element('#layers');
+  const search = element('#search-panel');
+  const preferences = element('#preferences');
+  const openSearch = placeSearch((x, z, range) => {
+    dismiss();
+    canvas.focus();
+    fly(new Vector3(x, focusGround(x, z) ?? controls.target.y, z), range);
+  });
+  function dismiss() {
+    for (const [id, box] of [
+      ['search', search],
+      ['settings', preferences],
+    ] as const) {
+      box.hidden = true;
+      element('#' + id).setAttribute('aria-expanded', 'false');
+    }
+  }
+  function popover(id: string, box: HTMLElement) {
+    const button = element('#' + id);
+    button.setAttribute('aria-controls', box.id);
+    button.setAttribute('aria-expanded', 'false');
+    button.onclick = () => {
+      const open = box.hidden;
+      dismiss();
+      showPanel(false);
+      if (open) {
+        box.hidden = false;
+        button.setAttribute('aria-expanded', 'true');
+        if (box === search) void openSearch();
+      }
+    };
+  }
+  popover('search', search);
+  popover('settings', preferences);
+  element('#close-settings').onclick = dismiss;
   function showPanel(open: boolean) {
+    if (open) dismiss();
     layers.setAttribute('aria-expanded', String(open));
     panel.hidden = !open;
     refresh();
@@ -171,6 +219,7 @@ export function start() {
     layers.focus();
   };
   document.addEventListener('pointerdown', (e) => {
+    if (e.target instanceof Element && !e.target.closest('.popover,#search,#settings')) dismiss();
     if (e.target !== canvas) cancelTap();
     if (
       e.target instanceof Node &&
@@ -221,6 +270,7 @@ export function start() {
     resize,
     refresh,
     prepare() {
+      dismiss();
       atHome = false;
       stopFlight();
       cancelTap();
@@ -231,7 +281,7 @@ export function start() {
     restore() {
       buildings.setAttribute('aria-pressed', String(layer === 'dsm'));
       renderer.setClearColor(0, 0);
-      renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+      renderer.setPixelRatio(Math.min(pixelRatio(), 2));
     },
   });
   let slow = 0,
@@ -254,7 +304,7 @@ export function start() {
       const elapsed = now - lastDraw;
       if (elapsed > 38 && elapsed < 150) slow = Math.min(30, slow + 1);
       else if (elapsed < 22) slow = Math.max(0, slow - 0.2);
-      const ratio = Math.min(devicePixelRatio, slow > 12 ? 1 : innerWidth < 750 ? 1.35 : 1.6);
+      const ratio = Math.min(pixelRatio(), slow > 12 ? 1 : innerWidth < 750 ? 1.35 : 1.6);
       if (renderer.getPixelRatio() !== ratio) renderer.setPixelRatio(ratio);
     }
     lastDraw = now;
@@ -283,7 +333,13 @@ export function start() {
     );
     const ground = focusGround(target.x, target.z);
     // Refine the orbit pivot when a more detailed bare-earth patch arrives.
-    if (!inWalk && ground !== undefined && controls.getDistance() < 5000) {
+    if (
+      !inWalk &&
+      (!natural.value || acquireHeight) &&
+      ground !== undefined &&
+      controls.getDistance() < 5000
+    ) {
+      if (!loadingTerrain) acquireHeight = false;
       camera.position.y += ground - target.y;
       target.y = ground;
     }
@@ -301,13 +357,7 @@ export function start() {
     const aerial = satellite.value && !walking.value;
     photos(camera, target, aerial, moving);
     element('#copernicus').hidden = !aerial || photoMix.value === 0;
-    mosaic(
-      target.x,
-      target.z,
-      walking.value ? 0 : distance,
-      aerial || walking.value || layer === 'dsm',
-      moving,
-    );
+    mosaic(target.x, target.z, walking.value ? 0 : distance, aerial || walking.value, moving);
     const angle = inWalk ? walk.heading() : controls.getAzimuthalAngle();
     compass.style.transform = 'rotate(' + angle + 'rad)';
     if (measuring && !phone) ruler.update(camera, stream.groundCell, stream.ground, ready);
@@ -335,7 +385,7 @@ export function start() {
   }
 
   function viewOffset() {
-    return Math.min(45, innerHeight * 0.045);
+    return natural.value || walking.value ? 0 : Math.min(45, innerHeight * 0.045);
   }
 
   // Fit the rotated footprint inside the space between the header and legend.
@@ -378,7 +428,7 @@ export function start() {
     refresh();
   }
   function resize() {
-    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    renderer.setPixelRatio(Math.min(pixelRatio(), 2));
     const w = canvas.clientWidth,
       h = canvas.clientHeight;
     renderer.setSize(w, h, false);
@@ -401,7 +451,7 @@ export function start() {
     focus.x += dx;
     focus.z += dz;
     const ground = focusGround(focus.x, focus.z);
-    if (!walking.value && ground !== undefined && controls.getDistance() < 5000) {
+    if (!walking.value && !natural.value && ground !== undefined && controls.getDistance() < 5000) {
       camera.position.y += ground - focus.y;
       focus.y = ground;
     }
@@ -412,6 +462,7 @@ export function start() {
   function fly(target: Vector3, distance: number, azimuth = controls.getAzimuthalAngle()) {
     atHome = false;
     stopFlight();
+    acquireHeight = false;
     const from = controls.target.clone();
     const start = performance.now();
     const initial = controls.getDistance();
@@ -430,7 +481,11 @@ export function start() {
         .add(controls.target);
       controls.update();
       if (t < 1) tween = requestAnimationFrame(frame);
-      else requestedZoom = undefined;
+      else {
+        requestedZoom = undefined;
+        acquireHeight = true;
+        refresh();
+      }
     }
     tween = requestAnimationFrame(frame);
   }
@@ -454,9 +509,20 @@ export function start() {
     fly(target, next);
     requestedZoom = next;
   }
-  element('#in').onclick = () => zoom(0.55);
-  element('#out').onclick = () => zoom(1 / 0.55);
-  element('#home').onclick = home;
+  element('#in').onclick = () => zoom(ui.zoom);
+  element('#out').onclick = () => zoom(1 / ui.zoom);
+  function fitCity() {
+    home();
+    setFlat(true);
+    controls.target.set((region.grid.west + region.east) / 2, 0, (region.top + region.south) / 2);
+    const range =
+      Math.max((region.east - region.grid.west) / camera.aspect, region.south - region.top) * 2.05;
+    controls.maxDistance = Math.max(controls.maxDistance, range * 1.1);
+    camera.position.setFromSphericalCoords(range, 0.000001, 0).add(controls.target);
+    controls.update();
+    atHome = false;
+  }
+  element('#home').onclick = fitCity;
   compass.onclick = () =>
     walking.value ? walk.north() : fly(controls.target.clone(), controls.getDistance(), 0);
   window.addEventListener('keydown', (event) => {
@@ -467,6 +533,19 @@ export function start() {
       event.ctrlKey
     )
       return;
+    if (event.key === 'Escape' && (!search.hidden || !preferences.hidden)) {
+      dismiss();
+      canvas.focus();
+      return;
+    }
+    if (walk.phone.active()) return;
+    if (event.code === 'KeyP' && !event.repeat) {
+      dismiss();
+      element('#survey-tool').click();
+      return;
+    }
+    if (walking.value) return;
+    if (event.code === 'KeyR') opening();
     if (event.key === 'Escape') {
       if (!panel.hidden) {
         showPanel(false);
@@ -476,9 +555,9 @@ export function start() {
         tool.focus();
       }
     }
-    if (event.key === 'Home') home();
-    if (event.key === '+' || event.key === '=') zoom(0.55);
-    if (event.key === '-') zoom(1 / 0.55);
+    if (event.key === 'Home') fitCity();
+    if (event.key === '+' || event.key === '=') zoom(ui.zoom);
+    if (event.key === '-') zoom(1 / ui.zoom);
   });
   const perspective = element('#perspective');
   let tilt: number = openingView.tilt;
@@ -509,9 +588,18 @@ export function start() {
     buildings.setAttribute('aria-pressed', String(layer === 'dsm'));
     refresh();
   };
-  const modes = ['slope-view', 'elevation', 'satellite'];
+  const modes = [...ui.layers.map((item) => item.id), 'satellite'];
   for (const id of modes)
     element('#' + id).onclick = () => {
+      const wasNatural = natural.value;
+      natural.value = id === 'city-view';
+      main.toggleAttribute('data-natural', natural.value);
+      if (natural.value !== wasNatural) {
+        streetsLayer?.enable(names.checked);
+        if (id !== 'satellite' && natural.value !== (layer === 'dsm')) buildings.click();
+        updateScale();
+        resize();
+      }
       slopes.value = id === 'slope-view';
       satellite.value = id === 'satellite';
       main.toggleAttribute('data-slopes', slopes.value);
@@ -526,14 +614,14 @@ export function start() {
       dialog.close();
       if (walking.value) walk.leave(true);
       showPanel(false);
-      if ((layer === 'dsm') !== (view === 'satellite')) buildings.click();
+      if (!natural.value && (layer === 'dsm') !== (view === 'satellite')) buildings.click();
       element('#' + view).click();
     };
   }
   const slider = element<HTMLInputElement>('#scale');
   function updateScale() {
     const scale = slider.valueAsNumber;
-    exaggeration.value = scale;
+    exaggeration.value = natural.value ? 1 : scale;
     element('output').textContent = scale.toFixed(1) + '×';
     slider.style.setProperty('--fill', ((scale - 1) * 100) / 9 + '%');
     refresh();
@@ -590,7 +678,13 @@ export function start() {
       stopFlight();
     },
     tap(x, y) {
-      if (measuring) ruler.pick(pickGround(x, y));
+      const point = pickGround(x, y);
+      if (measuring) ruler.pick(point);
+      else if (point)
+        fly(
+          new Vector3(point[0], focusGround(...point) ?? controls.target.y, point[1]),
+          controls.getDistance(),
+        );
     },
     zoom(x, y, factor) {
       if (
@@ -608,6 +702,7 @@ export function start() {
       const focus = controls.target;
       camera.updateMatrixWorld();
       const point = pickGround(x, y);
+      acquireHeight = true;
       camera.position.sub(focus).multiplyScalar(ratio);
       if (point) {
         focus.x += (point[0] - focus.x) * (1 - ratio);
@@ -617,14 +712,26 @@ export function start() {
       controls.update();
     },
   });
-  resize();
-  void toggleStreets(true);
-  if (location.hash !== '#city') {
+  function opening(route = '') {
+    if (walking.value) walk.leave(true);
+    stopFlight();
+    acquireHeight = false;
+    dismiss();
+    showPanel(false);
+    if (measuring) setMeasuring(false);
     atHome = false;
-    controls.target.set(...openingView.target);
-    let distance: number = openingView.distance;
-    let yaw = 0;
-    if (import.meta.env.PUBLIC_CITY_PILOT === '1' && location.hash.startsWith('#pilot=')) {
+    setFlat(false);
+    slider.value = slider.defaultValue;
+    const pilot = import.meta.env.PUBLIC_CITY_PILOT === '1' && route.startsWith('#pilot=');
+    const view = pilot || route === terrainView.hash ? terrainView : openingView;
+    if (view === openingView) element('#city-view').click();
+    updateScale();
+    void toggleStreets(true);
+    controls.target.fromArray(view.target);
+    let distance: number = view.distance;
+    tilt = view.tilt;
+    let yaw = -view.bearing;
+    if (pilot) {
       const [east, north, height, bearing = 0, range = 325] = location.hash
         .slice(7)
         .split(',')
@@ -638,4 +745,10 @@ export function start() {
     camera.position.setFromSphericalCoords(distance, tilt, yaw).add(controls.target);
     controls.update();
   }
+  element('#opening').onclick = element('#reset-map').onclick = () => opening();
+  resize();
+  if (location.hash === '#city') void toggleStreets(true);
+  else opening(location.hash);
+  // Keep the heat map legend out of the static first paint while scripts load.
+  main.toggleAttribute('data-slopes', slopes.value);
 }

@@ -1,9 +1,11 @@
+import ui from '../../../shared/interface.json' with { type: 'json' };
+import { streetIndex } from './search.ts';
 import { city } from '#city/index.ts';
 import { VectorTile } from '@mapbox/vector-tile';
 import { PbfReader } from 'pbf';
 import proj4 from 'proj4';
 import { CanvasTexture, Vector3, type PerspectiveCamera } from 'three';
-import { streetMap, streetArea, pivot, exaggeration, slopes } from './terrain.ts';
+import { streetMap, streetArea, pivot, exaggeration, slopes, natural } from './terrain.ts';
 import type { Point } from './slope.ts';
 
 // EPSG:27700, OSGB36 to WGS84 seven-parameter transformation.
@@ -122,6 +124,8 @@ export function streets(refresh: () => void) {
   const cache = new Map<string, Data>();
   let template: string | undefined;
   let labels: Label[] = [];
+  let index: Awaited<ReturnType<typeof streetIndex>> | undefined;
+  let loadingIndex = false;
   let selection = '';
   let active = false;
   let pending: AbortController | undefined;
@@ -232,7 +236,26 @@ export function streets(refresh: () => void) {
     const cx = snap(target.x),
       cz = snap(target.z);
     const id = [cx, cz, size, slopes.value].join('/');
-    if (!moving && !issue && id !== selection) {
+    // The 3D city already has modelled streets. Reuse the native atlas
+    // positions and rank levels instead of fetching a second road network.
+    if (natural.value && !index && !loadingIndex && !issue) {
+      loadingIndex = true;
+      void streetIndex()
+        .then((rows) => {
+          index = rows;
+        })
+        .catch(() => {
+          if (natural.value && active) {
+            issue = true;
+            notice.hidden = false;
+          }
+        })
+        .finally(() => {
+          loadingIndex = false;
+          refresh();
+        });
+    }
+    if (!natural.value && !moving && !issue && id !== selection) {
       pending?.abort();
       selection = id;
       void paint(cx, cz, size, zoom, id);
@@ -240,16 +263,34 @@ export function streets(refresh: () => void) {
     text.replaceChildren();
     if (moving || issue) return;
     const boxes = Array.from(
-      document.querySelectorAll<HTMLElement>('.panel,nav,.brand,#status,.endpoint'),
+      document.querySelectorAll<HTMLElement>('.panel,nav,.brand,.tools,#status,.endpoint'),
     )
       .filter((el) => el.offsetWidth)
       .map((el) => el.getBoundingClientRect());
+    if (natural.value) boxes.push(new DOMRect(innerWidth / 2 - 15, innerHeight / 2 - 12, 30, 24));
     const used = new Set<string>();
     const point = new Vector3();
-    for (const label of labels) {
+    let candidates = labels;
+    if (natural.value) {
+      if (!index) return;
+      candidates = [];
+      const limit = ui.labelRanks.find(([max]) => distance <= max!)?.[1] ?? 2;
+      for (const [rank, name, x, z] of index) {
+        if (rank > limit) break;
+        if (
+          (rank === 4 && distance > 950) ||
+          (rank === 0 && distance < 4500) ||
+          (rank < 4 && distance < 600 && rank !== 1)
+        )
+          continue;
+        if ((x - target.x) ** 2 + (z - target.z) ** 2 > 4 * distance ** 2) continue;
+        candidates.push({ rank: rank <= 2 ? -1 : rank, name, path: [[x, z]] });
+      }
+    }
+    for (const label of candidates) {
       if (used.has(label.name)) continue;
       const place = label.rank === -1;
-      if (place && distance < 1600) continue;
+      if (!natural.value && place && distance < 1600) continue;
       // Long straight roads can cross the entire close-up between two OSM vertices.
       // Add label candidates only along segments near the viewport.
       const path =
@@ -296,7 +337,7 @@ export function streets(refresh: () => void) {
           top > innerHeight - 60
         )
           continue;
-        const padding = place ? 45 : 28;
+        const padding = natural.value ? 42 : place ? 45 : 28;
         if (
           boxes.some(
             (r) =>
@@ -317,7 +358,7 @@ export function streets(refresh: () => void) {
         used.add(label.name);
         break;
       }
-      if (used.size >= 42) break;
+      if (used.size >= (natural.value ? 30 : 42)) break;
     }
   }
 

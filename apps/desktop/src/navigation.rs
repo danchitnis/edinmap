@@ -261,11 +261,15 @@ impl Game {
         }
         self.nav.landing = None;
         self.camera = Camera {
-            pos: Vec3::new(p.x, self.ground(p) + 65., p.y),
+            pos: Vec3::new(
+                p.x,
+                self.ground(p) + crate::interface::UI.flight.height,
+                p.y,
+            ),
             fly: true,
             yaw: self.nav.orbit.yaw,
             look_offset: 0.,
-            pitch: -0.46,
+            pitch: crate::interface::UI.flight.pitch,
         };
         self.notice.clear();
         if !fly {

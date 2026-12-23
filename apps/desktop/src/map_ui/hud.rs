@@ -1,4 +1,4 @@
-use super::{area, Game, ACCENT};
+use super::{area, Game, ACCENT, UI};
 use egui::{
     pos2, vec2, Align2, Color32, Context, FontId, Frame, Mesh, Painter, Pos2, Sense, Stroke, Ui,
 };
@@ -141,8 +141,7 @@ pub(super) fn travel(g: &Game, ctx: &Context) {
                     Stroke::new(1.4_f32, Color32::from_white_alpha(204)),
                 );
                 if cardinal {
-                    let name = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"]
-                        [tick.rem_euclid(72) as usize / 9];
+                    let name = &UI.directions[tick.rem_euclid(72) as usize / 9];
                     text(
                         &p,
                         mark - vec2(0., 12.),
@@ -163,7 +162,7 @@ pub(super) fn travel(g: &Game, ctx: &Context) {
                 Stroke::NONE,
             ));
         }
-        "WASD  Move    Q / E  Height    Left/right arrows  Steer    Drag  Look    F  Face forward"
+        UI.flight_hint.as_str()
     } else {
         let profile = crate::walking::profile(c.pos, c.forward(), |q, y| {
             g.city.floor(&g.tiles, q, Some(y))
@@ -223,7 +222,7 @@ pub(super) fn travel(g: &Game, ctx: &Context) {
                 Color32::WHITE,
             );
         }
-        "WASD  Walk    Shift  Run    Drag  Look    C  Camera"
+        UI.walk_hint.as_str()
     };
     if ctx.screen_rect().width() > 850. {
         area("movement-hint", Align2::LEFT_BOTTOM, 24., -52.)

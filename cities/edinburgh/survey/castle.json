@@ -1,0 +1,136 @@
+[
+  {
+    "id": -82588694,
+    "title": "Scotland-2016-Aerial-Edinburgh Castle",
+    "author": "Andrew Shiva / Wikipedia",
+    "license": "CC-BY-SA-4.0",
+    "page": "https://commons.wikimedia.org/wiki/File:Scotland-2016-Aerial-Edinburgh_Castle.jpg",
+    "tags": ["Landmarks"],
+    "detail": "Edinburgh Castle · New Barracks, ramparts and south cliff"
+  },
+  {
+    "id": -935007692,
+    "title": "Edinburgh Castle from the south east",
+    "author": "Kim Traynor",
+    "license": "CC-BY-SA-3.0",
+    "page": "https://commons.wikimedia.org/wiki/File:Edinburgh_Castle_from_the_south_east.JPG",
+    "tags": ["Landmarks"],
+    "detail": "Edinburgh Castle · Palace, Great Hall and Half Moon Battery"
+  },
+  {
+    "id": 14012971,
+    "title": "The Great Hall of Edinburgh Castle...",
+    "author": "Bill Harrison",
+    "page": "https://www.geograph.org.uk/photo/1280776",
+    "license": "CC-BY-SA-2.0",
+    "tags": ["Landmarks"],
+    "detail": "Edinburgh Castle · southern windows and cliff ledges"
+  },
+  {
+    "id": 14154482,
+    "title": "Edinburgh Castle from Heriot's Hospital",
+    "author": "kim traynor",
+    "page": "https://www.geograph.org.uk/photo/1413021",
+    "license": "CC-BY-SA-2.0",
+    "camera": [3102.9, -734.8],
+    "tags": ["Landmarks"],
+    "detail": "Edinburgh Castle · palace roofline and chimneys"
+  },
+  {
+    "id": 106330334,
+    "title": "Edinburgh Castle from George Heriot's Hospital",
+    "author": "kim traynor",
+    "page": "https://www.geograph.org.uk/photo/2123665",
+    "license": "CC-BY-SA-2.0",
+    "camera": [3080.0, -729.8],
+    "tags": ["Landmarks"],
+    "detail": "Edinburgh Castle · south curtain and roof heights"
+  },
+  {
+    "id": 106650187,
+    "title": "Gun embrasures of the Half Moon Battery",
+    "author": "kim traynor",
+    "page": "https://www.geograph.org.uk/photo/2179231",
+    "license": "CC-BY-SA-2.0",
+    "camera": [2720.0, -999.9],
+    "tags": ["Landmarks"],
+    "detail": "Edinburgh Castle · battery masonry"
+  },
+  {
+    "id": 107279823,
+    "title": "Castle Rock and Castle",
+    "author": "N Chadwick",
+    "page": "https://www.geograph.org.uk/photo/2288954",
+    "license": "CC-BY-SA-2.0",
+    "camera": [2470.0, -1120.2],
+    "tags": ["Landmarks"],
+    "detail": "Edinburgh Castle · north-west crags"
+  },
+  {
+    "id": 108347671,
+    "title": "The Scottish National War Memorial, Edinburgh Castle",
+    "author": "Alan Findlay",
+    "page": "https://www.geograph.org.uk/photo/2472588",
+    "license": "CC-BY-SA-2.0",
+    "camera": [2670.0, -949.8],
+    "tags": ["Landmarks"],
+    "detail": "Edinburgh Castle · war memorial entrance"
+  },
+  {
+    "id": 108349558,
+    "title": "Royal Palace, Edinburgh Castle",
+    "author": "Neil Owen",
+    "page": "https://www.geograph.org.uk/photo/2472982",
+    "license": "CC-BY-SA-2.0",
+    "tags": ["Landmarks"],
+    "detail": "Edinburgh Castle · palace stonework"
+  },
+  {
+    "id": 110753845,
+    "title": "The Scottish National War Memorial, Edinburgh Castle",
+    "author": "kim traynor",
+    "page": "https://www.geograph.org.uk/photo/2718947",
+    "license": "CC-BY-SA-2.0",
+    "tags": ["Landmarks"],
+    "detail": "Edinburgh Castle · war memorial apse"
+  },
+  {
+    "id": 114602793,
+    "title": "Castle Rock, Edinburgh",
+    "author": "Rob Farrow",
+    "page": "https://www.geograph.org.uk/photo/3117376",
+    "license": "CC-BY-SA-2.0",
+    "camera": [2700.0, -880.1],
+    "tags": ["Landmarks"],
+    "detail": "Edinburgh Castle · southern crags"
+  },
+  {
+    "id": 117638208,
+    "title": "North face of the Castle Rock",
+    "author": "kim traynor",
+    "page": "https://www.geograph.org.uk/photo/3476697",
+    "license": "CC-BY-SA-2.0",
+    "camera": [2440.0, -1210.1],
+    "tags": ["Landmarks"],
+    "detail": "Edinburgh Castle · north face and grass ledges"
+  },
+  {
+    "id": 128235406,
+    "title": "Stewart Palace block from the Half Moon Battery",
+    "author": "kim traynor",
+    "page": "https://www.geograph.org.uk/photo/4349185",
+    "license": "CC-BY-SA-2.0",
+    "tags": ["Landmarks"],
+    "detail": "Edinburgh Castle · palace cornice and turret"
+  },
+  {
+    "id": 13580397,
+    "title": "Edinburgh Castle from the Grassmarket",
+    "author": "Bob Jones",
+    "page": "https://www.geograph.org.uk/photo/896483",
+    "license": "CC-BY-SA-2.0",
+    "camera": [2805.7, -884.7],
+    "tags": ["Landmarks"],
+    "detail": "Edinburgh Castle · palace corner and rampart"
+  }
+]

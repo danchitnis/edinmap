@@ -2,7 +2,7 @@ import { castleCell } from '#city/castle.ts';
 import { roadFloor } from '#city/forth.ts';
 import { offshore } from '../water.ts';
 import type { Mesh, Scene, PerspectiveCamera } from 'three';
-import { cityMask, landCover, landOrigin, satellite } from '../terrain.ts';
+import { cityMask, landCover, landOrigin, natural, satellite } from '../terrain.ts';
 import { surfacePlan } from './surfaces.ts';
 import { type Cell, obstacles, floorAt } from '#city/collision.ts';
 import { tileAt, origin, span, markCrossings } from '#city/data.ts';
@@ -146,7 +146,9 @@ export function cityLayer(scene: Scene, refresh: () => void, notice: HTMLElement
     list.sort((a, b) => a.d - b.d);
     let bytes = 0;
     for (const { id, d } of list) {
-      const detail = radius < 270 && d < (walk ? 120 : 72);
+      const detail =
+        (radius < 270 && d < (walk ? 120 : 72)) ||
+        (natural.value && radius < 750 && id === castleCell && d === 0);
       if (bytes > (low ? 80 : 150) * 1024 * 1024 && d > 140) continue;
       wanted.set(id, detail);
       bytes += loaded.get(id)?.bytes ?? 0;
@@ -207,7 +209,8 @@ export function cityLayer(scene: Scene, refresh: () => void, notice: HTMLElement
     }
     notice.hidden = ![...wanted.keys()].some((id) => failed.has(id));
     const center = tileAt(x, z);
-    const close = walk || (enabled && satellite.value && radius < 650);
+    const close =
+      walk || (enabled && ((natural.value && radius < 4300) || (satellite.value && radius < 650)));
     if (close && atlas !== center) {
       revision++;
       atlas = center;

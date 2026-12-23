@@ -1,7 +1,7 @@
 use glam::{Vec2, Vec3};
 pub fn advance(pos: &mut Vec3, direction: Vec2, lift: f32, distance: f32) {
     *pos += Vec3::new(direction.x, lift, direction.y).normalize_or_zero() * distance;
-    pos.y = pos.y.clamp(1., 1800.);
+    pos.y = pos.y.clamp(1., crate::interface::UI.flight.ceiling);
 }
 #[cfg(test)]
 mod tests {

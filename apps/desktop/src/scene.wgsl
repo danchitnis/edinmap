@@ -73,6 +73,12 @@ fn noise(p:vec2<f32>)->f32{
  let q=v+dot(v,v.yzx+33.33);
  return fract((q.x+q.y)*q.z);
 }
+fn crag_noise(p:vec2<f32>)->f32{
+ let a=floor(p);
+ let f=fract(p);
+ return mix(mix(noise(a),noise(a+vec2(1.,0.)),f.x),
+            mix(noise(a+vec2(0.,1.)),noise(a+1.),f.x),f.y);
+}
 // Close and distant meshes use the same sun and sky light. Visibility
 // controls culling only, so crossing a cell boundary never changes haze.
 fn lighting(n:vec3<f32>)->vec3<f32>{
@@ -390,13 +396,30 @@ fn facade(v:Output,normal:vec3<f32>,view:vec3<f32>,footprint:vec2<f32>)->vec3<f3
   let slope=vec2(dot(axis,v.world.zx*vec2(1.,-1.)),dot(axis,v.world.xz));
   let roof=select(v.world.xz,slope,length(normal.xz)>.04);
   base*=courses(roof/size,pixel.xz/size,.19,.24);
- }else if v.kind == -5 {
+ }else if v.kind == -5 || v.kind == -13 {
   let along=abs(normal.z)>abs(normal.x);
   let scale=vec2(1.09,2.55);
-  base*=courses(select(v.world.zy,v.world.xy,along)*scale,select(pixel.zy,pixel.xy,along)*scale,.12,.28);
+  let pattern=select(v.world.zy,v.world.xy,along)*scale;
+  if v.kind == -13 {
+   let mineral=crag_noise(pattern*vec2(.38,.09));
+   let fleck=crag_noise(pattern*vec2(1.,.56));
+   base*=.975+.32*(mineral-.5)+.27*(fleck-.5);
+  }
+  base*=courses(pattern,select(pixel.zy,pixel.xy,along)*scale,.12,.28);
  }else if v.kind == -6 {
   let scale=vec2(1.3,1.85);
   base*=courses(v.world.xz*scale,pixel.xz*scale,.12,.27);
+ }else if v.kind == -12 {
+  // Same world-space fractures and distance filter as the web material.
+  let p=v.uv+v.uv.yx*vec2(.28,-.19);
+  let span=length(footprint);
+  let seam=crag_noise(p*vec2(.27,.17)+crag_noise(p*.63)*.64);
+  let cleft=1.-smoothstep(.035,.13+.07*span,abs(seam-.39));
+  let grain=crag_noise(p*1.45)-.5;
+  let lichen=smoothstep(.61,.81,crag_noise(p*.19+grain*.32));
+  base=mix(base,vec3(.53,.51,.30),lichen*.5);
+  base*=1.+(.57*(seam-.43)-.26*cleft)*(1.-smoothstep(1.5,4.,span))
+    +.51*grain*(1.-smoothstep(.48,1.6,span));
  }else if v.kind == -10 {
   let scale=vec2(3.6,6.4);
   base*=courses(v.uv.yx*scale,footprint.yx*scale,.44,.48);

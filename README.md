@@ -1,21 +1,24 @@
 # Edinburgh Map
 
-Explore Edinburgh in 3D from the airport to Dalkeith. The map opens over Waverley with street names on a slope heatmap. Terrain starts at 3× height to make slopes easier to see. Measurements use true heights.
+Explore Edinburgh in 3D from the airport to Dalkeith. Both apps open looking north over Edinburgh Castle towards Princes Street Gardens and the New Town. Select the blue map icon or press **R** to return to this view. On the web, use `/#waverley` for the original slope map or `/#city` for the full terrain overview.
 
-The [native desktop viewer](docs/desktop.md) opens offline on macOS in the 3D buildings map. Search for a street or click to centre the map, then select Walk or Drone. The web map starts in Slope. After installing the matching city pack, run `tools/local-app.sh` once to build it. Double-click **Edinmap.app** in the repository root or run `open Edinmap.app` to launch it. The controls below describe the web app.
+The [native desktop viewer](docs/desktop.md) runs offline on macOS with extra detail and graphics settings. After installing the matching city pack, run `tools/local-app.sh` once to build it. Double-click **Edinmap.app** in the repository root or run `open Edinmap.app` to launch it.
 
 ## Move around
 
+- Find a street or place with the magnifying glass next to the title. Choose a result or press Enter. Click the map to centre the ring on the ground.
 - Drag to pan. Scroll, pinch, double-click or double-tap to zoom.
 - Right-drag or Ctrl + drag to rotate and tilt. On a touchscreen, twist two fingers to rotate or slide both vertically to tilt.
 - Select **2D** for an overhead view, the compass to face north or **Home** for the full area.
-- Use **Layers** to switch between slope, elevation and satellite imagery. You can also adjust terrain scale, hide streets or show buildings and trees.
+- Use **Layers** to choose slope, elevation or 3D buildings. The web app also offers satellite imagery. The terrain views start at 3× height. The city model and measurements use true heights.
+- Select **P** for the photo survey, **i** for information or the sliders for settings.
+- Select **Drone** to fly. Use WASD to move, Shift to speed up, Q/E to descend or climb and arrow keys to steer. Drag to look independently of the flight direction and press **F** to face forward. The web settings offer 1–10 km drone visibility. Press **M** or Escape to return to the map.
 
 **Satellite** starts with a 10 m overview and blends in a 2 m image around the focus as you zoom in. Look for the **2 m · EU Copernicus Land** credit when it arrives. The grid spacing beside the blue dot describes LiDAR. If the image service is unavailable, the terrain remains usable and you can retry.
 
 ## Explore at street level
 
-Choose **Layers → Buildings and trees** to see the reconstruction from above. Select the walking figure or keep zooming in at the closest 3D view to descend. The layer turns on automatically while walking. For a close aerial view, select **Satellite** with **Buildings and trees** and zoom in to see reconstructed roof tiles, parks, kerbs and paving. Street surfaces follow OpenStreetMap geometry and remain visible when you turn off street names. The model selects roof shapes from Scottish laser returns, height grids and mapped features. Try Liberton Kirk to see a small tower picked out by the survey.
+Choose **Layers → 3D buildings** to see the reconstruction from above. Select the walking figure or keep zooming in at the closest 3D view to descend. The layer turns on automatically while walking. For a close aerial view, select **Satellite** with **Buildings and trees** and zoom in to see reconstructed roof tiles, parks, kerbs and paving. Street surfaces follow OpenStreetMap geometry and remain visible when you turn off street names. The model selects roof shapes from Scottish laser returns, height grids and mapped features. Try Liberton Kirk to see a small tower picked out by the survey.
 
 - Use WASD, the arrow keys or the touch pad to move. Drag to look around.
 - Open **Walk settings** to set your pace on level ground (0.5–8 m/s) and eye height above the ground (0.80–2.50 m). Hold Shift to move faster. Press Q to lower your view or E to raise it by 5 cm. Settings last until you reload the page.
@@ -52,7 +55,11 @@ Readings use the 50 cm ground grid at true scale. Longer profiles use a coarser 
 <details>
 <summary>For developers</summary>
 
-The web client is in `apps/web`, the Rust client in `apps/desktop` and city-neutral grid, cache, tile decoding, surface queries, geometry and manifest code in `shared`. TypeScript and Rust share data and walking fixtures. No WebAssembly build is required.
+The web client is in `apps/web`, the Rust client in `apps/desktop` and city-neutral grid, cache, tile decoding, surface queries, geometry and manifest code in `shared`. [Shared controls](shared/interface.json) define the tool order, labels, dimensions, map label thresholds, search behaviour and flight settings. [Shared icon paths](shared/icons.json) use a 24-unit grid. Astro emits SVG and Rust draws the same paths with egui. Edit those files first when changing both interfaces. Use `npm run ci:offline -- browser tests/interface.spec.ts` to check the opening, search and flight.
+
+The [opening camera](cities/edinburgh/opening.json) uses local metres and radians clockwise from north. The web imports it directly. New packs embed it in the atlas and the native viewer uses it for older Edinburgh atlases that lack a bearing. [Popsa’s 2025 traveller photos](https://popsa.com/perspectives/most-photographed-spots-in-scotland/) ranked Edinburgh Castle first in Scotland. The elevated composition takes its direction from the Vennel Steps to show the castle and the city beyond.
+
+The web 3D labels and search use [the Edinburgh street index](cities/edinburgh/search.json), derived from OpenStreetMap under ODbL 1.0. Regenerate it with `node tools/search.ts` when updating the desktop navigation sources. Set `CITY_NAVIGATION` to reuse the same prepared inputs as the city pack. The index contains names and coordinates only.
 
 To add a city, create a sibling of `cities/edinburgh` with its survey definition, credits, overrides, views, sources and generator. Select it through the `#city/*` import mapping and connect the matching asset commands and pack recipe. Edinburgh is the only implemented city. The web renderer still expects the Edinburgh module interfaces and survey layout. Test with `npm run test:fixtures` before loading full data.
 

@@ -11,6 +11,9 @@ export const underpassStyle = -7;
 export const timberStyle = -8;
 export const ballastStyle = -9;
 export const settStyle = -10;
+// -11 is reserved for glass in the packed desktop streetscape.
+export const cragStyle = -12;
+export const weatheredStoneStyle = -13;
 export type V = [number, number, number];
 export class Batch {
   private positions = new Float32Array(9 * 256);

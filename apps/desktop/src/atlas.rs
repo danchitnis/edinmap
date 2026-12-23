@@ -15,6 +15,7 @@ pub struct Index {
 }
 #[derive(Deserialize)]
 pub struct Opening {
+    pub bearing: Option<f32>,
     pub target: [f32; 3],
     pub tilt: f32,
     pub distance: f32,
@@ -49,6 +50,7 @@ impl Index {
         let n = word(&mut data)?;
         ensure!(
             (1..=256).contains(&n)
+                && map.opening.bearing.is_none_or(f32::is_finite)
                 && map.opening.target.iter().all(|v| v.is_finite())
                 && (24.0..=110000.0).contains(&map.opening.distance)
                 && (0.001..=1.25).contains(&map.opening.tilt)
@@ -136,17 +138,30 @@ pub struct Orbit {
 impl Orbit {
     pub fn new(city: &City) -> Self {
         let fallback = Opening {
+            bearing: None,
             target: city.views[0].pos,
             tilt: 0.8,
             distance: 1500.,
             terrain_scale: 1.,
         };
-        let view = city.atlas.as_ref().map(|a| &a.opening).unwrap_or(&fallback);
+        // The original Edinburgh packs predate camera bearings. Keep those
+        // installations in sync without downloading a replacement city.
+        let legacy;
+        let view = match city.atlas.as_ref() {
+            Some(a) if a.opening.bearing.is_none() && city.name == "Edinburgh" => {
+                legacy =
+                    serde_json::from_str(include_str!("../../../cities/edinburgh/opening.json"))
+                        .expect("Edinburgh opening");
+                &legacy
+            }
+            Some(a) => &a.opening,
+            None => &fallback,
+        };
         Self {
             focus: view.target.into(),
             distance: view.distance,
             tilt: view.tilt,
-            yaw: 0.,
+            yaw: view.bearing.unwrap_or_default(),
             flat: false,
         }
     }
