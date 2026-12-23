@@ -11,10 +11,10 @@ const teal = 0x479a99,
   spray = 0xc7e1e4,
   pool = 0x498894,
   stone = 0xb7a997;
-export function rossFountain(ground: (x: number, z: number) => number) {
+export function rossFountain(ground?: (x: number, z: number) => number) {
   const x = basin[0] / 10,
     z = basin[1] / 10,
-    y = ground(x, z);
+    y = ground?.(x, z) ?? 50.86; // Phase 5 LiDAR level for the web worker
   if (!Number.isFinite(y) || y < 45 || y > 56) throw Error('Check Ross Fountain ground level');
   const m = new Batch();
   m.anchor = y;

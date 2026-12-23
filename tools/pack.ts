@@ -1,7 +1,8 @@
 import { airfield } from '#city/survey/airport.ts';
 import { squareObstacles, squareGardens } from '#city/survey/square.ts';
 import { rossFountain, basin } from '#city/survey/gardens.ts';
-import { royalBuilding, royalSites } from '#city/survey/royal.ts';
+import { royalBuilding } from '#city/survey/royal.ts';
+import { royalSites } from '#city/survey/studySites.ts';
 import { surveyMap } from './survey.ts';
 import { campusBuilding } from '#city/survey/campus.ts';
 import {
@@ -380,7 +381,10 @@ for (const [area, tileName] of tiles.entries()) {
             },
             district
               ? (m, b, info, part) => {
-                  if (royalBuilding(m, b, id, part)) return true;
+                  if (royalBuilding(m, b, id, part)) {
+                    if (!royalSites.has(b[0])) throw Error('Missing study for ' + b[0]);
+                    return true;
+                  }
                   const note = context?.campus(b, id, part);
                   if (!note?.campus) return surveyLandmark(m, b, info);
                   campusBuilding(m, b, info, note.campus);

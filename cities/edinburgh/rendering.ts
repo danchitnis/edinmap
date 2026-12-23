@@ -1,7 +1,12 @@
 import { castleCell, prepareCastle, type Castle } from './castle.ts';
 import { deanCell, prepareDecks, localDecks, type DeanData } from './dean.ts';
-import type { Tile, Building } from './data.ts';
-import { openModels } from './mesh.ts';
+import { tileAt, type Tile, type Building } from './data.ts';
+import { matchesRoyalBuilding, royalBuilding } from './survey/royal.ts';
+import { campusSites, campusBuilding } from './survey/campus.ts';
+import { landmark } from './survey/landmarks.ts';
+import { squareGardens } from './survey/square.ts';
+import { basin, rossFountain } from './survey/gardens.ts';
+import { openModels, geometry, type BuildingOverride } from './mesh.ts';
 import { Batch } from '../../shared/geometry.ts';
 export async function prepareLocal(
   id: number,
@@ -31,8 +36,34 @@ export async function prepareLocal(
     }
   }
 }
-export function landmarkNeeded(data: Tile, b: Building) {
-  return b[5] && !(data.castle && (b[5] === 'castle' || b[5] === 'gate'));
+// Match both the source footprint and its tile slot before replacing a model.
+// The skyline and the two near levels share the same silhouette.
+export function webBuilding(id: number): BuildingOverride {
+  return (m, b, info, part) => {
+    if (matchesRoyalBuilding(b, id, part)) return royalBuilding(m, b, id, part);
+    const site = campusSites.get(b[0]);
+    if (site && site.cell === id && site.part === part && !b[5]) {
+      campusBuilding(m, b, info, site);
+      return true;
+    }
+    return landmark(m, b, info);
+  };
+}
+export function landmarkNeeded(id: number, data: Tile, b: Building, part: number) {
+  return (
+    !!b[5] &&
+    !(data.castle && (b[5] === 'castle' || b[5] === 'gate')) &&
+    !matchesRoyalBuilding(b, id, part)
+  );
+}
+const fountainCell = tileAt(basin[0] / 10, basin[1] / 10);
+export function webGeometry(id: number, data: Tile, detail: boolean) {
+  // Keep the original wall segments for walking collisions.
+  const gardens = squareGardens(data, id);
+  const buffers = [geometry(gardens?.tile ?? data, detail, undefined, undefined, webBuilding(id))];
+  if (gardens) buffers.push(gardens.mesh);
+  if (id === fountainCell) buffers.push(rossFountain());
+  return buffers;
 }
 export function landmarkFallback(b: Building) {
   const name = b[5];

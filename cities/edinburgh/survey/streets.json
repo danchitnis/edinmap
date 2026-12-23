@@ -14228,6 +14228,153 @@
         -1400.0,
         -4370.0
       ]
+    },
+    {
+      "id": 107312049,
+      "download": "https://s0.geograph.org.uk/geophotos/02/29/43/2294379_a57b4914.jpg",
+      "page": "https://www.geograph.org.uk/photo/2294379",
+      "author": "N Chadwick",
+      "title": "The Scott Monument",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "3005876502735dd910899233cc5e95136b5ba54ca955c4e618e7d4a4e9080ea7",
+      "camera": [
+        3060.0,
+        -1589.8
+      ],
+      "subject": [
+        3085.85,
+        -1402.2
+      ]
+    },
+    {
+      "id": 194225691,
+      "download": "https://s0.geograph.org.uk/geophotos/08/32/22/8322258_c5e3c9bc.jpg",
+      "page": "https://www.geograph.org.uk/photo/8322258",
+      "author": "Jim Barton",
+      "title": "The Scott Monument, Edinburgh",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "c29a33b9fa1d0e07454f232d51574cfaa7c310ee6b0fe820e555fe72541269e8",
+      "camera": [
+        3000.0,
+        -1690.1
+      ],
+      "subject": [
+        3085.85,
+        -1402.2
+      ]
+    },
+    {
+      "id": 156379407,
+      "download": "https://s0.geograph.org.uk/geophotos/07/04/69/7046999_e9374715.jpg",
+      "page": "https://www.geograph.org.uk/photo/7046999",
+      "author": "Lauren",
+      "title": "Scott Monument",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "690b4fd5029fd67c1f3bc9d098e1090253906a0234db9b4df67cef325e9483be",
+      "camera": [
+        2947.0,
+        -1303.2
+      ],
+      "subject": [
+        3085.85,
+        -1402.2
+      ]
+    },
+    {
+      "id": 6251499,
+      "download": "https://s0.geograph.org.uk/geophotos/06/25/14/6251499_3cf13717.jpg",
+      "page": "https://www.geograph.org.uk/photo/6251499",
+      "author": "John Allan",
+      "title": "The Scott Monument, Princes Street",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "950b3cfb5f9df79555ab8168d47dc57c48ba3c03573896be12fb05b59d3d08f6",
+      "camera": [],
+      "subject": [
+        3085.85,
+        -1402.2
+      ]
+    },
+    {
+      "id": 3504108,
+      "download": "https://s0.geograph.org.uk/geophotos/03/50/41/3504108_e37e8b94.jpg",
+      "page": "https://www.geograph.org.uk/photo/3504108",
+      "author": "Paul Gillett",
+      "title": "Scott Monument, Edinburgh",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "ab7b2a26197479144f90a77d2b3c108945cc9326b5569e11bb0bbba9d728601e",
+      "camera": [
+        3063,
+        -1409
+      ],
+      "subject": [
+        3085.85,
+        -1402.2
+      ]
+    },
+    {
+      "id": 7772050,
+      "download": "https://s0.geograph.org.uk/geophotos/07/77/20/7772050_45fbdb9e.jpg",
+      "page": "https://www.geograph.org.uk/photo/7772050",
+      "author": "Jennifer Petrie",
+      "title": "The Scott Monument in Princes Street Gardens Edinburgh",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "08a0a29180bb3ffa2709eb65421e2ced27a0e1a069833f398bfac0d42c794c9e",
+      "camera": [
+        3080,
+        -1390
+      ],
+      "subject": [
+        3085.85,
+        -1402.2
+      ]
+    },
+    {
+      "id": 8308071,
+      "download": "https://s0.geograph.org.uk/geophotos/08/30/80/8308071_022a15ea.jpg",
+      "page": "https://www.geograph.org.uk/photo/8308071",
+      "author": "Jennifer Petrie",
+      "title": "Scott Monument Edinburgh",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "620c366dfd9396ab8814ce86de57c4e6e1432f5d028fe0d96172073e45055262",
+      "camera": [
+        3060,
+        -1390
+      ],
+      "subject": [
+        3085.85,
+        -1402.2
+      ]
+    },
+    {
+      "id": 4960065,
+      "download": "https://s0.geograph.org.uk/geophotos/04/96/00/4960065_63e7b468.jpg",
+      "page": "https://www.geograph.org.uk/photo/4960065",
+      "author": "Lewis Clarke",
+      "title": "Edinburgh : Scott Monument",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "8bb4ff2183c8fe103535a444ecaeb6fad28174b726f3b1601c452eddd02bc486",
+      "camera": [
+        3176,
+        -1345
+      ],
+      "subject": [
+        3085.85,
+        -1402.2
+      ]
+    },
+    {
+      "id": 2248168,
+      "download": "https://s0.geograph.org.uk/geophotos/02/24/81/2248168_9e7dbb79.jpg",
+      "page": "https://www.geograph.org.uk/photo/2248168",
+      "author": "kim traynor",
+      "title": "Sir Walter Scott by Sir John Steell",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "ee723f1a8ff60e42f167a7d2e63de0455f9330a451bc4e2cc402d87e26be332b",
+      "camera": [],
+      "subject": [
+        3085.85,
+        -1402.2
+      ]
     }
   ],
   "notes": [
@@ -14238,13 +14385,7 @@
     {
       "id": 13866794,
       "trees": "garden",
-      "campus": {
-        "id": 249546112,
-        "cell": 626,
-        "part": 16,
-        "facade": "panel",
-        "floors": 4
-      }
+      "campus": 249546112
     },
     {
       "id": 161059973,
@@ -14254,13 +14395,7 @@
     {
       "id": 161059894,
       "trees": "garden",
-      "campus": {
-        "id": 440456888,
-        "cell": 626,
-        "part": 19,
-        "facade": "glass",
-        "floors": 4
-      }
+      "campus": 440456888
     },
     {
       "id": 170068803,
@@ -14269,25 +14404,13 @@
     {
       "id": 14559715,
       "trees": "garden",
-      "campus": {
-        "id": 47629852,
-        "cell": 626,
-        "part": 4,
-        "facade": "band",
-        "floors": 5
-      }
+      "campus": 47629852
     },
     {
       "id": 166052461,
       "surface": "worn",
       "trees": "garden",
-      "campus": {
-        "id": 47629886,
-        "cell": 586,
-        "part": 4,
-        "facade": "stone",
-        "floors": 2
-      }
+      "campus": 47629886
     },
     {
       "id": 161059744,
@@ -14300,13 +14423,7 @@
     {
       "id": 167261544,
       "trees": "garden",
-      "campus": {
-        "id": 47629876,
-        "cell": 626,
-        "part": 9,
-        "facade": "stone",
-        "floors": 2
-      }
+      "campus": 47629876
     },
     {
       "id": 167261439,
@@ -14316,25 +14433,13 @@
     {
       "id": 13862882,
       "trees": "garden",
-      "campus": {
-        "id": 47629884,
-        "cell": 586,
-        "part": 3,
-        "facade": "stone",
-        "floors": 2
-      }
+      "campus": 47629884
     },
     {
       "id": 161060024,
       "lamp": "column",
       "surface": "dark",
-      "campus": {
-        "id": 47629858,
-        "cell": 626,
-        "part": 5,
-        "facade": "band",
-        "floors": 7
-      }
+      "campus": 47629858
     },
     {
       "id": 167261845,
@@ -14346,13 +14451,7 @@
       "id": 166051976,
       "trees": "avenue",
       "surface": "worn",
-      "campus": {
-        "id": 47629864,
-        "cell": 586,
-        "part": 2,
-        "facade": "brick",
-        "floors": 3
-      }
+      "campus": 47629864
     },
     {
       "id": 170075085,
@@ -14362,36 +14461,18 @@
       "id": 161059802,
       "trees": "garden",
       "lamp": "short",
-      "campus": {
-        "id": 12526365,
-        "cell": 626,
-        "part": 40,
-        "facade": "glass",
-        "floors": 2
-      }
+      "campus": 12526365
     },
     {
       "id": 170086538,
       "trees": "garden",
-      "campus": {
-        "id": 47629838,
-        "cell": 586,
-        "part": 1,
-        "facade": "stone",
-        "floors": 3
-      }
+      "campus": 47629838
     },
     {
       "id": 179368722,
       "surface": "dark",
       "lamp": "short",
-      "campus": {
-        "id": 446420950,
-        "cell": 627,
-        "part": 13,
-        "facade": "glass",
-        "floors": 3
-      }
+      "campus": 446420950
     },
     {
       "id": 170085933,
@@ -14813,13 +14894,7 @@
       "id": 153855427,
       "lamp": "column",
       "surface": "worn",
-      "campus": {
-        "id": 9887904,
-        "cell": 506,
-        "part": 0,
-        "facade": "pool",
-        "floors": 2
-      }
+      "campus": 9887904
     },
     {
       "id": 133742924,
@@ -14873,13 +14948,7 @@
     {
       "id": 132247982,
       "trees": "garden",
-      "campus": {
-        "id": 546012204,
-        "cell": 464,
-        "part": 129,
-        "facade": "glass",
-        "floors": 8
-      }
+      "campus": 546012204
     },
     {
       "id": 153301954,
@@ -14901,13 +14970,7 @@
     },
     {
       "id": 107373653,
-      "campus": {
-        "id": 8617448,
-        "cell": 465,
-        "part": 0,
-        "facade": "band",
-        "floors": 5
-      }
+      "campus": 8617448
     },
     {
       "id": 14558801,
@@ -14967,13 +15030,7 @@
       "id": 151070820,
       "trees": "garden",
       "lamp": "parkLamp",
-      "campus": {
-        "id": 9834960,
-        "cell": 587,
-        "part": 0,
-        "facade": "mall",
-        "floors": 1
-      }
+      "campus": 9834960
     },
     {
       "id": 159568250,
@@ -15020,13 +15077,7 @@
     },
     {
       "id": 106587095,
-      "campus": {
-        "id": 176740962,
-        "cell": 467,
-        "part": 3,
-        "facade": "baronial",
-        "floors": 3
-      }
+      "campus": 176740962
     },
     {
       "id": 136182900,
@@ -17404,38 +17455,20 @@
       "id": 115692111,
       "surface": "dark",
       "lamp": "column",
-      "campus": {
-        "id": 489808026,
-        "cell": 375,
-        "part": 1,
-        "facade": "band",
-        "floors": 2
-      }
+      "campus": 489808026
     },
     {
       "id": 110317226,
       "surface": "dark",
       "trees": "garden",
-      "campus": {
-        "id": 270906528,
-        "cell": 453,
-        "part": 1,
-        "facade": "band",
-        "floors": 3
-      }
+      "campus": 270906528
     },
     {
       "id": 14563955,
       "surface": "worn",
       "lamp": "short",
       "trees": "avenue",
-      "campus": {
-        "id": 86362368,
-        "cell": 452,
-        "part": 1,
-        "facade": "pool",
-        "floors": 2
-      }
+      "campus": 86362368
     },
     {
       "id": 164389114,

@@ -4,19 +4,13 @@ import { SpatialIndex } from '../../../shared/spatial.ts';
 import type { Observation } from './index.ts';
 import { tileAt } from '../data.ts';
 import records from './streets.json' with { type: 'json' };
+import { campusSites, type Campus } from './campus.ts';
 import type { Building, Street } from '../data.ts';
 
 type Source = Pick<
   Observation,
   'id' | 'title' | 'page' | 'license' | 'author' | 'download' | 'sha256' | 'camera' | 'subject'
 >;
-export type Campus = {
-  id: number;
-  cell: number;
-  part: number;
-  facade: 'stone' | 'brick' | 'band' | 'panel' | 'glass' | 'pool' | 'mall' | 'baronial';
-  floors: number;
-};
 export type Note = {
   id: number;
   surface?: 'worn' | 'dark' | 'light' | 'path' | 'sett';
@@ -29,7 +23,12 @@ export type Note = {
 type Segment = { note: Note; x: number; z: number; dx: number; dz: number; len2: number };
 type Feature = Exclude<keyof Note, 'id' | 'campus'>;
 export const streetSources: Source[] = records.sources;
-export const notes = records.notes as Note[];
+export const notes = records.notes.map(({ campus, ...fields }) => {
+  if (campus === undefined) return fields as Note;
+  const site = campusSites.get(campus);
+  if (!site) throw Error('Unknown campus footprint ' + campus);
+  return { ...fields, campus: site } as Note;
+});
 
 export class StreetSurvey {
   private index = new SpatialIndex<Segment>();

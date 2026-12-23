@@ -1,6 +1,6 @@
-// Offline additions to the mapped shells. Dimensions in metres are
+// Local additions to the mapped shells. Dimensions in metres are
 // approximations from the footprint, surface survey and credited views.
-// Keep these out of the housing classifier and web renderer.
+// Keep these out of the housing classifier.
 import { type Batch, type V, masonryStyle } from '../../../shared/geometry.ts';
 import type { Building, Detail } from '../data.ts';
 import { building } from '../mesh.ts';

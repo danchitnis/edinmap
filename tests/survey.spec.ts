@@ -92,6 +92,7 @@ test('Citywide searches distinguish landmarks and furniture credits', async ({ p
   const map = page.locator('#photo-survey');
   for (const [tag, term, detail] of [
     ['Landmarks', 'Airport · terminal', 'departures'],
+    ['Landmarks', 'Scott Monument', 'East Princes Street Gardens'],
     ['Landmarks', 'Inveresk', 'St Michael'],
     ['Landmarks', 'Inchgarvie', 'island masonry'],
     ['Landmarks', 'RBS', 'Dundas House'],

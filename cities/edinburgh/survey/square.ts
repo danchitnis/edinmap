@@ -5,10 +5,11 @@ import type { Tile } from '../data.ts';
 import { local } from './frame.ts';
 
 const iron = 0x2c3834;
+// The worker has no terrain sampler. Use the same Phase 5 LiDAR levels in metres.
 const kiosks = [
-  [3014.1, -1574.4],
-  [3015.2, -1574.7],
-  [3123.8, -1693.3],
+  [3014.1, -1574.4, 69.54],
+  [3015.2, -1574.7, 69.54],
+  [3123.8, -1693.3, 67.03],
 ] as const;
 export const squareObstacles: [number, number, number][] = [
   ...kiosks.map(([x, z]): [number, number, number] => [Math.round(x * 10), Math.round(z * 10), 5]),
@@ -65,12 +66,16 @@ function pond(m: Batch) {
     m.quad(a, b, [b[0], 68.8, b[2]], [a[0], 68.8, a[2]], 0x645b4f);
   }
 }
-export function squareGardens(tile: Tile, cell: number, ground: (x: number, z: number) => number) {
+export function squareGardens(tile: Tile, cell: number, ground?: (x: number, z: number) => number) {
   if (cell !== 384 && cell !== 385) return;
   const m = new Batch();
   if (cell === 384) {
+    m.anchor = 69.57;
     pond(m);
-    for (const [x, z] of kiosks) kiosk(m, x, ground(x, z), z);
+    for (const [x, z, base] of kiosks) {
+      m.anchor = ground?.(x, z) ?? base;
+      kiosk(m, x, m.anchor, z);
+    }
   }
   // Segments of ways 78693281 and 81250190 split at cell boundaries.
   // Leave the low curved interior wall intact.
@@ -86,6 +91,7 @@ export function squareGardens(tile: Tile, cell: number, ground: (x: number, z: n
       (cx > 3170 && cx < 3198 && cz > -1642 && cz < -1620)
     ))
       return true;
+    m.anchor = (y + h) / 20;
     const rail = local(m, 0, 0, 0, 0);
     const p = (t: number, k: number): V => [
       (x + (u - x) * t) / 10,

@@ -427,5 +427,21 @@
     "yaw": 0.04442,
     "pitch": 0.301,
     "walk": true
+  },
+  {
+    "label": "Scott Monument",
+    "aliases": [
+      "Sir Walter Scott",
+      "Maida",
+      "East Princes Street Gardens"
+    ],
+    "pos": [
+      3075.5,
+      66.91,
+      -1441
+    ],
+    "yaw": 2.881,
+    "pitch": 0.5,
+    "walk": true
   }
 ]

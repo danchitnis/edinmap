@@ -1,8 +1,13 @@
 import { city, streetGroup } from '#city/index.ts';
-import { prepareLocal, landmarkNeeded, landmarkFallback } from '#city/rendering.ts';
+import {
+  prepareLocal,
+  landmarkNeeded,
+  landmarkFallback,
+  webBuilding,
+  webGeometry,
+} from '#city/rendering.ts';
 import { spanIndex, fitSpans, type Span } from '#city/spans.ts';
 import { decode, type Street, type Tile } from '#city/data.ts';
-import { geometry } from '#city/mesh.ts';
 import { skyline } from '#city/skyline.ts';
 import { type Buffers } from '../../../../shared/geometry.ts';
 
@@ -78,7 +83,7 @@ async function load(id: number, serial: number, detail: DetailLevel, signal: Abo
   if (signal.aborted) return;
   const extras = await Promise.all(
     data.b
-      .filter((b) => landmarkNeeded(data, b))
+      .filter((b, part) => landmarkNeeded(id, data, b, part))
       .map(async (b) => {
         const name = b[5];
         try {
@@ -103,14 +108,14 @@ async function load(id: number, serial: number, detail: DetailLevel, signal: Abo
   );
   if (signal.aborted) return;
   if (detail === 'skyline') {
-    const packed = skyline(id, data, extras);
+    const packed = skyline(id, data, extras, webBuilding(id));
     self.postMessage(
       { id, serial, detail, skyline: packed, buffers: [], missing } satisfies Result,
       { transfer: [packed.plain.buffer, packed.facades.buffer] },
     );
     return;
   }
-  const buffers = [geometry(data, detail), ...extras];
+  const buffers = [...webGeometry(id, data, detail), ...extras];
   const transfer = new Set(buffers.flatMap((b) => [b.positions.buffer, b.attributes.buffer]));
   if (data.grade) transfer.add(data.grade.nodes.buffer as ArrayBuffer);
   transfer.add(data.land.buffer as ArrayBuffer);

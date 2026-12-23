@@ -8,7 +8,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { decode } from '#city/data.ts';
-import { royalBuilding, royalSites } from '#city/survey/royal.ts';
+import { royalBuilding } from '#city/survey/royal.ts';
+import { royalSites } from '#city/survey/studySites.ts';
 import { cameraSurvey, surveyPhotos } from '#city/survey/register.ts';
 import { Batch } from '../shared/geometry.ts';
 import validation from '#city/survey/validation.json' with { type: 'json' };
@@ -41,6 +42,7 @@ await test('Each replacement matches a single real footprint, has finite geometr
   const ids: number[] = [];
   const mesh = new Batch();
   const galleries = new Batch();
+  const monument = new Batch();
   const outskirts = new Batch();
   const airport = new Batch();
   const newTown = new Batch();
@@ -48,15 +50,17 @@ await test('Each replacement matches a single real footprint, has finite geometr
     const t = await decode(new Response(readFileSync('public/city/v1/' + cell + '.bin')), cell);
     for (const [i, b] of t.b.entries()) {
       const target =
-        cell === 519 || cell === 5 || cell === 217
-          ? outskirts
-          : cell === 407 || cell === 408
-            ? airport
-            : newTownDesigns.has(b[0])
-              ? newTown
-              : cell === 384 || cell === 424
-                ? galleries
-                : mesh;
+        b[5] === 'scott'
+          ? monument
+          : cell === 519 || cell === 5 || cell === 217
+            ? outskirts
+            : cell === 407 || cell === 408
+              ? airport
+              : newTownDesigns.has(b[0])
+                ? newTown
+                : cell === 384 || cell === 424
+                  ? galleries
+                  : mesh;
       if (royalBuilding(target, b, cell, i)) {
         ids.push(b[0]);
         assert.throws(() => royalBuilding(mesh, b, cell, i + 1), /Changed/);
@@ -76,6 +80,12 @@ await test('Each replacement matches a single real footprint, has finite geometr
     ids.sort((a, b) => a - b),
     [...royalSites.keys()].sort((a, b) => a - b),
   );
+  const scott = monument.finish();
+  assert.ok(scott.positions.length / 9 < 12000);
+  assert.ok(scott.positions.every(Number.isFinite) && scott.attributes.every(Number.isFinite));
+  const heights = scott.positions.filter((_, i) => i % 3 === 1);
+  assert.ok(Math.abs(Math.max(...heights) - 67.1 - 61) < 0.01);
+  assert.ok(scott.attributes.every((v, i) => i % 5 !== 0 || (v >= 64.99 && v <= 67.11)));
   const art = galleries.finish();
   assert.ok(art.positions.every(Number.isFinite) && art.attributes.every(Number.isFinite));
   assert.ok(art.positions.length / 9 > 0 && art.positions.length / 9 < 18000);

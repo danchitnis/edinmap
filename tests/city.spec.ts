@@ -25,8 +25,14 @@ for (const touch of [false, true]) {
         await page.locator('#layers').click();
         await page.locator('#buildings').click();
         await page.locator('#close-layers').click();
-        await expect.poll(() => assets.some((url) => url.includes('scott.mesh'))).toBe(true);
+        await expect.poll(() => assets.some((url) => url.includes('balmoral.mesh'))).toBe(true);
         await expect(page.locator('#status')).toBeHidden();
+        expect(assets.some((url) => url.endsWith('/425.bin'))).toBe(true);
+        expect(
+          assets.filter((url) =>
+            /\/(giles|gallery|academy|holyrood|parliament|scott)\.mesh$/.test(url),
+          ),
+        ).toEqual([]);
         await page.screenshot({ path: info.outputPath('aerial.png') });
       }
       await page.locator('#walk').click();
@@ -143,7 +149,7 @@ for (const touch of [false, true]) {
 }
 
 test('Retry a missing landmark and walk without changing a measurement', async ({ page }) => {
-  const landmark = '**/city/v1/scott.mesh';
+  const landmark = '**/city/v1/balmoral.mesh';
   await page.route(landmark, (route) => route.abort());
   await page.goto('/');
   await expect(page.locator('#status')).toBeHidden();

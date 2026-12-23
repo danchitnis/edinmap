@@ -26,7 +26,7 @@ export function surveyPhotos(includeCastle = true): Photo[] {
     const { id, title, author, page, license, camera } = photo;
     const n = notes.get(id),
       study = views.get(id);
-    const site = study?.id ?? n?.campus?.id ?? facades.get(id)?.landmark;
+    const site = study?.id ?? n?.campus ?? facades.get(id)?.landmark;
     const tags: string[] = [],
       detail: string[] = [];
     if (site) {
@@ -71,7 +71,7 @@ export function surveyPhotos(includeCastle = true): Photo[] {
       author,
       page,
       license,
-      ...(city.grid.tileAt(camera[0]!, camera[1]!) >= 0 ? { camera } : {}),
+      ...(camera.length === 2 && city.grid.tileAt(camera[0]!, camera[1]!) >= 0 ? { camera } : {}),
       tags,
       detail: detail.join(' · '),
       ...(site ? { site } : {}),

@@ -7,7 +7,11 @@ type Shape = {
   passage?: boolean;
   tree?: [number, number, number];
 };
-export function spatialIndex(tile: BaseTile, landmarks: ReadonlyMap<string, Circle[]> = new Map()) {
+export function spatialIndex(
+  tile: BaseTile,
+  landmarks: ReadonlyMap<string, Circle[]> = new Map(),
+  fixtures: readonly Circle[] = [],
+) {
   const cells = new Map<number, Shape[]>();
   function insert(shape: Shape, r: number, points: number[]) {
     let left = Infinity,
@@ -34,6 +38,7 @@ export function spatialIndex(tile: BaseTile, landmarks: ReadonlyMap<string, Circ
   function circle(x: number, z: number, r: number) {
     insert({ tree: [x, z, r] }, r, [x, z]);
   }
+  for (const point of fixtures) circle(...point);
   for (const [x, z, , h] of tile.t) circle(x, z, Math.min(5.3, h * 0.021) + 3);
   for (const [, , , , , name, rings] of tile.b) {
     const circles = landmarks.get(name);

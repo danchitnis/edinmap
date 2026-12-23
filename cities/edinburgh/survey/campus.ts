@@ -3,7 +3,16 @@
 import type { Building, Detail } from '../data.ts';
 import { building } from '../mesh.ts';
 import { type Batch, type V } from '../../../shared/geometry.ts';
-import type { Campus } from './streets.ts';
+import sites from './campus.json' with { type: 'json' };
+
+export type Campus = {
+  id: number;
+  cell: number;
+  part: number;
+  facade: 'stone' | 'brick' | 'band' | 'panel' | 'glass' | 'pool' | 'mall' | 'baronial';
+  floors: number;
+};
+export const campusSites = new Map((sites as Campus[]).map((site) => [site.id, site]));
 
 const finishes = {
   baronial: 0x91816a,

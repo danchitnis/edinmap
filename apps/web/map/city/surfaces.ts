@@ -1,3 +1,4 @@
+import { airfield } from '#city/survey/airport.ts';
 import { drawCell } from '#city/streets.ts';
 import { CanvasTexture, Vector3 } from 'three';
 import { origin, span, type Tile } from '#city/data.ts';
@@ -61,7 +62,7 @@ function brush(textureSlot: typeof plan, area: typeof planArea) {
     const scale = ctx.canvas.width / size;
     ctx.setTransform(scale, 0, 0, scale, -x * scale, -z * scale);
     ctx.clearRect(x, z, size, size);
-    let any = false;
+    let any = airfield(ctx, x, z, size);
     for (const [id, { data }] of tiles) {
       if (!data.s) continue;
       const corner = origin(id);

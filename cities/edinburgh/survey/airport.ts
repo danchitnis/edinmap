@@ -1,5 +1,5 @@
 import { ShapeUtils, Vector2 } from 'three';
-// Offline Edinburgh airfield. Source geometry in grid decimetres, rebuilt by
+// Edinburgh airfield. Source geometry in grid decimetres, rebuilt by
 // pipeline/airfield.py. Keep paint separate from navigation and walkable grade.
 import type { Batch } from '../../../shared/geometry.ts';
 import type { Building } from '../data.ts';
@@ -166,7 +166,7 @@ export function airportTerminal(m: Batch, b: Building, y: number) {
 }
 
 export function airfield(ctx: CanvasRenderingContext2D, x: number, z: number, span: number) {
-  if (x + span < -9500 || x > -6000 || z + span < -2100 || z > -500) return;
+  if (x + span < -9500 || x > -6000 || z + span < -2100 || z > -500) return false;
   ctx.save();
   function shape(line: number[]) {
     ctx.beginPath();
@@ -240,4 +240,5 @@ export function airfield(ctx: CanvasRenderingContext2D, x: number, z: number, sp
   }
   for (let u = 80; u < length - 80; u += 60) ctx.fillRect(u, -0.6, 30, 1.2);
   ctx.restore();
+  return true;
 }

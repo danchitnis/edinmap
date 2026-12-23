@@ -1,17 +1,17 @@
+import { scottMonument } from './scott.ts';
 import { muirhouse } from './muirhouse.ts';
 import { conferenceCentre } from './conference.ts';
 import { invereskKirk } from './inveresk.ts';
 import { airportTower, airportTerminal, airportParking } from './airport.ts';
-import { newTownDesigns, terraceStudy, type StudyDesign } from './newtown.ts';
+import { newTownDesigns, type StudyDesign } from './newtown.ts';
 import { academy, nationalGallery } from './galleries.ts';
 import { local } from './frame.ts';
 import { nationalLibrary, centralLibrary } from './libraries.ts';
 // Measured footprint coordinates are local metres. Heights and ornament are
-// interpretations of the views in studies.json. All detail is compiled offline.
+// interpretations of the views in studies.json.
 import { type Batch, type V, masonryStyle } from '../../../shared/geometry.ts';
 import type { Building } from '../data.ts';
 import { building } from '../mesh.ts';
-import studies from './studies.json' with { type: 'json' };
 const stone = 0xa0917b,
   ash = 0xb5a488,
   slate = 0x454952,
@@ -20,12 +20,6 @@ const stone = 0xa0917b,
   iron = 0x464644,
   ivory = 0xe9e5da;
 const pi = Math.PI;
-export const royalSites = new Map(studies.filter((s) => !('fixture' in s)).map((s) => [s.id, s]));
-for (const [part, id] of terraceStudy) {
-  const row = royalSites.get(id);
-  if (!row) throw Error('Missing Charlotte Square study');
-  royalSites.set(part, row);
-}
 function palace(m: Batch, b: Building, y: number) {
   const ochre = 0x978169;
   // Use traditional punched openings instead of the default curtain wall.
@@ -357,6 +351,7 @@ function cathedral(m: Batch, b: Building, y: number) {
 }
 const designs = new Map<number, StudyDesign>([
   ...newTownDesigns,
+  [78089638, [384, 1, 'scott', scottMonument]],
   [62344274, [217, 1, '', muirhouse]],
   [54559562, [423, 1, '', conferenceCentre]],
   [65119122, [519, 0, '', invereskKirk]],
@@ -399,11 +394,16 @@ const designs = new Map<number, StudyDesign>([
   [329090888, [425, 198, '', (m, _b, y) => cross(m, y)]],
   [84814120, [425, 79, 'giles', cathedral]],
 ]);
+// A stale browser tile can still use its original model. The offline packer
+// treats a changed footprint as a build error.
+export function matchesRoyalBuilding(b: Building, cell: number, part: number) {
+  const site = designs.get(b[0]);
+  return !!site && site[0] === cell && site[1] === part && b[5] === site[2];
+}
 export function royalBuilding(m: Batch, b: Building, cell: number, part: number) {
   const site = designs.get(b[0]);
   if (!site) return false;
-  if (site[0] !== cell || site[1] !== part || b[5] !== site[2] || !royalSites.has(b[0]))
-    throw Error('Changed Edinburgh study site ' + b[0]);
+  if (!matchesRoyalBuilding(b, cell, part)) throw Error('Changed Edinburgh study site ' + b[0]);
   m.anchor = b[1] / 10;
   site[3](m, b, m.anchor);
   return true;

@@ -2,15 +2,16 @@ import { castleBarriers, castleFloor } from './castle.ts';
 import { bridgeFloor, bernardCell, stationCell } from './dean.ts';
 import { bridgeCell, regent, oldTownFloor, terraceCell, terraceEdges } from './oldTown.ts';
 import { origin, span, tileAt, type Tile } from './data.ts';
+import { basin } from './survey/gardens.ts';
+import { squareObstacles } from './survey/square.ts';
 import { city } from './index.ts';
 import { spatialIndex, surfaceHeight } from '../../shared/surface.ts';
 
-export const monument: [number, number, number][] = [[30858, -14022, 21]];
-for (const i of [-1, 1])
-  for (const j of [-1, 1])
-    monument.push([30858 + i * 50 + j * 12.5, -14022 + j * 50 - i * 12.5, 30]);
+export { monument } from './survey/scottSite.ts';
+import { monument } from './survey/scottSite.ts';
 const landmarks = new Map([['scott', monument]]);
-export function obstacles(tile: Tile) {
+const fixtures = [basin, ...squareObstacles];
+export function obstacles(tile: Tile, id = tile.id) {
   return spatialIndex(
     {
       ...tile,
@@ -18,6 +19,7 @@ export function obstacles(tile: Tile) {
       d: tile.id === terraceCell ? [...tile.d, ...(tile.boardwalk ?? []), ...terraceEdges] : tile.d,
     },
     landmarks,
+    fixtures.filter(([x, z]) => tileAt(x / 10, z / 10) === id),
   );
 }
 export type Cell = { data: Tile; near: ReturnType<typeof obstacles> };

@@ -80,7 +80,7 @@ export function cityLayer(scene: Scene, refresh: () => void, notice: HTMLElement
           objects,
           bytes,
           data: r.data,
-          near: obstacles(r.data),
+          near: obstacles(r.data, r.id),
           detail: r.detail,
         });
         if (r.missing.length) failed.add(r.id);

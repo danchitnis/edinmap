@@ -1,12 +1,13 @@
 import { origin, type Tile } from './data.ts';
 import { Batch, type Buffers, type V } from '../../shared/geometry.ts';
-import { building } from './mesh.ts';
+import { building, type BuildingOverride } from './mesh.ts';
 
 // Reuse the surveyed roofs and landmarks. At skyline distances the street
 // furniture, tree trunks and collision data can stay in the worker.
-export function skyline(id: number, tile: Tile, landmarks: Buffers[]) {
+export function skyline(id: number, tile: Tile, landmarks: Buffers[], override?: BuildingOverride) {
   const batch = new Batch();
-  for (const [i, b] of tile.b.entries()) building(batch, b, [], false, tile.f?.[i]);
+  for (const [i, b] of tile.b.entries())
+    if (!override?.(batch, b, tile.f?.[i], i)) building(batch, b, [], false, tile.f?.[i]);
   for (const tree of tile.t) {
     if (tree[9] === 0) continue;
     const [tx, tz, y, h, r, dx, dz, form] = tree;

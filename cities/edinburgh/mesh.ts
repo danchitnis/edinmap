@@ -603,12 +603,18 @@ function plant(m: Batch, t: Tree, detail: boolean) {
       m.tri([x, low, z - trunk], [x, low, z + trunk], top, 0x584232);
     }
 }
+export type BuildingOverride = (
+  m: Batch,
+  b: Building,
+  info: Detail | undefined,
+  part: number,
+) => boolean;
 export function geometry(
   tile: Tile,
   detail: boolean,
   reliefEdges?: ReadonlyMap<number, ReadonlySet<number>>,
   finishes?: (b: Building, index: number) => Finish | undefined,
-  override?: (m: Batch, b: Building, info: Detail | undefined, part: number) => boolean,
+  override?: BuildingOverride,
 ) {
   const m = new Batch();
   for (const [index, b] of tile.b.entries())

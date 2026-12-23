@@ -1,0 +1,135 @@
+[
+  {
+    "id": 249546112,
+    "cell": 626,
+    "part": 16,
+    "facade": "panel",
+    "floors": 4
+  },
+  {
+    "id": 440456888,
+    "cell": 626,
+    "part": 19,
+    "facade": "glass",
+    "floors": 4
+  },
+  {
+    "id": 47629852,
+    "cell": 626,
+    "part": 4,
+    "facade": "band",
+    "floors": 5
+  },
+  {
+    "id": 47629886,
+    "cell": 586,
+    "part": 4,
+    "facade": "stone",
+    "floors": 2
+  },
+  {
+    "id": 47629876,
+    "cell": 626,
+    "part": 9,
+    "facade": "stone",
+    "floors": 2
+  },
+  {
+    "id": 47629884,
+    "cell": 586,
+    "part": 3,
+    "facade": "stone",
+    "floors": 2
+  },
+  {
+    "id": 47629858,
+    "cell": 626,
+    "part": 5,
+    "facade": "band",
+    "floors": 7
+  },
+  {
+    "id": 47629864,
+    "cell": 586,
+    "part": 2,
+    "facade": "brick",
+    "floors": 3
+  },
+  {
+    "id": 12526365,
+    "cell": 626,
+    "part": 40,
+    "facade": "glass",
+    "floors": 2
+  },
+  {
+    "id": 47629838,
+    "cell": 586,
+    "part": 1,
+    "facade": "stone",
+    "floors": 3
+  },
+  {
+    "id": 446420950,
+    "cell": 627,
+    "part": 13,
+    "facade": "glass",
+    "floors": 3
+  },
+  {
+    "id": 9887904,
+    "cell": 506,
+    "part": 0,
+    "facade": "pool",
+    "floors": 2
+  },
+  {
+    "id": 546012204,
+    "cell": 464,
+    "part": 129,
+    "facade": "glass",
+    "floors": 8
+  },
+  {
+    "id": 8617448,
+    "cell": 465,
+    "part": 0,
+    "facade": "band",
+    "floors": 5
+  },
+  {
+    "id": 9834960,
+    "cell": 587,
+    "part": 0,
+    "facade": "mall",
+    "floors": 1
+  },
+  {
+    "id": 176740962,
+    "cell": 467,
+    "part": 3,
+    "facade": "baronial",
+    "floors": 3
+  },
+  {
+    "id": 489808026,
+    "cell": 375,
+    "part": 1,
+    "facade": "band",
+    "floors": 2
+  },
+  {
+    "id": 270906528,
+    "cell": 453,
+    "part": 1,
+    "facade": "band",
+    "floors": 3
+  },
+  {
+    "id": 86362368,
+    "cell": 452,
+    "part": 1,
+    "facade": "pool",
+    "floors": 2
+  }
+]

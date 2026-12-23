@@ -1,6 +1,6 @@
 import { squareObstacles } from '#city/survey/square.ts';
 import { basin } from '#city/survey/gardens.ts';
-import { royalSites } from '#city/survey/royal.ts';
+import { royalSites } from '#city/survey/studySites.ts';
 import { surveyMap } from './survey.ts';
 import { StreetSurvey, streetSources, notes } from '#city/survey/streets.ts';
 import { observations, photoCredits } from '#city/survey/index.ts';
