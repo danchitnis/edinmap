@@ -15,6 +15,7 @@ mod navigation;
 mod phone;
 mod render;
 mod replay;
+mod share;
 mod streets;
 mod survey;
 #[path = "../../../modes/walking/mod.rs"]
@@ -174,6 +175,7 @@ struct Game {
     settings: Settings,
     menu: bool,
     survey: survey::Browser,
+    share: share::Panel,
     notice: String,
     last: Instant,
     stats: Instant,
@@ -296,6 +298,7 @@ impl Game {
             settings,
             menu: false,
             survey: survey::Browser::default(),
+            share: share::Panel::default(),
             notice: String::new(),
             last: Instant::now(),
             stats: Instant::now(),
@@ -388,7 +391,7 @@ impl Game {
             }
             return;
         }
-        if self.menu || self.survey.open {
+        if self.menu || self.survey.open || self.share.open {
             self.speed = 0.;
             self.stick = Vec2::ZERO;
             return;
@@ -464,6 +467,10 @@ impl Game {
             egui::Rect::from_min_max(egui::Pos2::ZERO, egui::pos2(1., 1.)),
             egui::Color32::WHITE,
         );
+        if self.share.open {
+            self.share_panel(ctx);
+            return;
+        }
         if self.survey.open {
             self.survey_dialog(ctx);
             return;
@@ -519,7 +526,7 @@ impl Game {
                     });
                     ui.separator();
                     ui.add(egui::Slider::new(&mut s.walk_speed,0.5..=8.).step_by(0.1).text("Walking speed (m/s)"));
-                    ui.add(egui::Slider::new(&mut s.eye_height,0.8..=2.5).step_by(0.01).text("Eye height (m)"));
+                    ui.add(egui::Slider::new(self.nav.shared_eye.as_mut().unwrap_or(&mut s.eye_height),0.8..=2.5).step_by(0.01).text("Eye height (m)"));
                     ui.separator();
                     ui.label("Jump to a view");
                     ui.horizontal_wrapped(|ui| {
@@ -627,13 +634,14 @@ impl Game {
                         * if self.camera.fly {
                             0.
                         } else {
-                            self.settings.eye_height
+                            self.nav.shared_eye.unwrap_or(self.settings.eye_height)
                         },
                 self.camera.direction(),
                 self.phone.visibility(self.settings.visibility_km * 1000.),
             )
         };
         gpu.map = self.nav.uniforms();
+        gpu.travel_fov = self.nav.travel_fov;
         gpu.lens = if self.phone.active {
             Some(self.phone.zoom)
         } else {
@@ -812,7 +820,39 @@ impl ApplicationHandler for App {
         {
             return;
         }
+        // The offline macOS build uses the system pasteboard without
+        // activating a global clipboard listener.
+        if g.share.open {
+            if let WindowEvent::KeyboardInput { event: k, .. } = &e {
+                if k.state == ElementState::Pressed
+                    && !k.repeat
+                    && k.physical_key == PhysicalKey::Code(Key::KeyV)
+                    && g.ui.egui_input().modifiers.command
+                {
+                    g.share.paste();
+                    return;
+                }
+            }
+        }
         let response = g.ui.on_window_event(&g.window, &e);
+        if g.share.open {
+            match &e {
+                WindowEvent::KeyboardInput { event: k, .. } => {
+                    if k.state == ElementState::Pressed
+                        && k.physical_key == PhysicalKey::Code(Key::Escape)
+                    {
+                        g.share.open = false;
+                    }
+                    return;
+                }
+                WindowEvent::MouseInput { .. }
+                | WindowEvent::PinchGesture { .. }
+                | WindowEvent::RotationGesture { .. }
+                | WindowEvent::MouseWheel { .. }
+                | WindowEvent::CursorMoved { .. } => return,
+                _ => {}
+            }
+        }
         if g.survey.open {
             match &e {
                 WindowEvent::KeyboardInput { event, .. } => {

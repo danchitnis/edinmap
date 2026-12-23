@@ -214,6 +214,7 @@ pub struct Renderer {
     models: instances::Library,
     pub map: [f32; 4],
     pub lens: Option<f32>,
+    pub travel_fov: f32,
     map_area: [f32; 4],
     network_bytes: usize,
     pipeline: w::RenderPipeline,
@@ -427,6 +428,7 @@ impl Renderer {
             network_bytes: pixels.len() + city.models.iter().map(Vec::len).sum::<usize>(),
             map: [0., 1., 0., 1.],
             lens: None,
+            travel_fov: 1.06,
             map_area: [min.x, min.y, max.x - min.x, max.y - min.y],
             camera,
             scene,
@@ -559,7 +561,7 @@ impl Renderer {
             } else if let Some(z) = self.lens {
                 crate::phone::fov(z)
             } else {
-                1.06
+                self.travel_fov
             },
             frame.size[0] as f32 / frame.size[1] as f32,
             range * 1.12,
@@ -625,14 +627,14 @@ impl Renderer {
             pass.set_bind_group(1, &mesh.map, &[]);
             pass.set_vertex_buffer(0, mesh.vertices.slice(..));
             pass.set_vertex_buffer(1, self.models.identity.slice(..));
-            if self.map[0] < 2. || *id < 0 {
+            if self.map[0] < 2. || self.map[0] >= 4. || *id < 0 {
                 pass.draw(0..mesh.count, 0..1);
             }
             if let Some((index, count)) = &mesh.indices {
                 pass.set_index_buffer(index.slice(..), w::IndexFormat::Uint32);
                 pass.draw_indexed(0..*count, 0, 0..1);
             }
-            if self.map[0] < 2. {
+            if self.map[0] < 2. || self.map[0] >= 4. {
                 if let Some(instances) = &mesh.instances {
                     self.models.draw(
                         &mut pass,

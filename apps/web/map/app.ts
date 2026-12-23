@@ -1,3 +1,4 @@
+import { angle, decodeView, encodeView, type View } from '../../../shared/view-link.ts';
 import { city as region } from '#city/index.ts';
 import { MathUtils, PerspectiveCamera, Scene, Vector3, WebGLRenderer } from 'three';
 import { MapControls } from 'three/addons/controls/MapControls.js';
@@ -109,6 +110,8 @@ export function start() {
   let settle = 0;
   let atHome = true;
   let acquireHeight = false;
+  // A shared orbit has its own fixed pan plane even before any DEM loads.
+  let sharedPivot: Vector3 | undefined;
   let tween = 0;
   let requestedZoom: number | undefined;
   function stopFlight() {
@@ -142,6 +145,8 @@ export function start() {
 
   let streetsLayer: ReturnType<typeof import('./streets').streets> | undefined;
   const names = element<HTMLInputElement>('#names');
+  const roads = element<HTMLInputElement>('#network');
+  roads.onchange = () => void toggleStreets(names.checked);
   names.onchange = () => void toggleStreets(names.checked);
   const streetsButton = element('#streets');
   const streetNotice = element('#street-notice');
@@ -150,12 +155,12 @@ export function start() {
     streetsButton.setAttribute('aria-pressed', String(enabled));
     streetNotice.hidden = true;
     try {
-      if (enabled && !streetsLayer) {
+      if ((enabled || (!natural.value && roads.checked)) && !streetsLayer) {
         const { streets } = await import('./streets');
         streetsLayer ??= streets(refresh);
       }
       const active = streetsButton.getAttribute('aria-pressed') === 'true';
-      streetsLayer?.enable(active);
+      streetsLayer?.enable(active, roads.checked);
     } catch {
       streetNotice.hidden = !enabled;
     }
@@ -175,6 +180,10 @@ export function start() {
   const layers = element('#layers');
   const search = element('#search-panel');
   const preferences = element('#preferences');
+  const sharePanel = element('#share-panel');
+  const shareUrl = element<HTMLInputElement>('#share-url');
+  const note = element('#share-note');
+  const copy = element<HTMLButtonElement>('#copy-view');
   const openSearch = placeSearch((x, z, range) => {
     dismiss();
     canvas.focus();
@@ -184,6 +193,7 @@ export function start() {
     for (const [id, box] of [
       ['search', search],
       ['settings', preferences],
+      ['share', sharePanel],
     ] as const) {
       box.hidden = true;
       element('#' + id).setAttribute('aria-expanded', 'false');
@@ -201,11 +211,26 @@ export function start() {
         box.hidden = false;
         button.setAttribute('aria-expanded', 'true');
         if (box === search) void openSearch();
+        if (box === sharePanel) shareView();
       }
     };
   }
   popover('search', search);
   popover('settings', preferences);
+  popover('share', sharePanel);
+  element('#close-share').onclick = dismiss;
+  shareUrl.onclick = () => shareUrl.select();
+  copy.onclick = async () => {
+    const value = shareUrl.value;
+    try {
+      await navigator.clipboard.writeText(value);
+      if (shareUrl.value === value) note.textContent = 'Link copied';
+    } catch {
+      shareUrl.focus();
+      shareUrl.select();
+      note.textContent = 'Select Copy to copy the highlighted link.';
+    }
+  };
   element('#close-settings').onclick = dismiss;
   function showPanel(open: boolean) {
     if (open) dismiss();
@@ -219,7 +244,8 @@ export function start() {
     layers.focus();
   };
   document.addEventListener('pointerdown', (e) => {
-    if (e.target instanceof Element && !e.target.closest('.popover,#search,#settings')) dismiss();
+    if (e.target instanceof Element && !e.target.closest('.popover,#search,#settings,#share'))
+      dismiss();
     if (e.target !== canvas) cancelTap();
     if (
       e.target instanceof Node &&
@@ -270,6 +296,7 @@ export function start() {
     resize,
     refresh,
     prepare() {
+      sharedPivot = undefined;
       dismiss();
       atHome = false;
       stopFlight();
@@ -335,6 +362,7 @@ export function start() {
     // Refine the orbit pivot when a more detailed bare-earth patch arrives.
     if (
       !inWalk &&
+      !sharedPivot &&
       (!natural.value || acquireHeight) &&
       ground !== undefined &&
       controls.getDistance() < 5000
@@ -444,14 +472,21 @@ export function start() {
   });
   controls.addEventListener('change', () => {
     const focus = controls.target;
-    const dx = MathUtils.clamp(focus.x, region.grid.west + 1, region.east - 1) - focus.x;
-    const dz = MathUtils.clamp(focus.z, region.top + 1, region.south - 1) - focus.z;
+    if (sharedPivot && !sharedPivot.equals(focus)) sharedPivot = undefined;
+    const dx = MathUtils.clamp(focus.x, region.grid.west, region.east - 0.001) - focus.x;
+    const dz = MathUtils.clamp(focus.z, region.top, region.south - 0.001) - focus.z;
     camera.position.x += dx;
     camera.position.z += dz;
     focus.x += dx;
     focus.z += dz;
     const ground = focusGround(focus.x, focus.z);
-    if (!walking.value && !natural.value && ground !== undefined && controls.getDistance() < 5000) {
+    if (
+      !sharedPivot &&
+      !walking.value &&
+      !natural.value &&
+      ground !== undefined &&
+      controls.getDistance() < 5000
+    ) {
       camera.position.y += ground - focus.y;
       focus.y = ground;
     }
@@ -462,6 +497,7 @@ export function start() {
   function fly(target: Vector3, distance: number, azimuth = controls.getAzimuthalAngle()) {
     atHome = false;
     stopFlight();
+    sharedPivot = undefined;
     acquireHeight = false;
     const from = controls.target.clone();
     const start = performance.now();
@@ -533,12 +569,12 @@ export function start() {
       event.ctrlKey
     )
       return;
-    if (event.key === 'Escape' && (!search.hidden || !preferences.hidden)) {
+    if (event.key === 'Escape' && (!search.hidden || !preferences.hidden || !sharePanel.hidden)) {
       dismiss();
       canvas.focus();
       return;
     }
-    if (walk.phone.active()) return;
+    if (walk.phone.active() || !sharePanel.hidden) return;
     if (event.code === 'KeyP' && !event.repeat) {
       dismiss();
       element('#survey-tool').click();
@@ -595,7 +631,7 @@ export function start() {
       natural.value = id === 'city-view';
       main.toggleAttribute('data-natural', natural.value);
       if (natural.value !== wasNatural) {
-        streetsLayer?.enable(names.checked);
+        void toggleStreets(names.checked);
         if (id !== 'satellite' && natural.value !== (layer === 'dsm')) buildings.click();
         updateScale();
         resize();
@@ -715,12 +751,14 @@ export function start() {
   function opening(route = '') {
     if (walking.value) walk.leave(true);
     stopFlight();
+    sharedPivot = undefined;
     acquireHeight = false;
     dismiss();
     showPanel(false);
     if (measuring) setMeasuring(false);
     atHome = false;
     setFlat(false);
+    roads.checked = true;
     slider.value = slider.defaultValue;
     const pilot = import.meta.env.PUBLIC_CITY_PILOT === '1' && route.startsWith('#pilot=');
     const view = pilot || route === terrainView.hash ? terrainView : openingView;
@@ -745,9 +783,102 @@ export function start() {
     camera.position.setFromSphericalCoords(distance, tilt, yaw).add(controls.target);
     controls.update();
   }
+  function shareView() {
+    const { x, y, z } = controls.target;
+    const flat = controls.maxPolarAngle === 0;
+    const bearing = angle(-controls.getAzimuthalAngle());
+    const pose = walking.value
+      ? walk.snapshot()
+      : {
+          mode: 'map' as const,
+          y,
+          bearing,
+          heading: bearing,
+          pitch: 0,
+          distance: controls.getDistance(),
+          tilt: controls.getPolarAngle(),
+          eye: 1.68,
+          fov: MathUtils.degToRad(71),
+        };
+    const layerId = natural.value
+      ? 'city-view'
+      : satellite.value
+        ? 'satellite'
+        : slopes.value
+          ? 'slope-view'
+          : 'elevation';
+    if (!pose) {
+      showShareError('Wait for the view to finish loading, then share again.');
+      return;
+    }
+    const view: View = {
+      x,
+      z,
+      ...pose,
+      flat,
+      tilt: flat ? tilt : pose.tilt,
+      layer: layerId,
+      scale: slider.valueAsNumber,
+      names: names.checked,
+      network: roads.checked,
+      buildings: layer === 'dsm',
+    };
+    try {
+      shareUrl.value = location.origin + location.pathname + encodeView(region, view);
+      copy.hidden = shareUrl.hidden = false;
+      note.textContent = 'Open this view on the web or paste the link into Edinmap on desktop.';
+    } catch {
+      showShareError('This position is outside the city.');
+    }
+  }
+  function showShareError(message: string) {
+    copy.hidden = shareUrl.hidden = true;
+    shareUrl.value = '';
+    note.textContent = message;
+    sharePanel.hidden = false;
+    element('#share').setAttribute('aria-expanded', 'true');
+  }
+  function openShared(initial = false) {
+    const v = decodeView(region, location.hash);
+    if (!v) {
+      if (initial) opening();
+      showShareError('This view link is invalid or belongs to another city.');
+      return;
+    }
+    if (walking.value) walk.leave(true);
+    stopFlight();
+    cancelTap();
+    dismiss();
+    showPanel(false);
+    if (measuring) setMeasuring(false);
+    atHome = acquireHeight = false;
+    names.checked = v.names;
+    roads.checked = v.network;
+    element('#' + v.layer).click();
+    if (v.buildings !== (layer === 'dsm')) buildings.click();
+    void toggleStreets(v.names);
+    slider.value = String(v.scale);
+    updateScale();
+    setFlat(v.flat);
+    tilt = v.tilt;
+    controls.target.set(v.x, v.y, v.z);
+    sharedPivot = controls.target.clone();
+    controls.maxDistance = Math.max(controls.maxDistance, v.distance);
+    camera.position
+      .setFromSphericalCoords(v.distance, v.flat ? 0.000001 : Math.max(0.000001, tilt), -v.bearing)
+      .add(controls.target);
+    controls.update();
+    if (v.mode !== 'map') walk.enter(v.mode === 'drone', v);
+    refresh();
+  }
+  window.addEventListener('hashchange', () => {
+    if (location.hash.startsWith('#view=')) openShared();
+    else if (!location.hash) opening();
+  });
   element('#opening').onclick = element('#reset-map').onclick = () => opening();
   resize();
-  if (location.hash === '#city') void toggleStreets(true);
+  if (location.hash.startsWith('#view=')) openShared(true);
+  else if (location.hash === '#city') void toggleStreets(true);
   else opening(location.hash);
   // Keep the heat map legend out of the static first paint while scripts load.
   main.toggleAttribute('data-slopes', slopes.value);

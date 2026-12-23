@@ -1,3 +1,4 @@
+import { angle, type View } from '../../shared/view-link.ts';
 import { flightInstruments } from '../drone/instruments.ts';
 import ui from '../../shared/interface.json' with { type: 'json' };
 import { city as region } from '#city/index.ts';
@@ -36,6 +37,9 @@ export function walker({
   const button = document.querySelector<HTMLButtonElement>('#walk')!;
   const drone = document.querySelector<HTMLButtonElement>('#drone')!;
   const mode = document.querySelector<HTMLElement>('#travel-mode')!;
+  let shared: View | undefined;
+  let fov = 71;
+  let previousEye: number | undefined;
   let flying = false,
     heading = 0,
     altitude = 0;
@@ -134,13 +138,20 @@ export function walker({
   trigger.onclick = raiseCamera;
   const hint = () =>
     matchMedia('(pointer: coarse)').matches ? 'Drag to look · Use the pad to walk' : ui.walkHint;
-  function enter(fly = false) {
+  function enter(fly = false, view?: View) {
     if (walking.value) {
       if (flying === fly) {
         leave();
         return;
       }
       leave(true);
+    }
+    shared = view;
+    fov = view ? MathUtils.radToDeg(view.fov) : 71;
+    if (view && !fly) {
+      previousEye = eyeHeight.valueAsNumber;
+      eyeHeight.value = String(view.eye);
+      updateSettings();
     }
     flying = fly;
     if (flying) visibility.value = instruments.range();
@@ -149,8 +160,8 @@ export function walker({
     range = controls.getDistance();
     polar = controls.getPolarAngle();
     yaw = controls.getAzimuthalAngle();
-    heading = yaw;
-    pitch = flying ? ui.flight.pitch : -0.09;
+    heading = view ? -view.heading : yaw;
+    pitch = view?.pitch ?? (flying ? ui.flight.pitch : -0.09);
     scale = exaggeration.value;
     controls.enabled = false;
     walking.value = true;
@@ -158,6 +169,7 @@ export function walker({
     transition = 0;
     previous = 0;
     prepare();
+    resize();
     main.dataset.walking = '';
     const active = flying ? drone : button;
     active.setAttribute('aria-pressed', 'true');
@@ -167,6 +179,12 @@ export function walker({
     refresh();
   }
   function finish() {
+    shared = undefined;
+    if (previousEye !== undefined) {
+      eyeHeight.value = String(previousEye);
+      previousEye = undefined;
+      updateSettings();
+    }
     walking.value = false;
     overlay.hide();
     lastProfile = undefined;
@@ -191,6 +209,7 @@ export function walker({
     flying = false;
     visibility.value = distance.valueAsNumber;
     restore();
+    resize();
     refresh();
   }
   function leave(immediate = false) {
@@ -208,6 +227,12 @@ export function walker({
     refresh();
   }
   function landing() {
+    if (shared) {
+      const h = surface(target.x, target.z, shared.y);
+      if (h === undefined || Math.abs(h - shared.y) > 2) return false;
+      target.y = Math.abs(h - shared.y) < 0.01 ? shared.y : h;
+      return true;
+    }
     for (let r = 0; r <= 60; r += 1.5) {
       const steps = Math.max(1, Math.ceil(r * 3));
       for (let i = 0; i < steps; i++) {
@@ -240,12 +265,15 @@ export function walker({
       }
       if (flying) {
         target.y = ground(target.x, target.z) ?? target.y;
-        altitude = target.y + ui.flight.height;
+        altitude = shared?.y ?? target.y + ui.flight.height;
       } else if (!landing()) {
-        tip.textContent = 'No open ground here · Return to the map';
+        tip.textContent = shared
+          ? 'Shared walking surface unavailable · Return to the map'
+          : 'No open ground here · Return to the map';
         return;
       }
-      transition = now;
+      transition = shared ? now - 820 : now;
+      shared = undefined;
       ready = true;
       refresh();
       tip.textContent = flying
@@ -313,7 +341,12 @@ export function walker({
         refresh();
       }
       const floor = surface(target.x, target.z, target.y);
-      if (floor !== undefined && Math.abs(floor - target.y) < 1.5) target.y = floor;
+      if (
+        floor !== undefined &&
+        Math.abs(floor - target.y) >= 0.01 &&
+        Math.abs(floor - target.y) < 1.5
+      )
+        target.y = floor;
       if (blend === 1 && !returning) {
         const profile = walkProfile(target, dirX, dirZ, surface);
         lastProfile = { dx: dirX, dz: dirZ, grade: profile.grade };
@@ -328,7 +361,7 @@ export function walker({
     camera.position.set(target.x + start.x * k, target.y + height, target.z + start.z * k);
     camera.rotation.order = 'YXZ';
     camera.rotation.set(MathUtils.lerp(polar - Math.PI / 2, pitch, blend), yaw, 0);
-    camera.fov = 32 + 39 * blend;
+    camera.fov = MathUtils.lerp(32, fov, blend);
     camera.near = blend > 0.3 ? 0.05 : 2;
     camera.far = blend > 0.95 ? Math.max(1600, visibility.value + 500) : 160000;
     camera.updateProjectionMatrix();
@@ -350,7 +383,9 @@ export function walker({
     (e) => {
       if (
         !walking.value ||
-        document.querySelector('dialog[open], #preferences:not([hidden])') ||
+        document.querySelector(
+          'dialog[open], #preferences:not([hidden]), #share-panel:not([hidden])',
+        ) ||
         e.metaKey ||
         e.altKey ||
         e.ctrlKey
@@ -478,6 +513,22 @@ export function walker({
     north: () => {
       yaw = 0;
       refresh();
+    },
+    snapshot() {
+      clear();
+      showSettings(false);
+      if (!ready || returning) return;
+      return {
+        mode: flying ? ('drone' as const) : ('walk' as const),
+        y: flying ? altitude : target.y,
+        bearing: angle(-yaw),
+        pitch,
+        heading: angle(flying ? -heading : -yaw),
+        distance: range,
+        tilt: polar,
+        eye: eyeHeight.valueAsNumber,
+        fov: MathUtils.degToRad(fov),
+      };
     },
     ready: () => ready,
     heading: () => yaw,

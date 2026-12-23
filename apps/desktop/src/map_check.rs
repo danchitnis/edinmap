@@ -10,9 +10,14 @@ pub struct Check {
     settled: u8,
     start: Instant,
     pan: LevelPan,
+    links: std::collections::HashMap<String, String>,
 }
-const VIEWS: [&str; 23] = [
+const VIEWS: [&str; 27] = [
     "opening",
+    "share",
+    "link-drone",
+    "link-walk",
+    "link-terrain",
     "pan",
     "overview",
     "slope",
@@ -118,6 +123,7 @@ impl Check {
             settled: 0,
             start: Instant::now(),
             pan: LevelPan::default(),
+            links: serde_json::from_str(include_str!("../../../tests/view-links.json"))?,
         })
     }
     pub fn capture(&self) -> Option<PathBuf> {
@@ -145,6 +151,84 @@ impl Check {
         match VIEWS[self.step] {
             "opening" => {
                 ensure!(g.nav.active && g.nav.layer == Layer::Buildings && !g.nav.orbit.flat);
+                let rect = g
+                    .ctx
+                    .memory(|m| m.area_rect("tools"))
+                    .context("Missing share toolbar")?;
+                tap(g, rect.left_center() + egui::vec2(26., 0.));
+            }
+            "share" => {
+                ensure!(g.share.open, "Missing share panel");
+                if g.city.city == "edinburgh" && !g.city.pilot {
+                    ensure!(g.share_link()?.ends_with(&self.links["map"]));
+                    // Exercise the paste field and Enter without touching the user's clipboard.
+                    g.ctx.memory_mut(|m| m.request_focus("shared-url".into()));
+                    let events = &mut g.ui.egui_input_mut().events;
+                    events.push(egui::Event::Paste(self.links["drone"].clone()));
+                    for pressed in [true, false] {
+                        events.push(egui::Event::Key {
+                            key: egui::Key::Enter,
+                            physical_key: None,
+                            pressed,
+                            repeat: false,
+                            modifiers: Default::default(),
+                        });
+                    }
+                } else {
+                    g.share.open = false;
+                    self.step += 3;
+                    self.pan.begin(g);
+                }
+            }
+            "link-drone" => {
+                ensure!(!g.nav.active && g.camera.fly);
+                ensure!(
+                    (g.camera.yaw - 0.1).abs() < 0.00001
+                        && (g.camera.bearing() - 0.575).abs() < 0.00001
+                );
+                ensure!(
+                    (g.camera.pitch + 0.255).abs() < 0.00001
+                        && (g.camera.pos.y - 199.517).abs() < 0.01
+                );
+                ensure!(
+                    g.share_link()?.ends_with(&self.links["drone"]),
+                    "Changed drone fragment"
+                );
+                g.open_link(&format!(
+                    "https://example.org/{}",
+                    self.links["walk"].as_str()
+                ))?;
+            }
+            "link-walk" => {
+                ensure!(!g.nav.active && !g.camera.fly && g.nav.shared_eye == Some(1.73));
+                ensure!(
+                    (g.camera.bearing() - 1.05).abs() < 0.00001
+                        && (g.camera.pitch - 0.115).abs() < 0.00001
+                );
+                ensure!(
+                    g.share_link()?.ends_with(&self.links["walk"]),
+                    "Changed walk fragment"
+                );
+                g.open_link(self.links["terrain"].as_str())?;
+            }
+            "link-terrain" => {
+                ensure!(
+                    g.nav.active
+                        && g.nav.orbit.flat
+                        && g.nav.layer == Layer::Slope
+                        && g.nav.buildings
+                );
+                ensure!(!g.nav.names && !g.nav.network && (g.nav.scale - 4.4).abs() < 0.001);
+                ensure!(
+                    g.share_link()?.ends_with(&self.links["terrain"]),
+                    "Changed terrain fragment"
+                );
+                let focus = g.nav.orbit.focus;
+                g.open_link(&self.links["terrain"].replace("slope-view", "satellite"))?;
+                ensure!(g.nav.orbit.focus == focus && g.nav.layer == Layer::Buildings);
+                ensure!(g.notice.contains("Satellite"));
+                g.notice.clear();
+                g.nav = navigation::Navigation::new(&g.city);
                 self.pan.begin(g);
             }
             "pan" => {

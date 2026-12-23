@@ -7,6 +7,10 @@ use crate::{
 use glam::{Vec2, Vec3, Vec3Swizzles};
 use std::time::Instant;
 
+pub enum Landing {
+    Standard(bool),
+    Link(crate::share::View),
+}
 pub struct Navigation {
     pub active: bool,
     pub orbit: Orbit,
@@ -20,7 +24,10 @@ pub struct Navigation {
     pub info: bool,
     pub measuring: bool,
     pub points: Vec<Vec2>,
-    pub landing: Option<bool>,
+    pub landing: Option<Landing>,
+    pub buildings: bool,
+    pub travel_fov: f32,
+    pub shared_eye: Option<f32>,
     pub ctrl: bool,
     pub press: Option<(Vec2, bool)>,
     moved: bool,
@@ -42,6 +49,9 @@ impl Navigation {
             measuring: false,
             points: vec![],
             landing: None,
+            buildings: false,
+            travel_fov: 1.06,
+            shared_eye: None,
             ctrl: false,
             press: None,
             moved: false,
@@ -60,7 +70,13 @@ impl Navigation {
             return [0., 1., 0., 1.];
         }
         [
-            self.layer as u8 as f32,
+            // Terrain layers 4 and 5 include the building overlay.
+            self.layer as u8 as f32
+                + if self.layer != Layer::Buildings && self.buildings {
+                    2.
+                } else {
+                    0.
+                },
             self.exaggeration(),
             self.orbit.focus.y,
             self.network as u8 as f32,
@@ -224,6 +240,8 @@ impl Game {
         self.drag = false;
         self.nav.dismiss();
         self.nav.active = true;
+        self.nav.shared_eye = None;
+        self.nav.travel_fov = 1.06;
         self.select(self.camera.pos.xz());
     }
     pub fn travel(&mut self, fly: bool) {
@@ -241,11 +259,13 @@ impl Game {
         if let Some(p) = self.pick_at(self.size() * 0.5) {
             self.select(p);
         }
-        self.nav.landing = Some(fly);
+        self.nav.landing = Some(Landing::Standard(fly));
         self.try_landing();
     }
     fn try_landing(&mut self) {
-        let Some(fly) = self.nav.landing else { return };
+        if self.nav.landing.is_none() {
+            return;
+        }
         let p = self.target();
         let cells = nearby(&self.city, p, 61., &Default::default());
         let north_bank = p.y < self.city.grid.north;
@@ -259,7 +279,13 @@ impl Game {
         if cells.iter().any(|(id, _)| !self.tiles.contains_key(id)) {
             return;
         }
-        self.nav.landing = None;
+        let fly = match self.nav.landing.take() {
+            Some(Landing::Link(v)) => return self.land_shared(v),
+            Some(Landing::Standard(fly)) => fly,
+            None => return,
+        };
+        self.nav.travel_fov = 1.06;
+        self.nav.shared_eye = None;
         self.camera = Camera {
             pos: Vec3::new(
                 p.x,

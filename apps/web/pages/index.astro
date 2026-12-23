@@ -20,6 +20,7 @@ import { openingView } from '#city/view.ts';
 
 import Credits from '#city/Credits.astro';
 import { city } from '#city/index.ts';
+
 const appName = city.name + ' Map';
 const icons = {
   grid: 'M3 3h18v18H3z M9 3v18 M15 3v18 M3 9h18 M3 15h18',
@@ -122,6 +123,21 @@ const icons = {
           </button>
         </div>
       </header>
+      <section id="share-panel" class="panel popover" aria-label="Share view" hidden>
+        <div class="heading">
+          Share view
+          <button class="icon" id="close-share" aria-label="Close share">
+            <svg>
+              <use href="#i-close" />
+            </svg>
+          </button>
+        </div>
+        <p id="share-note" role="status"></p>
+        <input id="share-url" type="text" aria-label="View link" readonly />
+        <button id="copy-view" class="option">
+          Copy link
+        </button>
+      </section>
       <section id="search-panel" class="panel popover" aria-label="Search" hidden>
         <input
           type="search"
@@ -144,6 +160,9 @@ const icons = {
         </div>
         <label>
           <input type="checkbox" id="names" checked /> Place and street names
+        </label>
+        <label>
+          <input type="checkbox" id="network" checked /> Streets and railways
         </label>
         <label>
           <input type="checkbox" id="retina" checked /> High resolution

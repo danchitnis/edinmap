@@ -114,7 +114,7 @@ fn mapGround(pos:vec3<f32>,n:vec3<f32>,base:vec3<f32>,far:bool)->vec3<f32>{
  let g=select(25.5*base.b,100.*length(n.xz)/max(.001,abs(n.y)),far);
  var c=vec3(0.);
  var interval=20.;
- if scene.map.x==3. {
+ if scene.map.x==3. || scene.map.x==5. {
     c=mix(vec3(.08,.46,.52),vec3(.16,.78,.61),smoothstep(0.,3.,g));
     c=mix(c,vec3(.92,.86,.39),smoothstep(3.,6.,g));
     c=mix(c,vec3(1.,.53,.22),smoothstep(6.,9.,g));
@@ -136,7 +136,7 @@ fn mapGround(pos:vec3<f32>,n:vec3<f32>,base:vec3<f32>,far:bool)->vec3<f32>{
 }
 @fragment fn distant_fragment(v:Output)->@location(0) vec4<f32>{
  let n=surfaceNormal(v.world);
- if scene.map.x>=2. && v.kind==0 {discard;}
+ if scene.map.x>=2. && scene.map.x<4. && v.kind==0 {discard;}
  if scene.map.x>0. && v.kind==100 {return vec4(mapGround(v.world,n,v.color*lighting(n),true),1.);}
  return vec4(select(v.color*lighting(n),v.color,v.kind==101),1.);
 }

@@ -371,3 +371,49 @@ main[data-natural] #street-names .district {
     white-space: normal;
   }
 }
+
+#share-panel {
+  right: var(--pad);
+  width: min(340px, calc(100% - 32px));
+}
+#share-panel .heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+#share-note {
+  font-size: 13px;
+  margin: 4px 0 10px;
+  color: #c8dbe6;
+}
+#share-url {
+  width: 100%;
+  background: #020d1699;
+  border-radius: 7px;
+  padding: 10px;
+  cursor: text;
+  font: 13px var(--mono);
+  user-select: text;
+}
+#copy-view {
+  justify-content: center;
+  margin-top: 8px;
+  color: var(--accent);
+  background: #06405bbf;
+}
+main[data-natural] label:has(#network),
+main[data-walking] label:has(#network) {
+  display: none;
+}
+@media (max-width: 370px) {
+  header .icon {
+    width: 29px;
+    height: 32px;
+  }
+  header h1 {
+    max-width: 68px;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+}

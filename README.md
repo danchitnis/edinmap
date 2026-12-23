@@ -16,6 +16,22 @@ The [native desktop viewer](docs/desktop.md) runs offline on macOS with extra de
 
 **Satellite** starts with a 10 m overview and blends in a 2 m image around the focus as you zoom in. Look for the **2 m · EU Copernicus Land** credit when it arrives. The grid spacing beside the blue dot describes LiDAR. If the image service is unavailable, the terrain remains usable and you can retry.
 
+## Share a view
+
+Choose **Share → Copy link** on the map, on foot or in a drone. Open the URL in a browser, or select **Share** in the Mac app, paste with **⌘V** or **Paste**, then select **Open view**. The Mac app also accepts just the part starting with `#view=`. It reads that part offline and ignores the website address.
+
+Anyone with the link can see your precise in-app position and camera angle. The link includes the mode, map framing, layers, terrain scale, street labels and network, walking eye height, field of view and independent drone heading. Graphics preferences stay on each device. Window proportions and available city detail can change the framing and appearance. The offline viewer substitutes a local map for satellite imagery.
+
+The web app uses the current page’s protocol, hostname, port and path. It drops query parameters and replaces the fragment with the current view. Cloudflare can serve the same static page for every view, with no domain configuration for sharing.
+
+The offline Mac app defaults to `https://edinmap.eelab.dev/`. To change the address used for new desktop links, set `EDINMAP_PUBLIC_URL` when building the Mac app. Use an absolute HTTP or HTTPS address without a query or fragment.
+
+```sh
+EDINMAP_PUBLIC_URL=https://example.org/ tools/local-app.sh
+```
+
+Keep the previous domain redirecting to the new site if old links should still open in browsers.
+
 ## Explore at street level
 
 Choose **Layers → 3D buildings** to see the reconstruction from above. Select the walking figure or keep zooming in at the closest 3D view to descend. The layer turns on automatically while walking. For a close aerial view, select **Satellite** with **Buildings and trees** and zoom in to see reconstructed roof tiles, parks, kerbs and paving. Street surfaces follow OpenStreetMap geometry and remain visible when you turn off street names. The model selects roof shapes from Scottish laser returns, height grids and mapped features. Try Liberton Kirk to see a small tower picked out by the survey.

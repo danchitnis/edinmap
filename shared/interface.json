@@ -24,6 +24,7 @@
     "ceiling": 1800
   },
   "tools": [
+    { "id": "share", "icon": "share", "label": "Share view" },
     { "id": "survey-tool", "icon": "survey", "label": "Photo survey · P" },
     { "id": "about", "icon": "info", "label": "Map information and controls" },
     { "id": "fullscreen", "icon": "full", "label": "Full screen" },

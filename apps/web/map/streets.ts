@@ -127,7 +127,9 @@ export function streets(refresh: () => void) {
   let index: Awaited<ReturnType<typeof streetIndex>> | undefined;
   let loadingIndex = false;
   let selection = '';
-  let active = false;
+  let active = false,
+    showNames = true,
+    showNetwork = true;
   let pending: AbortController | undefined;
   let issue = false;
   const toggle = document.querySelector<HTMLButtonElement>('#streets')!;
@@ -203,7 +205,7 @@ export function streets(refresh: () => void) {
         }
       }
       labels = tiles.flatMap((t) => t.labels).sort((a, b) => a.rank - b.rank);
-      streetArea.value.set(left, top, size);
+      streetArea.value.set(left, top, showNetwork ? size : 0);
       texture.needsUpdate = true;
       streetMap.value = texture;
     } catch {
@@ -261,7 +263,7 @@ export function streets(refresh: () => void) {
       void paint(cx, cz, size, zoom, id);
     }
     text.replaceChildren();
-    if (moving || issue) return;
+    if (moving || issue || !showNames) return;
     const boxes = Array.from(
       document.querySelectorAll<HTMLElement>('.panel,nav,.brand,.tools,#status,.endpoint'),
     )
@@ -362,9 +364,11 @@ export function streets(refresh: () => void) {
     }
   }
 
-  function enable(value: boolean) {
+  function enable(value: boolean, network = value) {
     pending?.abort();
-    active = value;
+    showNames = value;
+    showNetwork = network;
+    active = value || (!natural.value && network);
     issue = false;
     notice.hidden = true;
     selection = '';

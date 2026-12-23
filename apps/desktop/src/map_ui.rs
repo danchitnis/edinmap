@@ -67,6 +67,7 @@ impl Game {
                             "survey-tool" if self.city.survey.is_some() => {
                                 (Text("P"), self.survey.open)
                             }
+                            "share" => (Glyph(&item.icon), self.share.open),
                             "about" => (Glyph(&item.icon), self.nav.info),
                             "fullscreen" => (Glyph(&item.icon), self.window.fullscreen().is_some()),
                             "settings" => (Glyph(&item.icon), self.menu),
@@ -75,6 +76,7 @@ impl Game {
                         if button(ui, icon, &item.label, selected) {
                             match item.id.as_str() {
                                 "survey-tool" => self.open_survey(),
+                                "share" => self.show_share(),
                                 "about" => self.nav.info = !self.nav.info,
                                 "fullscreen" => self.window.set_fullscreen(
                                     (!selected).then_some(Fullscreen::Borderless(None)),
@@ -310,8 +312,10 @@ impl Game {
                     ui.checkbox(&mut self.nav.names, "Place and street names");
                     if self.nav.layer != Layer::Buildings {
                         ui.checkbox(&mut self.nav.network, "Streets and railways");
+                        ui.checkbox(&mut self.nav.buildings, "Buildings and trees");
                         ui.add(
                             egui::Slider::new(&mut self.nav.scale, 1.0..=10.)
+                                .step_by(0.1)
                                 .suffix("×")
                                 .text("Terrain scale"),
                         );
