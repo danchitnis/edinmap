@@ -1,3 +1,14 @@
+import { basin } from '#city/survey/gardens.ts';
+import { royalSites } from '#city/survey/royal.ts';
+import { surveyMap } from './survey.ts';
+import { StreetSurvey, streetSources, notes } from '#city/survey/streets.ts';
+import { observations, photoCredits } from '#city/survey/index.ts';
+import { districtColours } from './districts.ts';
+import { castleBuildings } from '#city/castle.ts';
+import { isFurnitureOrTree } from '#city/kit.ts';
+import { checkKit, totals, tally, type Summary } from './districts.ts';
+import type { Instance } from '#city/streetscape.ts';
+import districtViews from '#city/district-views.json' with { type: 'json' };
 import recipe from '#city/castle-photo.json' with { type: 'json' };
 import { monument } from '#city/collision.ts';
 import { routeLimits, type Castle } from '#city/castle.ts';
@@ -13,7 +24,9 @@ import { city, streetGroup } from '#city/index.ts';
 import { decode, type Street } from '#city/data.ts';
 import { validatePhoto } from './validate-photo.ts';
 import { mileViews, mileInventory, mileCredits } from '#city/mile/index.ts';
-import { loadMile } from './mile.ts';
+import { loadCorridor } from './mile.ts';
+import { planMile, mileCells } from '#city/mile/index.ts';
+import { census, pilotTrees } from '#city/mile/street.ts';
 import views from '#city/views.json' with { type: 'json' };
 import { enhancements } from '#city/facades.ts';
 import { crossings, regent } from '#city/oldTown.ts';
@@ -26,12 +39,29 @@ const pack = (name: string) => {
   return readFileSync(path);
 };
 const sha = (v: Uint8Array) => createHash('sha256').update(v).digest('hex');
-type Entry = { hash: string; ids: string; streets: number; buildings: number; facades: number[] };
+type Entry = {
+  hash: string;
+  ids: string;
+  streets: number;
+  buildings: number;
+  facades: number[];
+  summary?: Summary;
+  streetscape?: number[][];
+  evidenceDigest?: string;
+};
 const index = JSON.parse(pack('city.json').toString()) as {
   city: string;
   obstacles: unknown;
   clearances: unknown;
   format: number;
+  kit?: string;
+  districts?: {
+    summary: Summary;
+    source: string;
+    observations: number;
+    photographs: number;
+    algorithm: string;
+  };
   revision: string;
   pilot: boolean;
   tiles: Record<number, Entry>;
@@ -41,8 +71,10 @@ const index = JSON.parse(pack('city.json').toString()) as {
   crs: string;
   views: unknown;
   mile?: ReturnType<typeof mileInventory>;
+  corridorStats?: { footprints: number; trees: number; lamps: number; bollards: number };
   navigation?: Awaited<ReturnType<typeof import('./navigation.ts').buildNavigation>>;
   horizon?: string;
+  surveyMap?: string;
   streetPlan?: string;
   water: string;
   sources: string;
@@ -52,7 +84,7 @@ const index = JSON.parse(pack('city.json').toString()) as {
   photo?: { recipe: unknown; rows: { offset: number; width: number }[][] };
 };
 assert.equal(index.city, city.id);
-assert.deepEqual(index.obstacles, monument);
+assert.deepEqual(index.obstacles, index.districts ? [...monument, basin] : monument);
 assert.deepEqual(
   index.clearances,
   routeLimits(JSON.parse(gunzipSync(web('castle.dat')).toString()) as Castle),
@@ -64,8 +96,18 @@ assert.deepEqual(index.grid, JSON.parse(JSON.stringify(city.grid)) as unknown);
 assert.deepEqual(index.centre, city.centre);
 assert.equal(index.extension, city.northExtension);
 assert.equal(index.crs, city.crs);
-assert.deepEqual(index.views, index.mile ? [...views, ...mileViews] : views);
-const mile = index.mile && (await loadMile());
+assert.deepEqual(
+  index.views,
+  index.mile ? [...views, ...mileViews, ...(index.districts ? districtViews : [])] : views,
+);
+const district = index.mile && (await loadCorridor());
+const mile = district && planMile(district);
+const stats = {
+  footprints: district ? census(district).length : 0,
+  trees: 0,
+  lamps: 0,
+  bollards: 0,
+};
 if (mile) {
   assert.deepEqual(index.mile, mileInventory(mile));
   assert.ok(pack('credits.txt').toString().includes(mileCredits()));
@@ -77,6 +119,33 @@ assert.equal(index.water, sha(pack('water.dat')));
 assert.equal(index.credits, sha(pack('credits.txt')));
 assert.equal(index.bridges, sha(pack('bridges.bin')));
 const expected = ['city.json', 'sources.json', 'water.dat', 'credits.txt', 'bridges.bin'];
+assert.equal(!!index.kit, !!index.districts);
+if (index.districts) {
+  expected.push('survey.bin');
+  assert.equal(index.surveyMap, sha(pack('survey.bin')));
+  assert.deepEqual(gunzipSync(pack('survey.bin')), gunzipSync(surveyMap(!!index.photo)));
+}
+const context = new StreetSurvey([...observations, ...streetSources], notes);
+const expectedCampus = new Set(notes.filter((n) => n.campus).map((n) => n.id));
+const landmarks = new Set(observations.flatMap((p) => (p.landmark ? [p.landmark] : [])));
+const colours = index.districts ? await districtColours() : undefined;
+const used = new Set<number>(),
+  direct = new Set<number>();
+let local = 0,
+  walls = 0,
+  cells = 0;
+if (index.districts) {
+  assert.equal(index.districts.photographs, observations.length + streetSources.length);
+  assert.ok(pack('credits.txt').toString().includes(photoCredits()));
+  const data = pack('kit.bin');
+  assert.equal(sha(data), index.kit);
+  checkKit(data);
+  expected.push('kit.bin');
+  assert.match(index.districts.algorithm, /^[0-9a-f]{64}$/);
+  assert.match(index.districts.source, /^[0-9a-f]{64}$/);
+  assert.deepEqual(totals(Object.values(index.tiles)), index.districts.summary);
+  console.log(index.districts.summary);
+}
 if (index.horizon !== undefined) {
   assert.equal(index.horizon, sha(pack('horizon.bin')));
   expected.push('horizon.bin');
@@ -118,6 +187,94 @@ for (let i = 0; i < city.grid.count; i++) {
   expected.push(file);
   assert.equal(sha(pack(file)), record.hash, file);
   const tile = await decode(new Response(web(i + '.bin')), i);
+  if (colours) {
+    // Recompute all eligible matches, including empty cells. Neighbouring
+    // mapped paint can change the tint but never the photographic references.
+    const effects = new Map<number, number[]>();
+    for (const row of record.streetscape ?? []) {
+      const [ref, ...counts] = row;
+      const obs = notes.find((n) => n.id === ref);
+      assert.ok(obs && !effects.has(obs.id) && counts.length === 6 && counts.some(Boolean));
+      for (const [j, field] of (
+        ['surface', 'trees', 'lamp', 'bench', 'bin', 'campus'] as const
+      ).entries()) {
+        const n = counts[j]!;
+        assert.ok(Number.isSafeInteger(n) && n >= 0 && (!n || obs[field]));
+      }
+      if (obs.campus && counts[5]) {
+        assert.equal(obs.campus.cell, i);
+        assert.equal(counts[5], 1);
+        assert.ok(expectedCampus.delete(obs.id));
+      }
+      effects.set(obs.id, counts);
+    }
+    const housing: [number, string][] = [];
+    const survey: [number, number, number[], number][] = [];
+    for (const [part, b] of tile.b.entries()) {
+      const campus = context.campus(b, i, part);
+      if (campus) {
+        assert.equal(effects.get(campus.id)?.[5], 1);
+        continue;
+      }
+      if (
+        royalSites.has(b[0]) ||
+        landmarks.has(b[0]) ||
+        enhancements.has(b[0]) ||
+        (index.photo && b[0] === recipe.id) ||
+        (tile.castle && castleBuildings.has(b[0])) ||
+        mile?.get(b[0])?.some((p) => p.cell === i && p.part === part)
+      )
+        continue;
+      const e = colours.describe(b, tile.f?.[part], i, part)?.evidence;
+      if (!e) continue;
+      if (e.cluster) housing.push([part, e.cluster]);
+      survey.push([part, b[0], e.refs, e.edge ?? -1]);
+      if (e.kind === 'observed') {
+        walls++;
+        for (const ref of e.refs) direct.add(ref);
+      } else local++;
+      for (const ref of e.refs) used.add(ref);
+    }
+    assert.ok(
+      !('housing' in record || 'survey' in record),
+      'Exposed residential matches in ' + file,
+    );
+    assert.equal(
+      record.evidenceDigest,
+      sha(Buffer.from(JSON.stringify([survey, housing]))),
+      'Incorrect survey matches in ' + file,
+    );
+    if (survey.length) cells++;
+    const raw = gunzipSync(pack(file), { maxOutputLength: 128 << 20 });
+    const { instances, districtObstacles } = JSON.parse(
+      raw.toString('utf8', 8, 8 + raw.readUInt32LE(4)),
+    ) as { instances: Instance[]; districtObstacles: number[][] };
+    assert.deepEqual(tally(instances), record.summary?.items);
+    assert.equal(instances.filter((q) => isFurnitureOrTree(q[0])).length, districtObstacles.length);
+    assert.ok(
+      districtObstacles.every(([x, z, r]) => Number.isFinite(x) && Number.isFinite(z) && r! > 0),
+    );
+  }
+  if (mile && mileCells.includes(i)) {
+    const raw = gunzipSync(pack(file), { maxOutputLength: 128 << 20 });
+    const { circles } = JSON.parse(raw.toString('utf8', 8, 8 + raw.readUInt32LE(4))) as {
+      circles: number[][];
+    };
+    const trees = pilotTrees(tile, i);
+    assert.deepEqual(
+      circles.slice(0, trees.length),
+      trees.map(([x, z, , h]) => [x, z, Math.min(5.3, h * 0.021) + 3]),
+    );
+    stats.trees += trees.filter((v) => v[9] !== 0).length;
+    const fixtures = circles.slice(trees.length);
+    assert.ok(fixtures.every(([x, z, r]) => Number.isFinite(x) && Number.isFinite(z) && r === 4.6));
+    stats.bollards += Math.floor(fixtures.length / 3);
+    stats.lamps += fixtures.length - Math.floor(fixtures.length / 3);
+    for (const f of index.mile!.filter((f) => f.cell === i)) {
+      assert.equal(tile.b[f.part]?.[0], f.id, 'Unmatched footprint part');
+      assert.ok(record.facades.includes(f.id), 'Wall missing from cell');
+    }
+  }
   const group = streetGroup(i);
   if (!groups.has(group))
     groups.set(
@@ -148,7 +305,26 @@ for (let i = 0; i < city.grid.count; i++) {
   buildings += ids.length;
   if ((i + 1) % (city.grid.cols * city.streetGroup) === 0) groups.clear();
 }
-if (mile) for (const id of mile.keys()) assert.ok(seen.has(id));
+if (colours) {
+  assert.equal(expectedCampus.size, 0);
+  assert.deepEqual(direct, new Set(observations.filter((p) => p.wall).map((p) => p.id)));
+  console.log({
+    photographsUsed: used.size,
+    directPhotos: direct.size,
+    directWalls: walls,
+    localEstimates: local,
+    cellsWithPhotos: cells,
+  });
+}
+if (mile) {
+  for (const id of mile.keys()) assert.ok(seen.has(id));
+  assert.deepEqual(index.corridorStats, stats);
+  console.log({
+    ...stats,
+    walls: index.mile!.length,
+    observed: index.mile!.filter((f) => f.source === 'observed').length,
+  });
+}
 assert.equal(seen.has(recipe.id), !!index.photo);
 if (seen.size) for (const id of enhancements.keys()) assert.ok(seen.has(id));
 assert.deepEqual(readdirSync(folder).sort(), expected.sort());

@@ -1,0 +1,132 @@
+import { PhotoIndex } from '#city/survey/index.ts';
+import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { gzipSync, gunzipSync } from 'node:zlib';
+import { city } from '#city/index.ts';
+import { tileAt, decode } from '#city/data.ts';
+import { Colours } from '#city/districts.ts';
+import { catalogue, model } from '#city/kit.ts';
+import { type Fixture, type Instance } from '#city/streetscape.ts';
+import { vertices } from '../shared/vertices.ts';
+
+export function buildKit() {
+  const pieces = catalogue.map((name) => {
+    const data = vertices(model(name)),
+      count = Buffer.alloc(4);
+    count.writeUInt32LE(data.length);
+    return Buffer.concat([count, data]);
+  });
+  return gzipSync(Buffer.concat([Buffer.from('KIT1'), ...pieces]));
+}
+export async function districtColours() {
+  const survey = new PhotoIndex();
+  const colours = new Colours(survey);
+  for (let i = 0; i < city.grid.count; i++) {
+    const tile = await decode(
+      new Response(readFileSync(join('public', city.webPath, i + '.bin'))),
+      i,
+    );
+    tile.b.forEach((b, j) => colours.add(b, tile.f?.[j], i, j));
+  }
+  survey.housing.fit();
+  return colours;
+}
+export async function districtInputs(osm: string, cache: string) {
+  const path = process.env.CITY_FURNITURE;
+  const bytes = path
+    ? readFileSync(path)
+    : execFileSync(
+        process.env.CITY_PYTHON ?? join(cache, 'venv/bin/python'),
+        [fileURLToPath(import.meta.resolve('#city/pipeline/furniture.py'))],
+        { maxBuffer: 32 << 20 },
+      );
+  const data = JSON.parse(bytes.toString()) as { osm: string; points: Fixture[] };
+  if (data.osm !== osm || !data.points.length) throw Error('Incorrect furniture extract');
+  const fixtures = new Map<number, Fixture[]>();
+  for (const point of data.points) {
+    const [x, z, kind, source] = point,
+      id = tileAt(x / 10, z / 10);
+    if (
+      id < 0 ||
+      ![x, z, source].every(Number.isSafeInteger) ||
+      !['lamp', 'post', 'bin', 'rack', 'cabinet', 'bench', 'bollard'].includes(kind)
+    )
+      throw Error('Invalid fixture');
+    const group = fixtures.get(id) ?? [];
+    group.push(point);
+    fixtures.set(id, group);
+  }
+  const colours = await districtColours();
+  const algorithm = createHash('sha256');
+  for (const file of [
+    '../cities/edinburgh/districts.ts',
+    '../cities/edinburgh/survey/index.ts',
+    '../cities/edinburgh/survey/housing.ts',
+    '../cities/edinburgh/survey/landmarks.ts',
+    '../cities/edinburgh/survey/streets.ts',
+    '../cities/edinburgh/survey/streets.json',
+    '../cities/edinburgh/survey/campus.ts',
+    '../cities/edinburgh/survey/royal.ts',
+    '../cities/edinburgh/survey/frame.ts',
+    '../cities/edinburgh/survey/libraries.ts',
+    '../cities/edinburgh/survey/gardens.ts',
+    '../cities/edinburgh/survey/galleries.ts',
+    '../cities/edinburgh/survey/studies.json',
+    '../cities/edinburgh/survey/observations.json',
+    '../shared/photometry.ts',
+    '../cities/edinburgh/streetscape.ts',
+    '../cities/edinburgh/kit.ts',
+    '../cities/edinburgh/mesh.ts',
+    '../shared/spatial.ts',
+    './pack.ts',
+    './districts.ts',
+  ])
+    algorithm.update(readFileSync(new URL(file, import.meta.url)));
+  return {
+    algorithm: algorithm.digest('hex'),
+    colours,
+    fixtures,
+    observations: data.points.length,
+    source: createHash('sha256').update(bytes).digest('hex'),
+  };
+}
+export type Summary = {
+  families: Record<string, number>;
+  colours: Record<string, number>;
+  items: Record<string, number>;
+};
+export const emptySummary = (): Summary => ({ families: {}, colours: {}, items: {} });
+export function count(t: Record<string, number>, key: string, n = 1) {
+  t[key] = (t[key] ?? 0) + n;
+}
+export function tally(items: Instance[]) {
+  const totals: Record<string, number> = {};
+  for (const row of items) {
+    const name = catalogue[row[0]];
+    if (
+      !name ||
+      row.length !== 8 ||
+      !row.every(Number.isFinite) ||
+      row.slice(5).some((n) => n <= 0)
+    )
+      throw Error('Invalid instance ' + row);
+    count(totals, name);
+  }
+  return totals;
+}
+export function checkKit(bytes: Buffer) {
+  if (!gunzipSync(bytes, { maxOutputLength: 8 << 20 }).equals(gunzipSync(buildKit())))
+    throw Error('Unmatched model library');
+}
+export function totals(entries: { summary?: Summary }[]) {
+  const result = emptySummary();
+  for (const { summary } of entries) {
+    if (!summary) throw Error('Missing cell detail report');
+    for (const category of ['families', 'colours', 'items'] as const)
+      for (const [key, n] of Object.entries(summary[category])) count(result[category], key, n);
+  }
+  return result;
+}

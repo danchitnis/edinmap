@@ -1,0 +1,38 @@
+[
+  {
+    "building": 518134772,
+    "edge": 33,
+    "row": 0,
+    "file": "14076391.jpg",
+    "sha256": "0228ac4b22ab88d8dafe3cd1711e554d0b2a9774b946826a2acc17ae308c15b2",
+    "page": "https://commons.wikimedia.org/wiki/File:Huntly_House_Museum_-_geograph.org.uk_-_1341300.jpg",
+    "author": "kim traynor",
+    "license": "CC-BY-SA-2.0",
+    "width": 530,
+    "corners": [
+      [94, 261],
+      [466, 233],
+      [466, 322],
+      [94, 304]
+    ],
+    "centres": [114, 155, 199, 281, 365]
+  },
+  {
+    "building": 587781716,
+    "edge": 7,
+    "row": 0,
+    "file": "22790118.jpg",
+    "sha256": "ce1835b0af6151e8860c9919500b785d22b6ecd85ccc8baa7daa1f06e6049a3f",
+    "page": "https://commons.wikimedia.org/wiki/File:Edinburgh_-_John_Knox_House.jpg",
+    "author": "Roger Wollstadt",
+    "license": "CC-BY-SA-2.0",
+    "width": 463,
+    "corners": [
+      [105, 309],
+      [306, 301],
+      [306, 370],
+      [105, 371]
+    ],
+    "centres": [128, 210, 276]
+  }
+]

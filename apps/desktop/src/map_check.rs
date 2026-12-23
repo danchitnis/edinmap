@@ -5,12 +5,13 @@ use anyhow::ensure;
 use atlas::Layer;
 pub struct Check {
     dir: PathBuf,
+    site: Option<String>,
     step: usize,
     settled: u8,
     start: Instant,
     pan: LevelPan,
 }
-const VIEWS: [&str; 18] = [
+const VIEWS: [&str; 23] = [
     "opening",
     "pan",
     "overview",
@@ -29,6 +30,11 @@ const VIEWS: [&str; 18] = [
     "district",
     "block",
     "close",
+    "pilot-map",
+    "pilot-walk",
+    "preferences",
+    "survey",
+    "survey-site",
 ];
 // Run the drag over multiple rendered frames so the tile worker can
 // replace overview heights with full-resolution data during the gesture.
@@ -103,11 +109,12 @@ fn tap(g: &mut Game, pos: egui::Pos2) {
     }
 }
 impl Check {
-    pub fn new(dir: PathBuf) -> Result<Self> {
+    pub fn new(dir: PathBuf, site: Option<String>) -> Result<Self> {
         std::fs::create_dir(&dir)?;
         Ok(Self {
             dir,
             step: 0,
+            site,
             settled: 0,
             start: Instant::now(),
             pan: LevelPan::default(),
@@ -258,6 +265,56 @@ impl Check {
             }
             "close" => {
                 ensure!((g.nav.orbit.distance - 100.).abs() < 0.01);
+                if let Some(label) = &self.site {
+                    let v = g
+                        .city
+                        .views
+                        .iter()
+                        .find(|v| v.walk && v.label == *label)
+                        .context("Unknown review view")?;
+                    g.nav = navigation::Navigation::new(&g.city);
+                    g.nav.orbit.focus = v.pos.into();
+                    g.nav.orbit.distance = 325.;
+                    g.nav.orbit.yaw = v.yaw;
+                    g.settings = Settings {
+                        visibility_km: 10.,
+                        adaptive: false,
+                        ..Default::default()
+                    };
+                } else {
+                    return Ok(true);
+                }
+            }
+            "pilot-map" => {
+                ensure!(g.nav.active);
+                let v = g
+                    .city
+                    .views
+                    .iter()
+                    .find(|v| Some(&v.label) == self.site.as_ref())
+                    .unwrap();
+                g.nav.active = false;
+                g.camera = Camera::at(v);
+                g.camera.pitch = -0.09;
+            }
+            "pilot-walk" => {
+                ensure!(!g.nav.active && !g.camera.fly);
+                g.settings.adaptive = true;
+                g.menu = true;
+            }
+            "preferences" => {
+                ensure!(g.menu);
+                if g.city.survey.is_none() {
+                    return Ok(true);
+                }
+                g.open_survey();
+            }
+            "survey" => {
+                ensure!(g.survey.open);
+                g.survey.check_selection(&g.city);
+            }
+            "survey-site" => {
+                ensure!(g.survey.open);
                 return Ok(true);
             }
             _ => unreachable!(),

@@ -1,3 +1,5 @@
+import { spacing } from './survey/housing.ts';
+import type { Finish } from './streetscape.ts';
 import { castleBuildings } from './castle.ts';
 import { castleMesh } from './castleMesh.ts';
 import { stationCell } from './dean.ts';
@@ -7,7 +9,14 @@ import { arches, boardwalk, shopfronts, terraceWalk } from './arches.ts';
 import { type Grade, fittedHeight } from './grades.ts';
 import { bridgeCell, terraceCell, frontage, regent } from './oldTown.ts';
 import { MathUtils, ShapeUtils, Vector2 } from 'three';
-import { Batch, masonryStyle, foliageStyle, roofStyle, flatRoofStyle, type V } from '../../shared/geometry.ts';
+import {
+  Batch,
+  masonryStyle,
+  foliageStyle,
+  roofStyle,
+  flatRoofStyle,
+  type V,
+} from '../../shared/geometry.ts';
 import {
   type Building,
   type Detail,
@@ -78,7 +87,8 @@ export function building(
   detail: boolean,
   extra?: Detail,
   grade?: Grade,
-  reliefEdge?: number,
+  reliefEdge?: ReadonlySet<number>,
+  finish?: Finish,
 ) {
   const [id, base, height, kind, , name, rings] = b;
   if (openModels.includes(name)) return;
@@ -162,7 +172,7 @@ export function building(
   const y = shops ? 86.94 : arcade ? 87 : base / 10;
   m.anchor = y;
   const h = shops ? 0 : name === 'balmoral' ? 29 : (profile?.[1] ?? height) / 10 + (base / 10 - y);
-  const color = extra?.c ?? stone[kind]! - (id % 8) * 0x020202;
+  const color = finish?.color ?? extra?.c ?? stone[kind]! - (id % 8) * 0x020202;
   const contours = rings.map((r) => {
     const points: Vector2[] = [];
     for (let i = 0; i < r.length; i += 2) points.push(new Vector2(r[i]! / 10, r[i + 1]! / 10));
@@ -242,7 +252,7 @@ export function building(
     }
   }
   const sample = [probe.x, probe.y, probe.x, probe.y, probe.x, probe.y];
-  const covering = roofColour(b[7], name);
+  const covering = (b[7]?.[1] || b[7]?.[2] ? undefined : finish?.roof) ?? roofColour(b[7], name);
   // Encode the bearing as a fraction of the style. Computing it per fragment
   // from screen derivatives makes tile seams jitter on distant pitched roofs.
   const roofCode = (pitch ? roofStyle : flatRoofStyle) - axis.angle() / (4 * Math.PI);
@@ -290,6 +300,48 @@ export function building(
             ? fittedHeight(grade, mx, mz, frontage(mx, mz, y))
             : frontage(mx, mz, y)
           : y;
+      const selected = ring === outer && reliefEdge?.has(i);
+      const skin = selected ? undefined : finish;
+      const rise = eave - street;
+      const evidence = skin?.evidence;
+      const observed = ring === outer && evidence?.edge === i;
+      // The visible storeys can differ from roof and basement counts.
+      const floors =
+        evidence &&
+        (observed ||
+          (evidence.kind === 'local' &&
+            (evidence.refs.length >= 2 || evidence.housing) &&
+            rise / evidence.floors >= (evidence.housing ? 2.2 : 2.55) &&
+            rise / evidence.floors <= (evidence.family === 'ashlar' ? 5.75 : 4.65)))
+          ? evidence.floors
+          : undefined;
+      const rows = Math.max(
+        1,
+        Math.min(
+          25,
+          (observed ? floors : (extra?.l ?? floors)) ??
+            Math.round(rise / (skin?.family === 'ashlar' ? 3.7 : 3.05)),
+        ),
+      );
+      const bays =
+        (observed && evidence?.bays) ||
+        Math.max(
+          1,
+          Math.round(
+            length /
+              (evidence?.housing
+                ? spacing[evidence.housing.form]
+                : skin?.family === 'modern'
+                  ? 2.85
+                  : skin?.family === 'villa'
+                    ? 3.5
+                    : 3.05),
+          ),
+        );
+      // Authored entrances apply only to the original wall, never its neighbours.
+      const entry =
+        observed && !extra?.d?.some(([edge]) => edge === i) ? evidence?.entrance : undefined;
+      if (skin && ring === outer && rise / rows >= 2.15) skin.edge(i, street, eave, rows, bays);
       const cuts = [0, 1];
       if (pitch && dist(a) * dist(end) < 0) cuts.push(dist(a) / (dist(a) - dist(end)));
       if (hip)
@@ -324,25 +376,92 @@ export function building(
         // The City Art Centre has arched openings. Fruitmarket combines
         // a stone market hall and a glazed shopfront facing Market Street.
         const style = id === 141672882 ? 9 : id === 141653012 ? (a.x > 3306 ? 10 : 2) : kind;
-        const start = lo * length;
+        const width = skin ? bays * 3 : length;
+        const start = lo * width;
         const storey = style > 5.5 ? 3.95 : 3.25;
         const scale =
-          extra?.l && eave > y ? MathUtils.clamp((storey * extra.l) / (eave - y), 0.75, 1.3) : 1;
-        m.quad(
-          [p.x, floor, p.y],
-          [q.x, floor, q.y],
-          [q.x, top, q.y],
-          [p.x, top, p.y],
-          color,
-          ring === outer && i === reliefEdge ? 65 : shops || castleWall ? masonryStyle : extra?.d?.length ? style + 20 : style,
-          (hi - lo) * length,
-          (top - street) * scale,
-          (floor - street) * scale,
-          start + (id % 11) * 0.035,
-        );
+          skin && rise > 1
+            ? (3.2 * rows) / rise
+            : extra?.l && eave > y
+              ? MathUtils.clamp((storey * extra.l) / (eave - y), 0.75, 1.3)
+              : 1;
+        // Several Southhouse blocks have a brick ground storey below render.
+        // Preserve the same wall coordinates above and below the material change.
+        const plinth =
+          skin && evidence?.housing?.base && rows > 1 ? Math.min(top, street + rise / rows) : floor;
+        const split = Math.max(floor, plinth);
+        if (skin && split > floor)
+          m.quad(
+            [p.x, floor, p.y],
+            [q.x, floor, q.y],
+            [q.x, split, q.y],
+            [p.x, split, p.y],
+            0x865347,
+            skin.style >= 31 ? 34 : 14,
+            (hi - lo) * width,
+            (split - street) * scale,
+            (floor - street) * scale,
+            start,
+          );
+        if (split === floor || split < top)
+          m.quad(
+            [p.x, split, p.y],
+            [q.x, split, q.y],
+            [q.x, top, q.y],
+            [p.x, top, p.y],
+            color,
+            selected
+              ? 65
+              : skin
+                ? entry
+                  ? 20 + (skin.style % 20)
+                  : observed && evidence?.feature === 'shop'
+                    ? 40 + (skin.style % 20)
+                    : skin.style
+                : shops || castleWall
+                  ? masonryStyle
+                  : extra?.d?.length
+                    ? style + 20
+                    : style,
+            (hi - lo) * width,
+            (top - street) * scale,
+            (split - street) * scale,
+            skin ? start : start + (id % 11) * 0.035,
+          );
         if (pitch) m.quad([p.x, top, p.y], [q.x, top, q.y], v, u, color);
       }
       if (shops) continue;
+      if (skin && entry && length / bays >= 1.9 && rise / rows > 2.5) {
+        const at = a.clone().lerp(end, (entry.bay + 0.5) / bays);
+        if (!near.some((e) => edgePoint(e, at.x * 10, at.y * 10).dist < 18)) {
+          const angle = Math.atan2(end.y - a.y, end.x - a.x);
+          const sill = grade ? fittedHeight(grade, at.x, at.y, y) : street;
+          const height = Math.max(2.45, (rise / rows) * 0.84);
+          m.anchor = sill;
+          // Cover the procedural window with a stone reveal and transom.
+          m.box(at.x, sill - 0.16, at.y, 1.72, height + 0.26, 0.18, skin.trim, angle);
+          m.box(at.x, sill - 0.04, at.y, 1.39, height, 0.22, 0x312820, angle);
+          m.box(at.x, sill, at.y, 1.22, height * 0.78, 0.26, entry.paint, angle);
+          m.box(at.x, sill + height * 0.81, at.y, 1.21, height * 0.14, 0.26, 0x263540, angle);
+          m.box(at.x, sill + height, at.y, 1.88, 0.15, 0.36, skin.trim, angle);
+          for (const sign of [-1, 1])
+            for (const row of [0, 1, 2]) {
+              const dx = 0.29 * sign;
+              m.box(
+                at.x + Math.cos(angle) * dx,
+                sill + height * (0.05 + 0.24 * row),
+                at.y + Math.sin(angle) * dx,
+                0.45,
+                height * 0.19,
+                0.3,
+                entry.paint,
+                angle,
+              );
+            }
+          m.box(at.x, sill + height * 0.36, at.y, 0.34, 0.058, 0.34, 0xd6ac5d, angle);
+          m.anchor = y;
+        }
+      }
       if (ring === outer && extra?.d && h > 2.4)
         for (const [edge, dm] of extra.d) {
           if (edge !== i || dm < 5 || dm > length * 10 - 5) continue;
@@ -371,8 +490,35 @@ export function building(
         const t = Math.atan2(end.y - a.y, end.x - a.x);
         const cx = (a.x + end.x) / 2,
           cz = (a.y + end.y) / 2;
-        m.box(cx, eave - 0.28, cz, length, pitch ? 0.28 : 0.57, 0.4, 0x91816b, t);
-        if (h > 5) m.box(cx, y + 3.35, cz, length, 0.18, 0.24, 0xa8967d, t);
+        // Reuse the fascia mesh for the painted parapets of the Moredun towers.
+        const red = !pitch && evidence?.housing?.coping === 'red';
+        m.box(
+          cx,
+          eave - 0.28,
+          cz,
+          length,
+          pitch ? 0.28 : 0.57,
+          0.4,
+          red ? 0xa64b38 : (finish?.trim ?? 0x91816b),
+          t,
+        );
+        if (
+          h > 5 &&
+          (!skin ||
+            skin.family === 'ashlar' ||
+            skin.family === 'tenement' ||
+            skin.family === 'redstone')
+        )
+          m.box(
+            cx,
+            skin ? street + rise / rows : y + 3.35,
+            cz,
+            length,
+            0.18,
+            0.24,
+            skin?.trim ?? 0xa8967d,
+            t,
+          );
       }
       if (detail && length > 4 && pitch && kind && !chimney && !hip) {
         const pt = a.clone().lerp(end, 0.32);
@@ -457,11 +603,26 @@ function plant(m: Batch, t: Tree, detail: boolean) {
       m.tri([x, low, z - trunk], [x, low, z + trunk], top, 0x584232);
     }
 }
-export function geometry(tile: Tile, detail: boolean, reliefEdges?: ReadonlyMap<number, number>) {
+export function geometry(
+  tile: Tile,
+  detail: boolean,
+  reliefEdges?: ReadonlyMap<number, ReadonlySet<number>>,
+  finishes?: (b: Building, index: number) => Finish | undefined,
+  override?: (m: Batch, b: Building, info: Detail | undefined, part: number) => boolean,
+) {
   const m = new Batch();
   for (const [index, b] of tile.b.entries())
-    if (!tile.castle || !castleBuildings.has(b[0]))
-      building(m, b, tile.p, detail, tile.f?.[index], tile.grade, reliefEdges?.get(b[0]));
+    if ((!tile.castle || !castleBuildings.has(b[0])) && !override?.(m, b, tile.f?.[index], index))
+      building(
+        m,
+        b,
+        tile.p,
+        detail,
+        tile.f?.[index],
+        tile.grade,
+        reliefEdges?.get(index),
+        finishes?.(b, index),
+      );
   if (tile.castle) castleMesh(m, tile.castle, detail);
   for (const t of tile.t) if (t[9] !== 0) plant(m, t, detail);
   if (tile.id !== undefined) deckMeshes(m, tile.id);

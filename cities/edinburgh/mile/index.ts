@@ -5,16 +5,35 @@ import survey from './survey.json' with { type: 'json' };
 import route from './route.json' with { type: 'json' };
 import { edgePoint, contains } from '../data.ts';
 
-export const mileCells = [386, 424, 425, 426];
+import { inCorridor, streetSegments, visibleFace } from '../../../shared/corridor.ts';
+export const mileCells = [385, 386, 387, 424, 425, 426];
+export const corridor = route as Point[];
+export const radius = 100;
 export const mileViews = [
-  { label: 'Holyrood', aliases: ['Holyrood Palace','Palace of Holyroodhouse'], pos: [4315.2, 36.065, -1428], yaw: -1.5, pitch: 0.1, walk: true },
+  {
+    label: 'Holyrood',
+    aliases: ['Holyrood Palace', 'Palace of Holyroodhouse'],
+    pos: [4315.2, 36.065, -1428],
+    yaw: -1.5,
+    pitch: 0.1,
+    walk: true,
+  },
   { label: 'Canongate', pos: [3943, 51.7, -1288], yaw: -2.34, pitch: 0.33, walk: true },
-  { label: 'John Knox House', aliases: ['Royal Mile'], pos: [3602.7, 68.21, -1187.4], yaw: -1.00, pitch: 0.42, walk: true },
+  {
+    label: 'John Knox House',
+    aliases: ['Royal Mile'],
+    pos: [3602.7, 68.21, -1187.4],
+    yaw: -1.0,
+    pitch: 0.42,
+    walk: true,
+  },
   { label: 'Lawnmarket', pos: [3057.3, 91.75, -1059.9], yaw: -0.19, pitch: 0.43, walk: true },
   { label: 'Castlehill', pos: [2923.3, 99.1, -1016.3], yaw: -1.47, pitch: 0.14, walk: true },
 ];
 type Planned = {
   face: Face;
+  cell: number;
+  part: number;
   finish: string;
   rows: number[][];
   neighbors: number[];
@@ -33,12 +52,44 @@ export function planMile(tiles: Map<number, Tile>) {
       throw Error('Check survey for ' + s.name);
     return { face, bays: s.rows.at(-1)!.length };
   });
+  const eligible = [...tiles.values()].flatMap((t) =>
+    t.b.filter((b) => inCorridor(b[6][0]!, corridor, radius)),
+  );
+  const streets = streetSegments(
+    [...tiles.values()].flatMap((t) => t.s ?? []),
+    corridor,
+    radius,
+  );
+  const rings = [...tiles.values()].flatMap((t) =>
+    t.b.map((b) => {
+      const r = b[6][0]!,
+        xs = r.filter((_, i) => i % 2 === 0),
+        zs = r.filter((_, i) => i % 2 === 1);
+      return {
+        r,
+        minX: Math.min(...xs),
+        maxX: Math.max(...xs),
+        minZ: Math.min(...zs),
+        maxZ: Math.max(...zs),
+      };
+    }),
+  );
+  const blocked = (x: number, z: number) =>
+    rings.some(
+      (q) =>
+        x * 10 >= q.minX &&
+        x * 10 <= q.maxX &&
+        z * 10 >= q.minZ &&
+        z * 10 <= q.maxZ &&
+        contains(q.r, x * 10, z * 10),
+    );
   const result = new Map<number, Planned[]>();
-  for (const t of tiles.values())
+  for (const [cell, t] of tiles)
     for (const [index, b] of t.b.entries()) {
       const [id, base, h, kind, , name, rings] = b,
         info = t.f?.[index];
       if (
+        !eligible.includes(b) ||
         name ||
         info?.parts?.length ||
         info?.tower ||
@@ -49,41 +100,30 @@ export function planMile(tiles: Map<number, Tile>) {
         continue;
       const measured = survey.find((s) => s.id === id);
       for (let edge = 0; edge < rings[0]!.length / 2; edge++) {
-        if (measured && measured.edge !== edge) continue;
-        const face = facing(b, edge, route as Point[]);
+        const observed = measured?.edge === edge ? measured : undefined;
+        const onMile = facing(b, edge, corridor);
+        const face = observed ? onMile : visibleFace(b, edge, corridor, streets, blocked);
         if (!face) continue;
-        const { length, x, z, dx, dz, setback } = face;
-        if (!measured && (length < 5 || length > 24 || setback > 13 || result.has(id))) continue;
-        const neighbor = measured ? undefined : estimate(face, examples);
-        if (!measured && !neighbor) continue;
-        if (!measured) {
-          const blocked = [0.2, 0.5, 0.8].some((u) => {
-            for (let m = 0.5; m < setback - 0.5; m += 0.8) {
-              const px = x + dx * u - (face.side * dz * m) / length,
-                pz = z + dz * u + (face.side * dx * m) / length;
-              for (const other of byId.values()) {
-                if (contains(other[6][0]!, px * 10, pz * 10)) return true;
-              }
-            }
-            return false;
-          });
-          if (blocked) continue;
-        }
+        const neighbor = observed ? undefined : estimate(face, examples);
+        if (!observed && !neighbor) continue;
         const rise = info?.r ? info.r[2] / 10 : b[7]?.[0] === 'flat' ? 0 : Math.min(3.2, h * 0.024);
         const height = (info?.r?.[1] ?? h) / 10 - rise;
         if (height < 5.1) continue;
         // Retain local survey storey counts. Only upper floors get relief.
         const levels = Math.min(6, Math.max(2, info?.l ?? Math.round(height / 3.35)));
         const rows =
-          measured?.rows ??
+          observed?.rows ??
           Array.from({ length: levels - 1 }, () =>
             Array.from({ length: neighbor!.bays }, (_, i) => (i + 0.5) / neighbor!.bays),
           );
-        if (!Number.isFinite(x + z + dx + dz + height)) throw Error('Invalid frontage');
+        if (!Number.isFinite(face.length + height)) throw Error('Invalid frontage');
         result.set(id, [
+          ...(result.get(id) ?? []),
           {
             face,
-            finish: measured?.finish ?? 'inferred',
+            cell,
+            part: index,
+            finish: observed?.finish ?? 'inferred',
             rows,
             neighbors: neighbor?.neighbors ?? [],
             base: base / 10,
@@ -116,7 +156,7 @@ export function frontageMesh(tile: Tile, plan: Planned) {
     c: number,
   ) => {
     const [u, , v] = p(a, y, d);
-    m.box(u, y, v, width, h, depth, c, angle);
+    m.box(u, y, v, width, h, depth, c, angle, c === 0x364957 || c === 0x35454b ? -11 : 0);
   };
   const cap = 0xc1ae91,
     stone = 0x917e69,
@@ -146,7 +186,10 @@ export function frontageMesh(tile: Tile, plan: Planned) {
       if (sill < base + 3.65 && tile.p.some((e) => edgePoint(e, u * 10, v * 10).dist < 21))
         continue;
       box(a, sill - 0.09, 0.14, width + 0.2, h + 0.19, 0.11, trim);
-      box(a, sill, 0.2, width, h, 0.05, 0x364957);
+      // Project the jambs past the pane. The recess reads even in grazing light.
+      box(a, sill, 0.18, width, h, 0.035, 0x364957);
+      for (const d of [-1, 1]) box(a + d * (width / 2 + 0.045), sill, 0.195, 0.105, h, 0.17, trim);
+      box(a, sill + h, 0.18, width + 0.22, 0.14, 0.22, trim);
       box(a, sill - 0.1, 0.21, width + 0.3, 0.105, 0.31, cap);
       box(a, sill + h * 0.48, 0.23, width, 0.045, 0.05, white);
       box(a, sill, 0.23, 0.043, h, 0.05, white);
@@ -156,7 +199,7 @@ export function frontageMesh(tile: Tile, plan: Planned) {
   }
   // All forms below are interpreted architectural features. Never bridge a
   // ground opening with a new polygon or modify the collision footprint.
-  const doors = tile.f?.[tile.b.findIndex((b) => b[0] === face.id)]?.d ?? [];
+  const doors = tile.f?.[plan.part]?.d ?? [];
   const clear = (a: number, width: number) => {
     for (const t of [a - width / 2, a, a + width / 2]) {
       const [u, , v] = p(t, base, 0);
@@ -261,7 +304,9 @@ export function frontageMesh(tile: Tile, plan: Planned) {
 export function mileInventory(plans: Map<number, Planned[]>) {
   return [...plans.values()]
     .flat()
-    .map(({ face, neighbors, rows }) => ({
+    .map(({ face, neighbors, rows, cell, part }) => ({
+      cell,
+      part,
       id: face.id,
       edge: face.edge,
       station: Math.round(face.station),

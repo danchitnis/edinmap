@@ -3,6 +3,9 @@ use super::*;
 #[derive(Default)]
 pub struct Run {
     start: Option<Instant>,
+    preset: graphics::Preset,
+    pub site: Option<String>,
+    walking_frames: usize,
     target: u32,
     duration: f32,
     flight_start: f32,
@@ -28,18 +31,53 @@ pub struct Run {
     flight: Option<Vec3>,
 }
 impl Run {
-    pub fn new(target: u32, duration: u32) -> Result<Self> {
+    pub fn new(target: u32, duration: u32, preset: &str, site: Option<String>) -> Result<Self> {
         anyhow::ensure!(
             (24..=120).contains(&target) && (20..=90).contains(&duration),
             "Benchmark accepts 24–120 FPS and 20–90 seconds"
         );
+        let preset = graphics::Preset::ALL
+            .into_iter()
+            .find(|p| p.label().eq_ignore_ascii_case(preset))
+            .context("Use low, medium, high or ultra")?;
         Ok(Self {
+            preset,
+            site,
             target,
             duration: duration as f32,
             scale: 1.,
             lowest: 1.,
             ..Default::default()
         })
+    }
+    pub fn prepare(&self, g: &mut Game) -> Result<()> {
+        g.settings = Settings {
+            target: self.target,
+            overlay: true,
+            ..Default::default()
+        };
+        self.preset.apply(&mut g.settings);
+        if let Some(site) = &self.site {
+            let view = g
+                .city
+                .views
+                .iter()
+                .find(|v| v.walk && &v.label == site)
+                .context("Unknown walking view")?;
+            g.camera = Camera::at(view);
+            g.settings.visibility_km = 10.;
+            g.camera.pitch = 0.;
+            g.camera.fly = true;
+            g.camera.pos.y += 50.;
+        }
+        g.scale = g.settings.scale;
+        g.nav.active = false;
+        g.menu = true;
+        println!(
+            "Viewport {}x{} · scale {} · shadows {} · view {} km",
+            g.config.width, g.config.height, g.scale, g.settings.shadows, g.settings.visibility_km
+        );
+        Ok(())
     }
     pub fn tick(&mut self, g: &mut Game) -> Result<bool> {
         if self.finished {
@@ -50,20 +88,17 @@ impl Run {
         if self.start.is_none() {
             let wait = self.first.get_or_insert(now).elapsed();
             anyhow::ensure!(wait.as_secs() < 60, "Initial tile load timed out");
-            g.settings = Settings {
-                target: self.target,
-                overlay: true,
-                ..Default::default()
-            };
-            g.menu = true;
             if g.pending.is_none() {
                 let view = g
                     .city
                     .views
                     .iter()
-                    .find(|v| v.walk)
+                    .find(|v| v.walk && self.site.as_ref().is_none_or(|s| s == &v.label))
                     .context("Missing walking route")?;
-                let start = Camera::at(view);
+                let mut start = Camera::at(view);
+                if self.site.is_some() {
+                    start.pitch = -0.09;
+                }
                 g.camera.pos = start.pos + Vec3::Y * 50.;
                 g.keys.insert(Key::KeyW);
                 g.toggle();
@@ -79,6 +114,8 @@ impl Run {
                 );
                 self.walking = Some(g.camera.pos);
                 g.menu = false;
+                self.scale = g.scale;
+                self.lowest = g.scale;
                 self.start = Some(now);
                 self.last = Some(now);
             }
@@ -118,6 +155,7 @@ impl Run {
             anyhow::ensure!(distance > 2., "Walk stalled after {distance} m");
             g.toggle();
             anyhow::ensure!(g.camera.fly && g.keys.is_empty(), "Mode transition failed");
+            self.walking_frames = self.frames.len();
             self.flight = Some(g.camera.pos);
             self.flight_start = elapsed;
             println!("Walked {distance:.1} m");
@@ -134,6 +172,22 @@ impl Run {
         }
         let d = g.camera.pos.distance(self.flight.unwrap());
         anyhow::ensure!(d > 800., "Flight stalled");
+        for (label, set) in [
+            ("Walk", &self.frames[..self.walking_frames]),
+            ("Flight", &self.frames[self.walking_frames..]),
+        ] {
+            if !set.is_empty() {
+                let mut times = set.to_vec();
+                times.sort_by(f32::total_cmp);
+                println!(
+                    "{label} · {} frames · {:.1} FPS · p95 {:.2} ms · worst {:.2} ms",
+                    times.len(),
+                    1000. * times.len() as f32 / times.iter().sum::<f32>(),
+                    times[95 * times.len() / 100],
+                    times.last().unwrap()
+                );
+            }
+        }
         self.frames.sort_by(f32::total_cmp);
         let n = self.frames.len();
         let slow = self

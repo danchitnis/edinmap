@@ -181,7 +181,15 @@ npm run city:download -- https://your-map-host
 
 Only missing or mismatched files are requested. Each download must match the checksum in this checkout. If the host serves a different release, use the generator or a matching host.
 
-`npm run dev`, `npm test` and `npm run build` run `npm run city:ensure` first. This checks local files without contacting the host. For an explicit online restore set `CITY_ASSET_HOST` to the site origin. The offline CI script clears this variable. Before offline checks, restore a build cache of `public/city/v1/*.bin`, `*.mesh` and `*.dat` keyed by the manifest, or generate before building. `npm run deploy` builds the site before publishing it.
+`npm run dev`, `npm test` and `npm run build` run `npm run city:ensure` first. This checks local files without contacting the host. For an explicit online restore set `CITY_ASSET_HOST` to the site origin. The offline CI script clears this variable. Before offline checks, restore a build cache of `public/city/v1/*.bin`, `*.mesh` and `*.dat` keyed by the manifest, or generate before building.
+
+### Deploy the web app to Cloudflare
+
+From the repository root, run `npm run deploy:check` for a production build and a Cloudflare dry run. Inspect `.cloudflare/output/v1/workers/default/assets/` for the full file list. When ready, `npm run deploy` builds once, checks that build and passes it to [Cloudflare with `--prebuilt`](https://developers.cloudflare.com/cf/projects/#deploy-a-prebuilt-build). The default Worker serves static assets. The prerender Worker runs at build time.
+
+Git exclusions do not control deployment. Astro copies `public/` into the site. The [web checks](../tools/web-deploy.ts) run during Astro builds, including builds started by `cf deploy`. They allow the web city manifest and its verified data, credits, metadata, icons and view previews. The build adds the page, camera survey credits, hashed scripts, styles and fonts, and cache headers. Update the allowlist and tests when adding public files. Keep native packages, release archives, survey inputs and review files outside `public/`. Avoid running `cf deploy --prebuilt` by itself because that skips the build checks.
+
+Use local deployment if Cloudflare must never read desktop source. A connected Git build can check out the repository even though the published site only serves web files.
 
 ### Stage a comparison
 

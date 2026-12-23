@@ -29,6 +29,29 @@ export function start() {
   const dialog = element<HTMLDialogElement>('dialog');
   element('#about').onclick = () => dialog.showModal();
   element('#close').onclick = () => dialog.close();
+  let showSurvey: (() => void) | undefined;
+  const surveyButton = element<HTMLButtonElement>('#open-survey');
+  surveyButton.onclick = async () => {
+    surveyButton.disabled = true;
+    try {
+      showSurvey ??= await (
+        await import('./survey.ts')
+      ).survey(dialog, (x, z) => {
+        dialog.close();
+        if (walking.value) walk.leave(true);
+        showPanel(false);
+        if (measuring) setMeasuring(false);
+        if (layer !== 'dsm') buildings.click();
+        // Preserve the selected layer. A camera jump must not opt into aerial imagery.
+        fly(new Vector3(x, focusGround(x, z) ?? controls.target.y, z), 180);
+      });
+      if (dialog.open) showSurvey();
+    } catch {
+      surveyButton.textContent = 'Survey unavailable · Retry';
+    } finally {
+      surveyButton.disabled = false;
+    }
+  };
   const fullscreen = element('#fullscreen');
   if (!document.fullscreenEnabled) fullscreen.hidden = true;
   fullscreen.onclick = () => {

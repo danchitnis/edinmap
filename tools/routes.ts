@@ -4,6 +4,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { gunzipSync } from 'node:zlib';
 import { fromFile } from 'geotiff';
+import { pilotTrees } from '#city/mile/street.ts';
 import { city } from '#city/index.ts';
 import { decode, tileAt } from '#city/data.ts';
 import { fittedHeight } from '#city/grades.ts';
@@ -20,9 +21,9 @@ const load = <T>(file: string) => JSON.parse(gunzipSync(read(file)).toString()) 
 const castle = load<Castle>('castle.dat');
 const cells = new Map<number, Cell>();
 const spans = spanIndex(load<Span[]>('spans.dat'));
-for (const id of [343, 382, 383, 384, 385, 424, 425]) {
+for (const id of [343, 382, 383, 384, 385, 386, 387, 424, 425, 426]) {
   const data = await decode(new Response(read(id + '.bin')), id);
-  data.t = [];
+  data.t = pilotTrees(data, id);
   fitSpans(data.d, spans);
   if (localDecks.has(id))
     prepareDecks(data, id, id === deanCell ? load<DeanData>('dean.dat') : undefined);
@@ -64,6 +65,10 @@ for (let s = 0.25; s < road.length; s += 4) {
 }
 for (const path of routes(castle)) for (const [x, z, y] of path) point('castle', x, z, y);
 for (const [id, cell] of cells) {
+  for (const [x, z, y] of cell.data.t) {
+    if (tileAt(x / 10, z / 10) === id && floorAt(cells, x / 10, z / 10, y / 10) === undefined)
+      checks.push({ label: 'tree', x: x / 10, z: z / 10, previous: y / 10, expected: null });
+  }
   const wall = cell.data.w.find(
     (e) =>
       tileAt(e[0] / 10, e[1] / 10) === id && floorAt(cells, e[0] / 10, e[1] / 10, 20) === undefined,

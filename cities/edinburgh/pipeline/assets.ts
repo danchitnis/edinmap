@@ -14,19 +14,14 @@ import {
 } from 'node:fs';
 import { join, resolve } from 'node:path';
 
-import { city, streetGroupCount } from '../index.ts';
-import { validateAssets, type Manifest } from '../../../shared/manifest.ts';
+import { city } from '../index.ts';
+import { validateWebManifest as validate } from './manifest.ts';
+import type { Manifest } from '../../../shared/manifest.ts';
 const target = 'public' + city.webPath.slice(0, -1);
 const cache = resolve(process.env.CITY_CACHE || '.city-cache');
 const manifest = 'manifest.json';
 
 const digest = (bytes: Buffer) => createHash('sha256').update(bytes).digest('hex');
-function validate(input: unknown) {
-  return validateAssets(input, city.grid.count, city.landmarks, [
-    ...city.supplementNames.map((n) => n + '.dat'),
-    ...Array.from({ length: streetGroupCount }, (_, i) => 'streets-' + i + '.dat'),
-  ]);
-}
 function indexAssets(dir: string) {
   const names = readdirSync(dir)
     .filter((name) => /\.(bin|mesh|dat)$/.test(name))

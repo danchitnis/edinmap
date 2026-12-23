@@ -46,12 +46,7 @@ export function buildNavigation(folder: string) {
   const segments = paths.reduce((sum, line) => sum + (line.length - 4) / 3, 0);
   if (railLines.length !== segments * 4) throw Error('Missing railway segments');
   const railwayHash = write('rails.bin', Buffer.concat(rails));
-  const python =
-    process.env.CITY_PYTHON ?? join(process.env.CITY_CACHE ?? '.city-cache', 'venv/bin/python');
-  const script = fileURLToPath(import.meta.resolve('#city/pipeline/navigation.py'));
-  const { labels, roads } = JSON.parse(
-    execFileSync(python, [script], { encoding: 'utf8', maxBuffer: 64 << 20 }),
-  ) as { labels: [number, string, number, number][]; roads: number[][] };
+  const { labels, roads } = navigationSource();
   if (roads.length !== 7 || !labels.length) throw Error('Incomplete map');
   // A coarse sample of the same DTM lets panning, search and pointer
   // picking work immediately, even across unloaded full-detail cells.
@@ -121,4 +116,53 @@ export function buildNavigation(folder: string) {
     segments,
     labels: labels.length,
   };
+}
+
+// Prepare the search and road vectors on the machine holding the verified OSM
+// extract. A separate compiler can use the result without Python or raw OSM.
+const navigationScript = fileURLToPath(import.meta.resolve('#city/pipeline/navigation.py'));
+function inputHashes() {
+  return {
+    sources: digest(readFileSync(join('public', city.webPath, 'sources.json'))),
+    algorithm: digest(readFileSync(navigationScript)),
+  };
+}
+function extract() {
+  const python =
+    process.env.CITY_PYTHON ?? join(process.env.CITY_CACHE ?? '.city-cache', 'venv/bin/python');
+  return execFileSync(python, [navigationScript], { maxBuffer: 64 << 20 });
+}
+export function navigationSource() {
+  const folder = process.env.CITY_NAVIGATION;
+  let bytes: Buffer;
+  if (folder) {
+    const recorded = JSON.parse(readFileSync(join(folder, 'inputs.json'), 'utf8')) as {
+      sources: string;
+      algorithm: string;
+      data: string;
+    };
+    const inputs = inputHashes();
+    bytes = readFileSync(join(folder, 'roads.json'));
+    if (
+      recorded.sources !== inputs.sources ||
+      recorded.algorithm !== inputs.algorithm ||
+      recorded.data !== digest(bytes)
+    )
+      throw Error('Navigation source mismatch');
+  } else bytes = extract();
+  return JSON.parse(bytes.toString()) as {
+    labels: [number, string, number, number][];
+    roads: number[][];
+  };
+}
+if (import.meta.main) {
+  const folder = process.argv[2];
+  if (!folder) throw Error('Pass an empty folder for prepared navigation inputs');
+  const data = extract();
+  writeFileSync(join(folder, 'roads.json'), data, { flag: 'wx' });
+  writeFileSync(
+    join(folder, 'inputs.json'),
+    JSON.stringify({ ...inputHashes(), data: digest(data) }),
+    { flag: 'wx' },
+  );
 }

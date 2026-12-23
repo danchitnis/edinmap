@@ -20,7 +20,10 @@ await test('Royal Mile relief has traceable examples, finite triangles and stabl
   assert.equal(inventory.filter((f) => f.source === 'observed').length, survey.length);
   assert.ok(inventory.length > survey.length);
   for (const record of inventory) {
-    assert.equal(record.source === 'observed', references.has(record.id));
+    assert.equal(
+      record.source === 'observed',
+      survey.some((s) => s.id === record.id && s.edge === record.edge),
+    );
     for (const n of record.neighbors) assert.ok(n !== record.id && references.has(n));
   }
   for (const item of survey) {

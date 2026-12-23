@@ -1,3 +1,29 @@
+import { rossFountain, basin } from '#city/survey/gardens.ts';
+import { royalBuilding, royalSites } from '#city/survey/royal.ts';
+import { surveyMap } from './survey.ts';
+import { campusBuilding } from '#city/survey/campus.ts';
+import {
+  StreetSurvey,
+  streetSources,
+  notes,
+  record,
+  meadowDivider,
+  surfacePass,
+  type Changes,
+} from '#city/survey/streets.ts';
+import { landmark as surveyLandmark } from '#city/survey/landmarks.ts';
+import { observations, photoCredits } from '#city/survey/index.ts';
+import {
+  districtInputs,
+  buildKit,
+  emptySummary,
+  count,
+  tally,
+  totals,
+  type Summary,
+} from './districts.ts';
+import { streetscape } from '#city/streetscape.ts';
+import districtViews from '#city/district-views.json' with { type: 'json' };
 // Build-time only. Run from the repository root. A missing manifest means
 // a partial export, never a usable pack.
 import { readFileSync, writeFileSync, mkdirSync, copyFileSync, existsSync } from 'node:fs';
@@ -39,7 +65,9 @@ import {
   frontageMesh,
   mileCredits,
 } from '#city/mile/index.ts';
-import { loadMile } from './mile.ts';
+import { loadCorridor } from './mile.ts';
+import { planMile } from '#city/mile/index.ts';
+import { census, pilotTrees, streetFurniture } from '#city/mile/street.ts';
 import { loadRelief } from './relief.ts';
 import { fittedHeight } from '#city/grades.ts';
 
@@ -48,8 +76,15 @@ const input = join('public', city.webPath),
 const output = process.argv[2] ?? '.review/edinburgh';
 const pilot = process.argv.includes('--pilot');
 const detail = !process.argv.includes('--base');
-const mile = detail && !pilot && !process.argv.includes('--no-mile') ? await loadMile() : undefined;
-const edges = new Map(Array.from(mile ?? [], ([id, plans]) => [id, plans[0]!.face.edge] as const));
+const corridorTiles =
+  detail && !pilot && !process.argv.includes('--no-mile') ? await loadCorridor() : undefined;
+const mile = corridorTiles && planMile(corridorTiles);
+const corridorStats = corridorTiles && {
+  footprints: census(corridorTiles).length,
+  trees: 0,
+  lamps: 0,
+  bollards: 0,
+};
 const cacheFile = process.argv.find((a) => a.startsWith('--relief='))?.slice('--relief='.length);
 if (cacheFile && (!detail || process.argv.includes('--castle-photo')))
   throw Error('Choose one source of façade geometry');
@@ -100,6 +135,13 @@ for (const [name, hash] of Object.entries(inventory))
   if (sha(read(name)) !== hash) throw Error('Wrong input: ' + name);
 if (existsSync(join(output, 'city.json'))) throw Error('Choose a fresh output directory');
 mkdirSync(output, { recursive: true });
+const district =
+  mile && !process.argv.includes('--no-districts')
+    ? await districtInputs(sources.files['scotland.osm.pbf']!.sha256, cache)
+    : undefined;
+const context = district ? new StreetSurvey([...observations, ...streetSources], notes) : undefined;
+const kit = district ? buildKit() : undefined;
+if (kit) writeFileSync(join(output, 'kit.bin'), kit);
 const compressed = <T>(name: string) => JSON.parse(gunzipSync(read(name)).toString()) as T;
 const spans = spanIndex(compressed<Span[]>('spans.dat'));
 const portals = [...crossings, regent].map((c) => ({
@@ -128,7 +170,17 @@ const format = 1,
   raster = span * 2;
 const records: Record<
   string,
-  { hash: string; buildings: number; streets: number; ids: string; facades: number[] }
+  {
+    hash: string;
+    buildings: number;
+    streets: number;
+    ids: string;
+    facades: number[];
+    summary?: Summary;
+    streetscape?: number[][];
+    evidenceDigest?: string;
+    fixtures?: string;
+  }
 > = {};
 // The additive pass reads a matching procedural build. The removal pass
 // rebuilds every cell containing relief. Both leave the original intact.
@@ -143,6 +195,7 @@ if (reuse) {
     revision: string;
     photo?: unknown;
     tiles: typeof records;
+    districts?: { algorithm: string };
   };
   if (
     (detail && !photo) ||
@@ -151,12 +204,18 @@ if (reuse) {
     previous.format !== format ||
     previous.city !== city.id ||
     previous.revision !== sha(manifest) ||
-    (detail && previous.photo)
+    (detail && previous.photo && JSON.stringify(previous.photo) !== JSON.stringify(photo))
   )
     throw Error('Wrong base export');
   for (let id = 0; id < city.grid.count; id++) {
     const entry = previous.tiles[id];
     if (!entry || !Array.isArray(entry.facades)) throw Error('Incomplete base export');
+    if (
+      district?.algorithm !== previous.districts?.algorithm ||
+      (district &&
+        entry.fixtures !== sha(Buffer.from(JSON.stringify(district.fixtures.get(id) ?? []))))
+    )
+      rebuild.add(id);
     if (!detail && entry.facades.length) rebuild.add(id);
     if (rebuild.has(id)) continue;
     const source = join(reuse, id + '.tile');
@@ -201,7 +260,8 @@ for (const [area, tileName] of tiles.entries()) {
   if (heights.length !== 10000 ** 2) throw Error('Invalid height raster');
   for (const id of ids) {
     const tile = await decode(new Response(read(id + '.bin')), id);
-    tile.t = [];
+    const trees = tile.t;
+    tile.t = mile ? pilotTrees(tile, id) : [];
     const group = streetGroup(id);
     if (!groups.has(group)) groups.set(group, compressed('streets-' + group + '.dat'));
     tile.s = [...(tile.s ?? []), ...(groups.get(group)![id] ?? [])];
@@ -246,12 +306,97 @@ for (const [area, tileName] of tiles.entries()) {
         map[k] = ((c >> 8) & 0xf800) | ((c >> 5) & 0x7e0) | ((c >> 3) & 31);
       }
     }
+    // The survey sampler uses the same fitted grade as the collision layer.
+    const ground = (u: number, v: number) => {
+      const i = Math.floor(2 * (u - x)),
+        j = Math.floor(2 * (v - z));
+      if (i < 0 || i >= raster || j < 0 || j >= raster) return NaN;
+      const raw = heights[(oz + j) * 10000 + ox + i]!;
+      return tile.grade ? fittedHeight(tile.grade, u, v, raw) : raw;
+    };
+    const furniture =
+      corridorStats && mileCells.includes(id)
+        ? streetFurniture(tile, id, ground, (u, v) => {
+            // Prefer the final adopted pavement over the nominal road width.
+            // Reject blended edges, kerbs, lane markings and cobbled roadways.
+            const k = 4 * (Math.floor(2 * (v - z)) * raster + Math.floor(2 * (u - x)));
+            if (pixels[k + 3] !== 255) return false;
+            const rgb = (pixels[k]! << 16) | (pixels[k + 1]! << 8) | pixels[k + 2]!;
+            return rgb === 0xb6ad9e || rgb === 0x777a79;
+          })
+        : undefined;
+    if (corridorStats && furniture) {
+      corridorStats.trees += tile.t.filter((t) => t[9] !== 0).length;
+      corridorStats.lamps += furniture.lamps;
+      corridorStats.bollards += furniture.bollards;
+    }
+    const edges = new Map<number, Set<number>>();
+    for (const [part, b] of tile.b.entries()) {
+      const plans = mile?.get(b[0])?.filter((plan) => plan.cell === id && plan.part === part);
+      if (plans?.length) edges.set(part, new Set(plans.map((plan) => plan.face.edge)));
+    }
+    const changes: Changes = new Map();
+    const surveyArea = context?.active(id) ? context : undefined;
+    if (surveyArea) surfacePass(surveyArea, changes, map, pixels, x, z, raster);
+    if (surveyArea && id === 465) meadowDivider(streets, map, pixels, x, z, raster);
+    const scene = district ? streetscape(tile, id, surveyArea, changes) : undefined;
+    const summary = emptySummary();
+    const housing: [number, string][] = [];
+    const survey: [number, number, number[], number][] = [];
+    const fixtures = district?.fixtures.get(id) ?? [];
+    scene?.populate(trees, fixtures, ground, (u, v) => {
+      const k = 4 * (Math.floor(2 * (v - z)) * raster + Math.floor(2 * (u - x)));
+      const rgb = (pixels[k]! << 16) | (pixels[k + 1]! << 8) | pixels[k + 2]!;
+      return [0x50555a, 0x53768b, 0x88786a, 0x373a3d, 0xd5b954, 0xe5e3d6].includes(rgb);
+    });
     const facades: number[] = [],
-      chunks = [vertices(geometry(tile, true, edges))];
+      chunks = [
+        vertices(
+          geometry(
+            tile,
+            true,
+            edges,
+            (b, part) => {
+              if (
+                !district ||
+                !scene ||
+                enhancements.has(b[0]) ||
+                b[0] === photo?.recipe.id ||
+                edges.has(part)
+              )
+                return;
+              const arch = district.colours.describe(b, tile.f?.[part], id, part);
+              if (!arch) return;
+              if (arch.evidence?.cluster) housing.push([part, arch.evidence.cluster]);
+              if (arch.evidence)
+                survey.push([part, b[0], arch.evidence.refs, arch.evidence.edge ?? -1]);
+              count(summary.families, arch.family);
+              count(summary.colours, arch.source);
+              return scene.facade(b, part, arch);
+            },
+            district
+              ? (m, b, info, part) => {
+                  if (royalBuilding(m, b, id, part)) return true;
+                  const note = context?.campus(b, id, part);
+                  if (!note?.campus) return surveyLandmark(m, b, info);
+                  campusBuilding(m, b, info, note.campus);
+                  record(changes, note.id, 'campus');
+                  return true;
+                }
+              : undefined,
+          ),
+        ),
+      ];
+    if (district && id === city.grid.tileAt(basin[0] / 10, basin[1] / 10)) {
+      chunks.push(vertices(rossFountain(ground)));
+    }
+    if (scene) summary.items = tally(scene.items);
+    if (furniture) chunks.push(vertices(furniture.mesh));
     for (const [index, b] of tile.b.entries()) {
+      if (district && royalSites.has(b[0])) continue;
       if (b[5] && !(tile.castle && ['castle', 'gate'].includes(b[5]))) chunks.push(landmark(b[5]));
-      const plans = mile?.get(b[0]);
-      if (plans) {
+      const plans = mile?.get(b[0])?.filter((p) => p.cell === id && p.part === index);
+      if (plans?.length) {
         for (const plan of plans) chunks.push(vertices(frontageMesh(tile, plan)));
         facades.push(b[0]);
       }
@@ -269,6 +414,14 @@ for (const [area, tileName] of tiles.entries()) {
     }
     const meta = Buffer.from(
       JSON.stringify({
+        instances: scene?.items,
+        districtObstacles: scene?.circles,
+        circles: furniture
+          ? [
+              ...tile.t.map(([x, z, , h]) => [x, z, Math.min(5.3, h * 0.021) + 3]),
+              ...furniture.obstacles,
+            ]
+          : undefined,
         buildings: tile.b.filter((b) => b[5] !== 'scott').map((b) => b[6]),
         walls: tile.w.concat(tile.castle ? castleBarriers(tile.castle) : []),
         passages: tile.p,
@@ -296,7 +449,21 @@ for (const [area, tileName] of tiles.entries()) {
       buildings: tile.b.length,
       streets: streets.length,
       ids: sha(Buffer.from(JSON.stringify([tile.b.map((b) => b[0]), streets]))),
-      facades,
+      facades: [...new Set(facades)],
+      ...(scene
+        ? {
+            summary,
+            evidenceDigest: sha(Buffer.from(JSON.stringify([survey, housing]))),
+            ...(changes.size
+              ? {
+                  streetscape: Array.from(changes, ([ref, c]) => [ref, ...c]).sort(
+                    (a, b) => a[0]! - b[0]!,
+                  ),
+                }
+              : {}),
+            fixtures: sha(Buffer.from(JSON.stringify(fixtures))),
+          }
+        : {}),
     };
     compiled++;
   }
@@ -317,10 +484,16 @@ if (!pilot) {
 }
 if (photo && !records[castleCell]?.facades.includes(photo.recipe.id))
   throw Error('Missing castle façade');
+const surveyData = district ? surveyMap(!!photo) : undefined;
+if (surveyData) writeFileSync(join(output, 'survey.bin'), surveyData);
 const credits = readFileSync(join(input, '../credits.txt'), 'utf8');
 writeFileSync(
   join(output, 'credits.txt'),
-  'Edinmap offline edition · derived database under ODbL 1.0\nWeb paths below refer to the accompanying web-v1 database archive.\nNo live imagery, tree layer or photographs are included in this edition.\n' +
+  'Edinmap offline edition · derived database under ODbL 1.0\nWeb paths below refer to the accompanying web-v1 database archive.\nNo live imagery or photographs are included in this edition.\n' +
+    (district
+      ? 'District architecture and fixture designs are estimates. Positions derive from OpenStreetMap and the credited tree survey.\n'
+      : '') +
+    (district ? photoCredits() : '') +
     (mile ? mileCredits() : '') +
     (photo
       ? 'North wall opening estimates · ' +
@@ -346,8 +519,18 @@ writeFileSync(
       water: sha(read('water.dat')),
       crs: city.crs,
       centre: city.centre,
-      views: mile ? [...views, ...mileViews] : views,
+      views: mile ? [...views, ...mileViews, ...(district ? districtViews : [])] : views,
+      kit: kit && sha(kit),
+      surveyMap: surveyData && sha(surveyData),
+      districts: district && {
+        algorithm: district.algorithm,
+        source: district.source,
+        observations: district.observations,
+        photographs: observations.length + streetSources.length,
+        summary: totals(Object.values(records)),
+      },
       mile: mile && mileInventory(mile),
+      corridorStats,
       photo,
       sources: sha(read('sources.json')),
       credits: sha(readFileSync(join(output, 'credits.txt'))),
@@ -355,7 +538,7 @@ writeFileSync(
       pilot,
       grid: city.grid,
       extension: city.northExtension,
-      obstacles: monument,
+      obstacles: district ? [...monument, basin] : monument,
       clearances: routeLimits(compressed<Castle>('castle.dat')),
       portals,
       decks,

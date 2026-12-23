@@ -1,0 +1,434 @@
+[
+  {
+    "id": 165555680,
+    "download": "https://s0.geograph.org.uk/geophotos/07/68/03/7680356_86e51769.jpg",
+    "page": "https://www.geograph.org.uk/photo/7680356",
+    "author": "Richard Webb",
+    "title": "Banchor Crescent",
+    "license": "CC-BY-SA-2.0",
+    "sha256": "1c5cd7b285d6f0f8c62630bea3f4810cc036fa79bbb4810787b53330c524947d",
+    "camera": [
+      4514,
+      4893.9
+    ],
+    "subject": [
+      4470,
+      4920
+    ],
+    "x": 4470,
+    "z": 4920,
+    "family": "harling",
+    "floors": 2,
+    "feature": "plain",
+    "sample": [
+      177,
+      477
+    ],
+    "rgb": 10524821
+  },
+  {
+    "id": 165555671,
+    "download": "https://s0.geograph.org.uk/geophotos/07/68/03/7680355_89e65876.jpg",
+    "page": "https://www.geograph.org.uk/photo/7680355",
+    "author": "Richard Webb",
+    "title": "Herdrigg Place",
+    "license": "CC-BY-SA-2.0",
+    "sha256": "60072dde2dfbd9bb0ab2408b2ef87f07e7f278ca098479ff59cfb2dcce4ebfbf",
+    "camera": [
+      4500,
+      4849.9
+    ],
+    "subject": [
+      4510,
+      4890
+    ],
+    "x": 4510,
+    "z": 4890,
+    "family": "harling",
+    "floors": 2,
+    "feature": "plain",
+    "sample": [
+      383,
+      458
+    ],
+    "rgb": 12893361
+  },
+  {
+    "id": 165553325,
+    "download": "https://s0.geograph.org.uk/geophotos/07/68/01/7680166_b53f9331.jpg",
+    "page": "https://www.geograph.org.uk/photo/7680166",
+    "author": "Richard Webb",
+    "title": "Catchilraw Drive",
+    "license": "CC-BY-SA-2.0",
+    "sha256": "ac22ff65ae948e98f30e3973859147a3c15b6cbf3e59ce63ff43d9c7b69930e7",
+    "camera": [
+      4577,
+      4696.1
+    ],
+    "subject": [
+      4560,
+      4710.1
+    ],
+    "x": 4560,
+    "z": 4710.1,
+    "family": "harling",
+    "floors": 2,
+    "feature": "plain",
+    "sample": [
+      702,
+      445
+    ],
+    "rgb": 13224134
+  },
+  {
+    "id": 172784640,
+    "download": "https://s0.geograph.org.uk/geophotos/08/06/78/8067870_ce55d480.jpg",
+    "page": "https://www.geograph.org.uk/photo/8067870",
+    "author": "Richard Webb",
+    "title": "Southhouse Drive",
+    "license": "CC-BY-SA-2.0",
+    "sha256": "f156f3faddacc7540084ccfe67610a626062deedcdbdab160cfbfe1e620a6bcf",
+    "camera": [
+      5541,
+      4397.1
+    ],
+    "subject": [
+      5470,
+      4430
+    ],
+    "x": 5470,
+    "z": 4430,
+    "family": "harling",
+    "floors": 4,
+    "feature": "plain",
+    "sample": [
+      375,
+      387
+    ],
+    "rgb": 3160106
+  },
+  {
+    "id": 153143652,
+    "download": "https://s0.geograph.org.uk/geophotos/06/75/88/6758868_4d2979bb.jpg",
+    "page": "https://www.geograph.org.uk/photo/6758868",
+    "author": "Richard Webb",
+    "title": "Dinmont Drive, The Inch",
+    "license": "CC-BY-SA-2.0",
+    "sha256": "7f69312986f02e3d2c5bacc061beaf52c717756bcda68870b884178b8daef460",
+    "camera": [
+      5300,
+      2060
+    ],
+    "subject": [
+      5290,
+      2040
+    ],
+    "x": 5290,
+    "z": 2040,
+    "family": "harling",
+    "floors": 2,
+    "feature": "plain",
+    "sample": [
+      403,
+      523
+    ],
+    "rgb": 15065561
+  },
+  {
+    "id": 153150616,
+    "download": "https://s0.geograph.org.uk/geophotos/06/75/95/6759586_e3d4dfbc.jpg",
+    "page": "https://www.geograph.org.uk/photo/6759586",
+    "author": "Richard Webb",
+    "title": "Bellenden Gardens",
+    "license": "CC-BY-SA-2.0",
+    "sha256": "5877f1ad36d0f3868884e2fe0565364afbf51cff0f511c09f17db10dabef361d",
+    "camera": [
+      5610,
+      1970.1
+    ],
+    "subject": [
+      5600,
+      1960
+    ],
+    "x": 5600,
+    "z": 1960,
+    "family": "harling",
+    "floors": 2,
+    "feature": "plain",
+    "sample": [
+      669,
+      342
+    ],
+    "rgb": 14342876
+  },
+  {
+    "id": 168266693,
+    "download": "https://s0.geograph.org.uk/geophotos/07/81/12/7811285_d0616300.jpg",
+    "page": "https://www.geograph.org.uk/photo/7811285",
+    "author": "Richard Webb",
+    "title": "Walter Scott Avenue, The Inch",
+    "license": "CC-BY-SA-2.0",
+    "sha256": "02efb8d8675880a608ea6b4baa6a78918650d0ca8c63c706bd36303ed8952d76",
+    "camera": [
+      5360,
+      2230.2
+    ],
+    "subject": [
+      5410,
+      2230
+    ],
+    "x": 5410,
+    "z": 2230,
+    "family": "harling",
+    "floors": 2,
+    "feature": "plain",
+    "sample": [
+      198,
+      374
+    ],
+    "rgb": 12892581
+  },
+  {
+    "id": 168439114,
+    "download": "https://s0.geograph.org.uk/geophotos/07/82/54/7825437_1a0bd1a1.jpg",
+    "page": "https://www.geograph.org.uk/photo/7825437",
+    "author": "Richard Webb",
+    "title": "Dinmont Drive, The Inch",
+    "license": "CC-BY-SA-2.0",
+    "sha256": "4ba52007d27721ae5b276d94cee8c088dfe6a624b66e7aea39b3b835403cffd2",
+    "camera": [
+      5499,
+      1865.9
+    ],
+    "subject": [
+      5520,
+      1850.1
+    ],
+    "x": 5520,
+    "z": 1850.1,
+    "family": "harling",
+    "floors": 2,
+    "feature": "plain",
+    "sample": [
+      552,
+      484
+    ],
+    "rgb": 13025979
+  },
+  {
+    "id": 168429515,
+    "download": "https://s0.geograph.org.uk/geophotos/07/82/47/7824714_648a9b1e.jpg",
+    "page": "https://www.geograph.org.uk/photo/7824714",
+    "author": "Richard Webb",
+    "title": "Redgauntlet Terrace",
+    "license": "CC-BY-SA-2.0",
+    "sha256": "28948c6268553a66e474ac064fa944abe74000a11695ba87337f662dcb603d62",
+    "camera": [
+      5556,
+      2303.8
+    ],
+    "subject": [
+      5540,
+      2330
+    ],
+    "x": 5540,
+    "z": 2330,
+    "family": "harling",
+    "floors": 2,
+    "feature": "plain",
+    "sample": [
+      734,
+      406
+    ],
+    "rgb": 9802895
+  },
+  {
+    "id": 138892238,
+    "download": "https://s0.geograph.org.uk/geophotos/05/53/75/5537546_f9afb67f.jpg",
+    "page": "https://www.geograph.org.uk/photo/5537546",
+    "author": "David Purchase",
+    "title": "Liberton Drive",
+    "license": "CC-BY-SA-2.0",
+    "sha256": "e00182aac1acd9c3aa84487f5dd36e574eab415d7a316033e0776ea9426004b8",
+    "camera": [
+      4730,
+      3149.9
+    ],
+    "subject": [
+      4630,
+      3160
+    ],
+    "x": 4630,
+    "z": 3160,
+    "family": "villa",
+    "floors": 2,
+    "feature": "bays",
+    "sample": [
+      762,
+      439
+    ],
+    "rgb": 6839627
+  },
+  {
+    "id": 110018467,
+    "download": "https://s0.geograph.org.uk/geophotos/02/61/95/2619551_83a8f963.jpg",
+    "page": "https://www.geograph.org.uk/photo/2619551",
+    "author": "kim traynor",
+    "title": "A Newington villa",
+    "license": "CC-BY-SA-2.0",
+    "sha256": "83c362ad6e1284e60c7d464ff077a0455f2618cf167f90e5fff5ba2d4dcf5af4",
+    "camera": [
+      4040,
+      359.9
+    ],
+    "subject": [
+      4070,
+      350
+    ],
+    "x": 4070,
+    "z": 350,
+    "family": "ashlar",
+    "floors": 2,
+    "feature": "plain",
+    "sample": [
+      565,
+      342
+    ],
+    "rgb": 15321488
+  },
+  {
+    "id": 110018522,
+    "download": "https://s0.geograph.org.uk/geophotos/02/61/95/2619556_3a2f695a.jpg",
+    "page": "https://www.geograph.org.uk/photo/2619556",
+    "author": "kim traynor",
+    "title": "Victorian villa in Minto Street, Newington",
+    "license": "CC-BY-SA-2.0",
+    "sha256": "671b54e1db7aaca091f60f78240cd5e6702842201a1f83f977b12205f79c833f",
+    "camera": [
+      4060,
+      380
+    ],
+    "subject": [
+      4050,
+      390
+    ],
+    "x": 4050,
+    "z": 390,
+    "family": "villa",
+    "floors": 2,
+    "feature": "bays",
+    "sample": [
+      415,
+      310
+    ],
+    "rgb": 8223866
+  },
+  {
+    "id": 110018475,
+    "download": "https://s0.geograph.org.uk/geophotos/02/61/95/2619552_70454981.jpg",
+    "page": "https://www.geograph.org.uk/photo/2619552",
+    "author": "kim traynor",
+    "title": "Neo-classical villa in Minto Street, Newington",
+    "license": "CC-BY-SA-2.0",
+    "sha256": "5d596f446561fb2d447fc4484363987f1a785f9a1106d96b0ea8e56b51e49cd5",
+    "camera": [
+      4070,
+      380.1
+    ],
+    "subject": [
+      4080,
+      380
+    ],
+    "x": 4080,
+    "z": 380,
+    "family": "ashlar",
+    "floors": 2,
+    "feature": "plain",
+    "sample": [
+      347,
+      329
+    ],
+    "rgb": 12231037
+  },
+  {
+    "id": 117877558,
+    "download": "https://s0.geograph.org.uk/geophotos/03/51/21/3512110_f12f8bfb.jpg",
+    "page": "https://www.geograph.org.uk/photo/3512110",
+    "author": "Mike Pennington",
+    "title": "West Newington Place, Edinburgh",
+    "license": "CC-BY-SA-2.0",
+    "sha256": "705c9f06521a31d09f432e826c299cae038d6ab9a096813a66fa922cf8f073e8",
+    "camera": [
+      3960,
+      200
+    ],
+    "subject": [
+      3920,
+      210
+    ],
+    "x": 3920,
+    "z": 210,
+    "family": "tenement",
+    "floors": 4,
+    "feature": "plain",
+    "sample": [
+      794,
+      206
+    ],
+    "rgb": 10061940
+  },
+  {
+    "id": 136273218,
+    "download": "https://s0.geograph.org.uk/geophotos/05/29/80/5298058_5dcd22e8.jpg",
+    "page": "https://www.geograph.org.uk/photo/5298058",
+    "author": "Anne Burgess",
+    "title": "Hawthorn Place",
+    "license": "CC-BY-SA-2.0",
+    "sha256": "e459e405b971dd92fb316e683aa3a7d0f562f1141cd9ce9f215d57e9fe331520",
+    "camera": [
+      6670,
+      4010.2
+    ],
+    "subject": [
+      6670,
+      4000
+    ],
+    "x": 6670,
+    "z": 4000,
+    "family": "redstone",
+    "floors": 2,
+    "feature": "plain",
+    "sample": [
+      923,
+      432
+    ],
+    "rgb": 13928004
+  },
+  {
+    "id": 136273398,
+    "download": "https://s0.geograph.org.uk/geophotos/05/29/80/5298077_e06991dc.jpg",
+    "page": "https://www.geograph.org.uk/photo/5298077",
+    "author": "Anne Burgess",
+    "title": "Burndale Place",
+    "license": "CC-BY-SA-2.0",
+    "sha256": "251b599ca0437b0e8c0d49c0efde47419424606e503522b797c6a263cb90c577",
+    "camera": [
+      6460,
+      4099.8
+    ],
+    "subject": [
+      6300,
+      4040
+    ],
+    "x": 6300,
+    "z": 4040,
+    "family": "harling",
+    "floors": 3,
+    "feature": "plain",
+    "sample": [
+      831,
+      342
+    ],
+    "rgb": 6707784
+  }
+]

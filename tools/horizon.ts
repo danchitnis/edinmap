@@ -35,6 +35,7 @@ function mesh(raw: Buffer, id: number, coast: Buffer) {
   const dict = new Map<string, number>();
   for (let i = geometry; i < raw.length; i += 72) {
     const style = raw.readInt8(i + 15);
+    if (style === -11 || style === -12) continue;
     if (style === 0 || style === 65) {
       const ax = raw.readFloatLE(i),
         ay = raw.readFloatLE(i + 4),

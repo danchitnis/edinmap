@@ -1,0 +1,170 @@
+[
+  {
+    "label": "New Town",
+    "aliases": [
+      "Heriot Row"
+    ],
+    "pos": [
+      2463.7,
+      48.81,
+      -1720.5
+    ],
+    "yaw": 1.02,
+    "pitch": 0.11,
+    "walk": true
+  },
+  {
+    "label": "Stockbridge",
+    "aliases": [
+      "Raeburn Place"
+    ],
+    "pos": [
+      1994.3,
+      15.73,
+      -2154.1
+    ],
+    "yaw": -1.26,
+    "pitch": 0.11,
+    "walk": true
+  },
+  {
+    "label": "Leith",
+    "aliases": [
+      "Shore"
+    ],
+    "pos": [
+      4626.3,
+      4.42,
+      -4121.1
+    ],
+    "yaw": -2.9,
+    "pitch": 0.11,
+    "walk": true
+  },
+  {
+    "label": "Marchmont",
+    "aliases": [
+      "Marchmont Road"
+    ],
+    "pos": [
+      2968.2,
+      84.17,
+      241.8
+    ],
+    "yaw": -0.54,
+    "pitch": 0.11,
+    "walk": true
+  },
+  {
+    "label": "Portobello",
+    "aliases": [
+      "Promenade"
+    ],
+    "pos": [
+      8080.7,
+      4.46,
+      -1731.1
+    ],
+    "yaw": -1.25,
+    "pitch": 0.11,
+    "walk": true
+  },
+  {
+    "label": "Morningside",
+    "aliases": [
+      "Morningside Road"
+    ],
+    "pos": [
+      2012.7,
+      89.2,
+      1041.7
+    ],
+    "yaw": 0.42,
+    "pitch": 0.11,
+    "walk": true
+  },
+  {
+    "label": "Liberton",
+    "aliases": [
+      "Soutra Road"
+    ],
+    "pos": [
+      5289.1,
+      111.02,
+      3836.6
+    ],
+    "yaw": -1.2,
+    "pitch": 0.11,
+    "walk": true
+  },
+  {
+    "label": "Gorgie",
+    "aliases": [
+      "Gorgie Road"
+    ],
+    "pos": [
+      233.6,
+      46.37,
+      293.1
+    ],
+    "yaw": 1.0,
+    "pitch": 0.11,
+    "walk": true
+  },
+  {
+    "label": "Sighthill",
+    "aliases": [
+      "Bankhead Drive"
+    ],
+    "pos": [
+      -3376.2,
+      48.31,
+      1153.1
+    ],
+    "yaw": -1.55,
+    "pitch": 0.11,
+    "walk": true
+  },
+  {
+    "label": "Queensferry",
+    "aliases": [
+      "High Street"
+    ],
+    "pos": [
+      -9380.5,
+      6.62,
+      -5794
+    ],
+    "yaw": 1.95,
+    "pitch": 0.11,
+    "walk": true
+  },
+  {
+    "label": "Wester Hailes",
+    "aliases": [
+      "Wester Hailes Road"
+    ],
+    "pos": [
+      -2831.5,
+      81.61,
+      2718.9
+    ],
+    "yaw": -0.5,
+    "pitch": 0.11,
+    "walk": true
+  },
+  {
+    "label": "Leith docks",
+    "aliases": [
+      "Ocean Drive"
+    ],
+    "pos": [
+      4276.3,
+      5.29,
+      -4527
+    ],
+    "yaw": 2.2,
+    "pitch": 0.11,
+    "walk": true
+  }
+]

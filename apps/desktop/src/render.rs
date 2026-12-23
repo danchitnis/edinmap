@@ -1,3 +1,4 @@
+mod instances;
 mod shadows;
 use crate::city::{City, Tile};
 use crate::streets;
@@ -55,7 +56,8 @@ impl Frame {
         }
     }
 }
-struct Mesh {
+pub(crate) struct Mesh {
+    instances: Option<instances::Instances>,
     vertices: w::Buffer,
     count: u32,
     indices: Option<(w::Buffer, u32)>,
@@ -96,10 +98,120 @@ impl Frustum {
             })
     }
 }
+// The streaming worker prepares at most one complete tile at a time.
+// Installation swaps the distant mesh for its textured replacement in one frame.
+pub(crate) struct Uploader {
+    device: w::Device,
+    queue: w::Queue,
+    layout: w::BindGroupLayout,
+    sampler: w::Sampler,
+}
+impl Uploader {
+    fn mesh(&self, bytes: Vec<u8>, indices: &[u32], rgba: &[u8], width: u32) -> Mesh {
+        let buf = |contents: &[u8], usage| {
+            self.device
+                .create_buffer_init(&w::util::BufferInitDescriptor {
+                    label: None,
+                    contents,
+                    usage,
+                })
+        };
+        let vertices = buf(&bytes, w::BufferUsages::VERTEX);
+        let texture = self.device.create_texture_with_data(
+            &self.queue,
+            &w::TextureDescriptor {
+                label: None,
+                size: w::Extent3d {
+                    width,
+                    height: width,
+                    depth_or_array_layers: 1,
+                },
+                mip_level_count: 1,
+                sample_count: 1,
+                dimension: w::TextureDimension::D2,
+                format: COLOR,
+                usage: w::TextureUsages::TEXTURE_BINDING,
+                view_formats: &[],
+            },
+            w::util::TextureDataOrder::LayerMajor,
+            rgba,
+        );
+        let map = self.device.create_bind_group(&w::BindGroupDescriptor {
+            label: None,
+            layout: &self.layout,
+            entries: &[
+                w::BindGroupEntry {
+                    binding: 0,
+                    resource: w::BindingResource::TextureView(
+                        &texture.create_view(&Default::default()),
+                    ),
+                },
+                w::BindGroupEntry {
+                    binding: 1,
+                    resource: w::BindingResource::Sampler(&self.sampler),
+                },
+            ],
+        });
+        let index = (!indices.is_empty()).then(|| {
+            (
+                buf(bytemuck::cast_slice(indices), w::BufferUsages::INDEX),
+                indices.len() as u32,
+            )
+        });
+        let count = indices
+            .iter()
+            .min()
+            .copied()
+            .unwrap_or((bytes.len() / 24) as u32);
+        Mesh {
+            instances: None,
+            vertices,
+            count,
+            indices: index,
+            map,
+            bytes: bytes.len() + rgba.len() + std::mem::size_of_val(indices),
+        }
+    }
+    pub(crate) fn prepare(&self, city: &City, t: &mut Tile) -> Mesh {
+        let mut verts = std::mem::take(&mut t.vertices);
+        let offset = (verts.len() / 24) as u32;
+        let n = 250u32;
+        let mut idx = Vec::with_capacity((6 * n * n) as usize);
+        for row in 0..=n {
+            for col in 0..=n {
+                let uv = Vec2::new(col as f32, row as f32) / n as f32;
+                let p = t.origin + uv * t.width as f32 * 0.5;
+                let sea = city.water_at(p) >= 208;
+                let v = Vertex {
+                    xyz: [p.x, if sea { 0. } else { t.height_at(p) }, p.y],
+                    // Ground takes its colour from the street texture. Use
+                    // its spare blue byte for grade in tenths of a percent.
+                    color: if sea {
+                        101 << 24
+                    } else {
+                        (100 << 24) | (t.grade(p) * 10.).round().min(255.) as u32
+                    },
+                    uv: uv.into(),
+                };
+                verts.extend_from_slice(bytemuck::bytes_of(&v));
+                if row < n && col < n {
+                    let a = offset + row * (n + 1) + col;
+                    idx.extend_from_slice(&[a, a + n + 1, a + 1, a + 1, a + n + 1, a + n + 2]);
+                }
+            }
+        }
+        let mut mesh = self.mesh(verts, &idx, &std::mem::take(&mut t.texture), t.width as u32);
+        let items = t.take_instances();
+        mesh.bytes += items.len() * 32;
+        mesh.instances = instances::Instances::new(&self.device, items);
+        mesh
+    }
+}
 pub struct Renderer {
     pub device: w::Device,
     pub queue: w::Queue,
     pub gpu: String,
+    models: instances::Library,
     pub map: [f32; 4],
     pub lens: Option<f32>,
     map_area: [f32; 4],
@@ -112,6 +224,7 @@ pub struct Renderer {
     camera: w::Buffer,
     scene: w::BindGroup,
     pub shadows_on: bool,
+    pub effects: [f32; 4],
     shadows: shadows::Shadows,
     paint: w::Texture,
     paint_group: w::BindGroup,
@@ -138,6 +251,19 @@ impl Renderer {
         let shader = device.create_shader_module(w::include_wgsl!("scene.wgsl"));
         let near_attrs = w::vertex_attr_array![0=>Float32x3,1=>Uint32,2=>Float32x2];
         let far_attrs = w::vertex_attr_array![0=>Float32x3,1=>Uint32];
+        let near_layout = [
+            w::VertexBufferLayout {
+                array_stride: 24,
+                step_mode: w::VertexStepMode::Vertex,
+                attributes: &near_attrs,
+            },
+            instances::layout(),
+        ];
+        let far_layout = [w::VertexBufferLayout {
+            array_stride: 16,
+            step_mode: w::VertexStepMode::Vertex,
+            attributes: &far_attrs,
+        }];
         let make_pipeline = |far: bool| {
             device.create_render_pipeline(&w::RenderPipelineDescriptor {
                 label: Some(if far { "Horizon" } else { "Street scene" }),
@@ -146,11 +272,7 @@ impl Renderer {
                     module: &shader,
                     entry_point: Some(if far { "distant" } else { "vertex" }),
                     compilation_options: Default::default(),
-                    buffers: &[w::VertexBufferLayout {
-                        array_stride: if far { 16 } else { 24 },
-                        step_mode: w::VertexStepMode::Vertex,
-                        attributes: if far { &far_attrs } else { &near_attrs },
-                    }],
+                    buffers: if far { &far_layout } else { &near_layout },
                 },
                 primitive: Default::default(),
                 depth_stencil: Some(w::DepthStencilState {
@@ -173,7 +295,7 @@ impl Renderer {
         };
         let camera = device.create_buffer(&w::BufferDescriptor {
             label: None,
-            size: 464,
+            size: 480,
             usage: w::BufferUsages::UNIFORM | w::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
@@ -293,6 +415,7 @@ impl Renderer {
         });
         let info = adapter.get_info();
         let mut r = Self {
+            models: instances::Library::new(&device, &city.models),
             device,
             queue,
             gpu: format!("{} · {:?}", info.name, info.backend),
@@ -301,7 +424,7 @@ impl Renderer {
             distant_scene,
             horizon,
             horizon_bytes,
-            network_bytes: pixels.len(),
+            network_bytes: pixels.len() + city.models.iter().map(Vec::len).sum::<usize>(),
             map: [0., 1., 0., 1.],
             lens: None,
             map_area: [min.x, min.y, max.x - min.x, max.y - min.y],
@@ -310,6 +433,7 @@ impl Renderer {
             paint,
             shadows,
             shadows_on: true,
+            effects: [1., 1., 1., 0.],
             paint_group,
             paint_area: [0.; 4],
             sampler,
@@ -367,111 +491,27 @@ impl Renderer {
         }
         Ok(r)
     }
+    pub(crate) fn uploader(&self) -> Uploader {
+        Uploader {
+            device: self.device.clone(),
+            queue: self.queue.clone(),
+            layout: self.pipeline.get_bind_group_layout(1),
+            sampler: self.sampler.clone(),
+        }
+    }
     fn upload(&mut self, id: i32, bytes: Vec<u8>, indices: &[u32], rgba: &[u8], width: u32) {
-        let buf = |contents: &[u8], usage| {
-            self.device
-                .create_buffer_init(&w::util::BufferInitDescriptor {
-                    label: None,
-                    contents,
-                    usage,
-                })
-        };
-        let vertices = buf(&bytes, w::BufferUsages::VERTEX);
-        let texture = self.device.create_texture_with_data(
-            &self.queue,
-            &w::TextureDescriptor {
-                label: None,
-                size: w::Extent3d {
-                    width,
-                    height: width,
-                    depth_or_array_layers: 1,
-                },
-                mip_level_count: 1,
-                sample_count: 1,
-                dimension: w::TextureDimension::D2,
-                format: COLOR,
-                usage: w::TextureUsages::TEXTURE_BINDING,
-                view_formats: &[],
-            },
-            w::util::TextureDataOrder::LayerMajor,
-            rgba,
-        );
-        let map = self.device.create_bind_group(&w::BindGroupDescriptor {
-            label: None,
-            layout: &self.pipeline.get_bind_group_layout(1),
-            entries: &[
-                w::BindGroupEntry {
-                    binding: 0,
-                    resource: w::BindingResource::TextureView(
-                        &texture.create_view(&Default::default()),
-                    ),
-                },
-                w::BindGroupEntry {
-                    binding: 1,
-                    resource: w::BindingResource::Sampler(&self.sampler),
-                },
-            ],
-        });
-        let index = (!indices.is_empty()).then(|| {
-            (
-                buf(bytemuck::cast_slice(indices), w::BufferUsages::INDEX),
-                indices.len() as u32,
-            )
-        });
-        let count = indices
-            .iter()
-            .min()
-            .copied()
-            .unwrap_or((bytes.len() / 24) as u32);
-        self.meshes.insert(
-            id,
-            Mesh {
-                vertices,
-                count,
-                indices: index,
-                map,
-                bytes: bytes.len() + rgba.len() + std::mem::size_of_val(indices),
-            },
-        );
+        self.meshes
+            .insert(id, self.uploader().mesh(bytes, indices, rgba, width));
     }
     pub fn add(&mut self, city: &City, id: i32, t: &mut Tile) {
+        let mesh = self.uploader().prepare(city, t);
+        self.install(id, t, mesh);
+    }
+    pub(crate) fn install(&mut self, id: i32, t: &Tile, mesh: Mesh) {
         self.centres
             .insert(id, t.origin + Vec2::splat(self.span * 0.5));
         self.invalidate_shadow(id);
-        let mut verts = std::mem::take(&mut t.vertices);
-        let offset = (verts.len() / 24) as u32;
-        let n = 250u32;
-        let mut idx = Vec::with_capacity((6 * n * n) as usize);
-        for row in 0..=n {
-            for col in 0..=n {
-                let uv = Vec2::new(col as f32, row as f32) / n as f32;
-                let p = t.origin + uv * t.width as f32 * 0.5;
-                let sea = city.water_at(p) >= 208;
-                let v = Vertex {
-                    xyz: [p.x, if sea { 0. } else { t.height_at(p) }, p.y],
-                    // Ground takes its colour from the street texture. Use
-                    // its spare blue byte for grade in tenths of a percent.
-                    color: if sea {
-                        101 << 24
-                    } else {
-                        (100 << 24) | (t.grade(p) * 10.).round().min(255.) as u32
-                    },
-                    uv: uv.into(),
-                };
-                verts.extend_from_slice(bytemuck::bytes_of(&v));
-                if row < n && col < n {
-                    let a = offset + row * (n + 1) + col;
-                    idx.extend_from_slice(&[a, a + n + 1, a + 1, a + 1, a + n + 1, a + n + 2]);
-                }
-            }
-        }
-        self.upload(
-            id,
-            verts,
-            &idx,
-            &std::mem::take(&mut t.texture),
-            t.width as u32,
-        );
+        self.meshes.insert(id, mesh);
     }
     pub fn retain(&mut self, tiles: &HashMap<i32, Tile>) {
         if self.centres.keys().any(|id| !tiles.contains_key(id)) {
@@ -525,9 +565,10 @@ impl Renderer {
             range * 1.12,
             0.14,
         ) * Mat4::look_to_rh(Vec3::ZERO, dir, Vec3::Y);
-        let mut values = [[0f32; 4]; 29];
+        let mut values = [[0f32; 4]; 30];
         values[27] = self.map;
         values[28] = self.map_area;
+        values[29] = self.effects;
         values[22] = self.paint_area;
         values[..4].copy_from_slice(&matrix.to_cols_array_2d());
         values[4] = eye.extend(range).into();
@@ -583,12 +624,23 @@ impl Renderer {
             }
             pass.set_bind_group(1, &mesh.map, &[]);
             pass.set_vertex_buffer(0, mesh.vertices.slice(..));
+            pass.set_vertex_buffer(1, self.models.identity.slice(..));
             if self.map[0] < 2. || *id < 0 {
                 pass.draw(0..mesh.count, 0..1);
             }
             if let Some((index, count)) = &mesh.indices {
                 pass.set_index_buffer(index.slice(..), w::IndexFormat::Uint32);
                 pass.draw_indexed(0..*count, 0, 0..1);
+            }
+            if self.map[0] < 2. {
+                if let Some(instances) = &mesh.instances {
+                    self.models.draw(
+                        &mut pass,
+                        instances,
+                        Vec2::new(shadow_centre.x, shadow_centre.z),
+                        detail,
+                    );
+                }
             }
         }
         // A cell is represented once. Replace the coarse mesh atomically

@@ -30,6 +30,9 @@ pub fn run(city: &City, mode: &str, mut args: impl Iterator<Item = String>) -> R
     let adapter = adapter(&instance, None)?;
     let mut renderer = pollster::block_on(Renderer::new(&adapter, city))?;
     renderer.shadows_on = !low;
+    if low {
+        renderer.effects = [0.; 4];
+    }
     let frame = Frame::new(&renderer.device, size);
     println!("Rendering on {} · {}×{}", renderer.gpu, size[0], size[1]);
     if batch {

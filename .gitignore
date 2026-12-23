@@ -38,6 +38,8 @@ horizon.bin
 horizon.bin.part
 streets.bin
 rails.bin
+kit.bin
+survey.bin
 map.bin
 /edinburgh/
 /edinburgh-v*.tar.*

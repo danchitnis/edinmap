@@ -101,8 +101,15 @@ pub struct City {
     sources: String,
     water: String,
     pub horizon: Option<String>,
+    kit: Option<String>,
+    #[serde(skip)]
+    pub models: Vec<Vec<u8>>,
     #[serde(skip)]
     pub atlas: Option<crate::atlas::Atlas>,
+    #[serde(rename = "surveyMap")]
+    survey_hash: Option<String>,
+    #[serde(skip)]
+    pub survey: Option<crate::survey::Survey>,
     pub navigation: Option<crate::atlas::Index>,
     #[serde(skip)]
     pub rails: Vec<Vec<u8>>,
@@ -147,6 +154,40 @@ pub(crate) fn unpack(path: &Path, hash: &str) -> Result<Vec<u8>> {
         .take(128 << 20)
         .read_to_end(&mut out)?;
     ensure!(out.len() < 128 << 20, "Tile exceeds size limit");
+    Ok(out)
+}
+fn valid_item(row: &[f32; 8], n: usize) -> bool {
+    row[0] >= 0.
+        && row[0].fract() == 0.
+        && (row[0] as usize) < n
+        && row.iter().all(|x| x.is_finite() && x.abs() < 50000.)
+        && row[5..].iter().all(|&v| v > 0. && v < 100.)
+}
+fn decode_models(data: &[u8]) -> Result<Vec<Vec<u8>>> {
+    ensure!(data.len() < 8 << 20, "Oversized model library");
+    let mut input = data
+        .strip_prefix(b"KIT1")
+        .context("Invalid model library")?;
+    let mut out = Vec::new();
+    while !input.is_empty() {
+        let mut size = [0; 4];
+        input.read_exact(&mut size)?;
+        let len = u32::from_le_bytes(size) as usize;
+        ensure!(
+            len > 0 && len.is_multiple_of(72) && out.len() < 64,
+            "Invalid model size"
+        );
+        let (model, rest) = input.split_at_checked(len).context("Truncated model")?;
+        ensure!(
+            model.as_chunks::<24>().0.iter().all(|v| [0, 4, 8, 16, 20]
+                .iter()
+                .all(|&i| f32::from_le_bytes(v[i..i + 4].try_into().unwrap()).is_finite())),
+            "Invalid model coordinates"
+        );
+        out.push(model.to_vec());
+        input = rest;
+    }
+    ensure!(!out.is_empty(), "No district models");
     Ok(out)
 }
 impl City {
@@ -196,6 +237,13 @@ impl City {
             width > 0 && rows > 0 && c.coast.len() == width * rows,
             "Wrong water grid"
         );
+        if let Some(hash) = &c.survey_hash {
+            c.survey = Some(crate::survey::Survey::load(&c, hash)?);
+        }
+        if let Some(hash) = &c.kit {
+            let bytes = unpack(&path.join("kit.bin"), hash)?;
+            c.models = decode_models(&bytes)?;
+        }
         c.plan = c.read_plan()?;
         if let Some(nav) = &c.navigation {
             c.atlas = Some(nav.load(&c.root, &c)?);
@@ -257,7 +305,23 @@ impl City {
             end <= bytes.len() && (bytes.len() - end).is_multiple_of(72),
             "Invalid cell length"
         );
-        let collision: Collision = serde_json::from_slice(&bytes[8..meta])?;
+        let mut collision: Collision = serde_json::from_slice(&bytes[8..meta])?;
+        ensure!(
+            collision.instances.len() <= 500_000
+                && collision
+                    .instances
+                    .iter()
+                    .all(|v| valid_item(v, self.models.len())),
+            "Invalid district objects in {id}"
+        );
+        ensure!(
+            collision
+                .district_obstacles
+                .iter()
+                .all(|c| c[2] > 0. && c[2] < 20. && c.iter().all(|x| x.is_finite())),
+            "Invalid obstacle in {id}"
+        );
+        collision.circles.append(&mut collision.district_obstacles);
         let mut height = Vec::with_capacity(n);
         let mut h = 0u16;
         for (i, chunk) in bytes[meta..meta + n * 2]
@@ -330,7 +394,7 @@ impl City {
             totals[2] += e.facades.len();
         }
         println!(
-            "{} tiles, {} buildings, {} street features, {} detailed façades",
+            "{} tiles, {} buildings, {} street features, {} enhanced building IDs across cells",
             self.tiles.len(),
             totals[0],
             totals[1],
@@ -441,6 +505,10 @@ impl City {
                 }
             }
             let dm = p * 10.;
+            blocked |= c
+                .circles
+                .iter()
+                .any(|&[x, z, r]| dm.distance_squared(Vec2::new(x, z)) < r * r);
             inside |= c
                 .buildings
                 .iter()
@@ -479,6 +547,12 @@ fn contains(r: &[f32], p: Vec2) -> bool {
 }
 #[derive(Deserialize)]
 struct Collision {
+    #[serde(default)]
+    instances: Vec<[f32; 8]>,
+    #[serde(default, rename = "districtObstacles")]
+    district_obstacles: Vec<[f32; 3]>,
+    #[serde(default)]
+    circles: Vec<[f32; 3]>,
     buildings: Vec<Vec<Vec<f32>>>,
     walls: Vec<Vec<f32>>,
     passages: Vec<Vec<f32>>,
@@ -504,6 +578,10 @@ pub struct Tile {
     pub vertices: Vec<u8>,
 }
 impl Tile {
+    pub fn take_instances(&mut self) -> Vec<[f32; 8]> {
+        std::mem::take(&mut self.collision.instances)
+    }
+
     // Match the web terrain shader's +/- 5 m stencil, clipped at cell edges.
     pub fn grade(&self, p: Vec2) -> f32 {
         let lo = (p - Vec2::splat(5.)).max(self.origin + Vec2::splat(0.25));
@@ -592,6 +670,9 @@ mod tests {
             texture: vec![],
             vertices: vec![],
             collision: Collision {
+                instances: vec![],
+                district_obstacles: vec![],
+                circles: vec![],
                 buildings: vec![],
                 walls: vec![],
                 passages: vec![],
@@ -628,5 +709,27 @@ mod tests {
         let r = [0., 0., 9., 0., 9., 8., 0., 8.];
         assert!(contains(&r, Vec2::ONE));
         assert!(!contains(&r, Vec2::new(-1., 3.)))
+    }
+}
+
+#[cfg(test)]
+mod model_tests {
+    use super::*;
+    #[test]
+    fn reject_invalid_instance_data() {
+        assert!(decode_models(b"KIT1").is_err());
+        let mut b = b"KIT1".to_vec();
+        b.extend_from_slice(&72u32.to_le_bytes());
+        b.extend([0; 72]);
+        assert_eq!(decode_models(&b).unwrap().len(), 1);
+        assert!(decode_models(&b[..79]).is_err());
+        let mut item = [0., 1., 0., 1., 0., 1., 1., 1.];
+        assert!(valid_item(&item, 1));
+        assert!(!valid_item(&item, 0));
+        item[0] = 0.5;
+        assert!(!valid_item(&item, 3));
+        item[0] = 0.;
+        item[6] = 0.;
+        assert!(!valid_item(&item, 1));
     }
 }

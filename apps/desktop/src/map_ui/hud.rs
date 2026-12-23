@@ -61,10 +61,20 @@ impl Game {
             format!("{:.0} FPS   {:.1} ms", 1000. / self.ms, self.ms),
             format!("GPU ≈ {mib} MiB   {w} × {h}"),
             format!("{} loaded   {} distant", self.tiles.len(), self.distant),
+            format!(
+                "{}% · {} · {} FPS target",
+                (self.scale * 100.).round(),
+                if self.settings.adaptive {
+                    format!("{:?}", self.settings.priority)
+                } else {
+                    "Manual".into()
+                },
+                self.settings.target
+            ),
             self.renderer.gpu.clone(),
         ];
         if self.settings.adaptive
-            && self.scale <= 0.46
+            && self.scale <= self.settings.priority.minimum(self.settings.scale) + 0.01
             && self.ms * self.settings.target as f32 > 1120.
         {
             rows.push("Below target at minimum resolution".into());

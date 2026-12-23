@@ -1,0 +1,113 @@
+dialog.survey-open {
+  width: min(96vw, 1160px);
+  background: #0d1c2aee;
+  max-height: 93dvh;
+}
+.survey-open > :not(#close, #photo-survey) {
+  display: none;
+}
+#photo-survey {
+  font-size: 14px;
+}
+#photo-survey .survey-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(240px, 30%);
+  gap: 16px;
+  margin: 12px 0;
+}
+#photo-survey canvas {
+  position: relative;
+  display: block;
+  height: min(56dvh, 540px);
+  border-radius: 12px;
+  border: 1px solid #ffffff24;
+  max-width: 100%;
+}
+#photo-survey :focus-visible {
+  outline: 2px solid #8cb7ff;
+  outline-offset: 2px;
+}
+#photo-survey small {
+  display: block;
+  margin-top: 5px;
+  color: #b0c6d1;
+}
+#photo-survey b {
+  color: #ffba61;
+}
+#photo-survey strong {
+  color: #8cb7ff;
+}
+#photo-survey em,
+#photo-survey a,
+#photo-survey #survey-back {
+  font-style: normal;
+  color: #71e5c8;
+}
+#photo-survey aside {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+  height: min(56dvh, 540px);
+  overflow: auto;
+}
+#photo-survey .survey-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+#photo-survey :is(select, input[type='search'], .survey-controls button, article button) {
+  border: 1px solid #ffffff2f;
+  border-radius: 8px;
+  padding: 6px 10px;
+  color: white;
+  font: inherit;
+  background: #203849;
+}
+#photo-survey input[type='search'] {
+  cursor: text;
+  min-width: 0;
+}
+#photo-survey article {
+  padding: 10px 0;
+  border-block: 1px solid #ffffff24;
+  overflow-wrap: anywhere;
+}
+#photo-survey article p {
+  margin: 3px 0;
+}
+#photo-survey article button {
+  display: block;
+  margin: 8px 0 0;
+}
+#photo-survey #survey-results {
+  overflow: auto;
+  min-height: 100px;
+}
+#survey-results button {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 6px;
+  border-radius: 6px;
+}
+#survey-results button:hover,
+#photo-survey button:hover {
+  background: #31546a;
+}
+@media (max-width: 700px) {
+  #photo-survey .survey-grid {
+    grid-template-columns: 100%;
+  }
+  #photo-survey canvas {
+    height: 32dvh;
+  }
+  #photo-survey aside {
+    height: 330px;
+  }
+  #photo-survey {
+    font-size: 13px;
+  }
+}

@@ -1,0 +1,4408 @@
+{
+  "sources": [
+    {
+      "id": 170094800,
+      "download": "https://s0.geograph.org.uk/geophotos/07/91/31/7913196_63d315d0.jpg",
+      "page": "https://www.geograph.org.uk/photo/7913196",
+      "author": "Richard Webb",
+      "title": "Central green area, King's Buildings",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "d219d8a8b37d1ba5c862da3dceb537b4cc8defe9210da68ff305cee16c167a34",
+      "camera": [
+        4240.0,
+        1909.8
+      ],
+      "subject": [
+        4250.0,
+        1950.0
+      ]
+    },
+    {
+      "id": 13866794,
+      "download": "https://s0.geograph.org.uk/geophotos/01/15/08/1150836_ee30981e.jpg",
+      "page": "https://www.geograph.org.uk/photo/1150836",
+      "author": "Kay Williams",
+      "title": "Christina Miller Teaching Laboratories, University of Edinburgh",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "ea0ba861c778fafa06847a6ad93771f23a505c508a3ad8eb0dae2ff22e33cc82",
+      "camera": [
+        4202.0,
+        1864.5
+      ],
+      "subject": [
+        4130.0,
+        1840.0
+      ]
+    },
+    {
+      "id": 161059973,
+      "download": "https://s0.geograph.org.uk/geophotos/07/43/57/7435722_24a2a81a.jpg",
+      "page": "https://www.geograph.org.uk/photo/7435722",
+      "author": "Kay Williams",
+      "title": "The Nucleus Hub at the King's Buildings campus",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "fc8081f1f3158c47b87a8436f0e6caf04731b8b98da63e5a413a01d0dfd91859",
+      "camera": [
+        4230.0,
+        1940.2
+      ],
+      "subject": [
+        4210.0,
+        1900.0
+      ]
+    },
+    {
+      "id": 161059894,
+      "download": "https://s0.geograph.org.uk/geophotos/07/43/57/7435714_902edfd0.jpg",
+      "page": "https://www.geograph.org.uk/photo/7435714",
+      "author": "Kay Williams",
+      "title": "Noreen and Kenneth Murray library at the King's Buildings campus",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "2e84015fec10b93fd99cedfd62e51d7b41524c890d0392bf58a05461dbfebf86",
+      "camera": [
+        4150.0,
+        1930.0
+      ],
+      "subject": [
+        4170.0,
+        1910.0
+      ]
+    },
+    {
+      "id": 170068803,
+      "download": "https://s0.geograph.org.uk/geophotos/07/91/11/7911195_a0fb9382.jpg",
+      "page": "https://www.geograph.org.uk/photo/7911195",
+      "author": "Richard Webb",
+      "title": "Alexander Graham Bell Building, University of Edinburgh",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "55be5989b487cae58dda11f5e5d1eec83de21dc9c130ab6f8909f3e95b0f7d4f",
+      "camera": [
+        4300.0,
+        1950.0
+      ],
+      "subject": [
+        4310.0,
+        1959.9
+      ]
+    },
+    {
+      "id": 14559715,
+      "download": "https://s0.geograph.org.uk/geophotos/01/76/20/1762018_c708ff60.jpg",
+      "page": "https://www.geograph.org.uk/photo/1762018",
+      "author": "Graeme Smith",
+      "title": "James Clerk Maxwell Building",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "4f2316527bf4e6c915e96417e3ca65ad84d1e16818712172ca10ecc99182781b",
+      "camera": [
+        4187.3,
+        1994.5
+      ],
+      "subject": [
+        4220.0,
+        2040.0
+      ]
+    },
+    {
+      "id": 166052461,
+      "download": "https://s0.geograph.org.uk/geophotos/07/72/74/7727493_549f8e0f.jpg",
+      "page": "https://www.geograph.org.uk/photo/7727493",
+      "author": "Richard Webb",
+      "title": "Ashworth Building",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "aba09a5de6721d3ad364245dcf92220c4e51765695e2a5fa1a7fd08694181671",
+      "camera": [
+        4259.0,
+        1756.2
+      ],
+      "subject": [
+        4270.0,
+        1770.0
+      ]
+    },
+    {
+      "id": 161059744,
+      "download": "https://s0.geograph.org.uk/geophotos/07/43/57/7435700_c795009c.jpg",
+      "page": "https://www.geograph.org.uk/photo/7435700",
+      "author": "Kay Williams",
+      "title": "Edinburgh: JCMB at the King's Buildings",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "54aea63ed93797cdf9128506cb013da4aac5137867bf89502e9d0f2d075216a9",
+      "camera": [
+        4160.0,
+        2010.0
+      ],
+      "subject": [
+        4200.0,
+        2000.0
+      ]
+    },
+    {
+      "id": 170068621,
+      "download": "https://s0.geograph.org.uk/geophotos/07/91/11/7911181_14287261.jpg",
+      "page": "https://www.geograph.org.uk/photo/7911181",
+      "author": "Richard Webb",
+      "title": "Engineering, King's Buildings",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "04c7d52221d960b239c42b2ad0aacf19572b838a95cbe7a6dc78dadc2f935994",
+      "camera": [
+        4361.0,
+        1949.1
+      ],
+      "subject": [
+        4350.0,
+        1940.0
+      ]
+    },
+    {
+      "id": 167261544,
+      "download": "https://s0.geograph.org.uk/geophotos/07/79/80/7798071_0a5e31e7.jpg",
+      "page": "https://www.geograph.org.uk/photo/7798071",
+      "author": "Richard Webb",
+      "title": "Sanderson Building, King's Buildings",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "97bc432f08b3e3bf8f17e9359bbe08fc7759ca1615c3908037d9cf63113f1981",
+      "camera": [
+        4400.0,
+        1830.1
+      ],
+      "subject": [
+        4370.0,
+        1880.0
+      ]
+    },
+    {
+      "id": 167261439,
+      "download": "https://s0.geograph.org.uk/geophotos/07/79/80/7798063_bdc904be.jpg",
+      "page": "https://www.geograph.org.uk/photo/7798063",
+      "author": "Richard Webb",
+      "title": "Colin Maclaunn Road, King's Buildings",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "c59a5ac686529f8c48bcd234127aaee593a71169748eb5e0541e282ae16e6253",
+      "camera": [
+        4400.0,
+        1820.2
+      ],
+      "subject": [
+        4360.0,
+        1860.0
+      ]
+    },
+    {
+      "id": 13862882,
+      "download": "https://s0.geograph.org.uk/geophotos/01/15/08/1150854_69b1962a.jpg",
+      "page": "https://www.geograph.org.uk/photo/1150854",
+      "author": "Kay Williams",
+      "title": "Grant Institute, University of Edinburgh",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "69b525976783b32c2f60b715a42324e48226da13492adf3067d8e067ed709bee",
+      "camera": [
+        4335.4,
+        1735.4
+      ],
+      "subject": [
+        4310.0,
+        1780.0
+      ]
+    },
+    {
+      "id": 161060024,
+      "download": "https://s0.geograph.org.uk/geophotos/07/43/57/7435728_68e91de7.jpg",
+      "page": "https://www.geograph.org.uk/photo/7435728",
+      "author": "Kay Williams",
+      "title": "Darwin Tower and Swann buildings at the King's Buildings campus",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "97cabfd5d8c83c993dcbc9627d25752d19efbb56309d642fa105dead8d34e9a1",
+      "camera": [
+        4400.0,
+        2000.0
+      ],
+      "subject": [
+        4370.0,
+        2030.0
+      ]
+    },
+    {
+      "id": 167261845,
+      "download": "https://s0.geograph.org.uk/geophotos/07/79/80/7798090_a25c9b05.jpg",
+      "page": "https://www.geograph.org.uk/photo/7798090",
+      "author": "Richard Webb",
+      "title": "Max Born Crescent, King's Buildings",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "ff568c1abfe6882b32413f1d75a477e1627aaebb5fb0082118c17024fbf64931",
+      "camera": [
+        4400.0,
+        2000.0
+      ],
+      "subject": [
+        4370.0,
+        2020.0
+      ]
+    },
+    {
+      "id": 166051976,
+      "download": "https://s0.geograph.org.uk/geophotos/07/72/74/7727457_31e07b45.jpg",
+      "page": "https://www.geograph.org.uk/photo/7727457",
+      "author": "Richard Webb",
+      "title": "Joseph Black Building",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "c2f7b75f7b55bcf67b96251fda4650c8df36604770d6d1350056192e40193b77",
+      "camera": [
+        4061.0,
+        1763.8
+      ],
+      "subject": [
+        4080.0,
+        1780.0
+      ]
+    },
+    {
+      "id": 170075085,
+      "download": "https://s0.geograph.org.uk/geophotos/07/91/16/7911637_a4382eea.jpg",
+      "page": "https://www.geograph.org.uk/photo/7911637",
+      "author": "Richard Webb",
+      "title": "New Engineering building, KB",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "f1907027757979f632aea08efd9cbe8ec47fdf0313d8dd8d5f2d5426c0026225",
+      "camera": [
+        4029.0,
+        1989.9
+      ],
+      "subject": [
+        4020.0,
+        1960.0
+      ]
+    },
+    {
+      "id": 161059802,
+      "download": "https://s0.geograph.org.uk/geophotos/07/43/57/7435706_0f323421.jpg",
+      "page": "https://www.geograph.org.uk/photo/7435706",
+      "author": "Kay Williams",
+      "title": "Roger Land building at the King's Buildings campus",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "3664e9f924f05155442f493a39c21aed85074345c518861bb02d0ba3f80a0866",
+      "camera": [
+        4030.0,
+        2000.2
+      ],
+      "subject": [
+        4050.0,
+        1990.0
+      ]
+    },
+    {
+      "id": 170086538,
+      "download": "https://s0.geograph.org.uk/geophotos/07/91/25/7912507_70396fd7.jpg",
+      "page": "https://www.geograph.org.uk/photo/7912507",
+      "author": "Richard Webb",
+      "title": "The Crew Building",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "8567f06a213d5520b094768ac67d97e125cb3c8f06b04df1ee3602aa832ddad3",
+      "camera": [
+        3970.0,
+        1860.0
+      ],
+      "subject": [
+        3980.0,
+        1870.0
+      ]
+    },
+    {
+      "id": 179368722,
+      "download": "https://s0.geograph.org.uk/geophotos/08/18/36/8183674_a294d373.jpg",
+      "page": "https://www.geograph.org.uk/photo/8183674",
+      "author": "Ian Dodds",
+      "title": "CH Waddington Building",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "64c7d10cd669dce627e743c83740d43e0546d3e9b14e0d4aa4274aa6458da3e1",
+      "camera": [
+        4480.0,
+        2010.1
+      ],
+      "subject": [
+        4480.0,
+        2010.0
+      ]
+    },
+    {
+      "id": 170085933,
+      "download": "https://s0.geograph.org.uk/geophotos/07/91/24/7912458_91875689.jpg",
+      "page": "https://www.geograph.org.uk/photo/7912458",
+      "author": "Richard Webb",
+      "title": "Bike racks, King's Buildings",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "59e79c3465ce2301502b1d3e4e18e771671d827126ecb7febbf429e4e146b2e2",
+      "camera": [
+        3920.0,
+        1920.0
+      ],
+      "subject": [
+        3930.0,
+        1910.0
+      ]
+    },
+    {
+      "id": 167269344,
+      "download": "https://s0.geograph.org.uk/geophotos/07/79/86/7798682_41d59247.jpg",
+      "page": "https://www.geograph.org.uk/photo/7798682",
+      "author": "Richard Webb",
+      "title": "Gordon Terrace",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "cbea383ac821cc42f2010ba5753cb0700727126b47dfdefac52aa17c09c78e26",
+      "camera": [
+        4640.0,
+        1928.0
+      ],
+      "subject": [
+        4630.0,
+        1970.0
+      ]
+    },
+    {
+      "id": 167269198,
+      "download": "https://s0.geograph.org.uk/geophotos/07/79/86/7798666_122d91ca.jpg",
+      "page": "https://www.geograph.org.uk/photo/7798666",
+      "author": "Richard Webb",
+      "title": "Gordon Terrace",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "13fea4ce3acd9ae7e235bc6dbf353c067d1bbc3885026fb79071d4219e5a494a",
+      "camera": [
+        4643.0,
+        1882.8
+      ],
+      "subject": [
+        4630.0,
+        1920.1
+      ]
+    },
+    {
+      "id": 167269085,
+      "download": "https://s0.geograph.org.uk/geophotos/07/79/86/7798654_8b58bdbd.jpg",
+      "page": "https://www.geograph.org.uk/photo/7798654",
+      "author": "Richard Webb",
+      "title": "Gordon Terrace",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "e405e32d84bdbe05f6c23750cb64312f57df0456b14a18a9f67b15d65c2e7b50",
+      "camera": [
+        4642.0,
+        1801.0
+      ],
+      "subject": [
+        4630.0,
+        1780.0
+      ]
+    },
+    {
+      "id": 160797643,
+      "download": "https://s0.geograph.org.uk/geophotos/07/41/39/7413995_a632abf4.jpg",
+      "page": "https://www.geograph.org.uk/photo/7413995",
+      "author": "Richard Webb",
+      "title": "Kirkhill Terrace",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "055c8ff044de2dacc11bc00b3eb034ca8601ed66e0a1136571eb76e4b17f183e",
+      "camera": [
+        4990.0,
+        540.2
+      ],
+      "subject": [
+        4950.0,
+        500.0
+      ]
+    },
+    {
+      "id": 112992787,
+      "download": "https://s0.geograph.org.uk/geophotos/02/81/19/2811910_a677f8eb.jpg",
+      "page": "https://www.geograph.org.uk/photo/2811910",
+      "author": "kim traynor",
+      "title": "Victorian villa in the Grange",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "936c106abf52d79b9e9309d02887b9824a58852331af3ab143da209895f4453a",
+      "camera": [
+        3660.0,
+        849.9
+      ],
+      "subject": [
+        3610.0,
+        830.0
+      ]
+    },
+    {
+      "id": 161758766,
+      "download": "https://s0.geograph.org.uk/geophotos/07/45/92/7459286_6dfce3bf.jpg",
+      "page": "https://www.geograph.org.uk/photo/7459286",
+      "author": "don cload",
+      "title": "Mayfield Terrace",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "f5efe78b9aff74de6490086b45f184065ab84c3c26d5541ce7197bf323c9121a",
+      "camera": [
+        4220.0,
+        610.0
+      ],
+      "subject": [
+        4260.0,
+        590.1
+      ]
+    },
+    {
+      "id": 167269275,
+      "download": "https://s0.geograph.org.uk/geophotos/07/79/86/7798674_bb9cd536.jpg",
+      "page": "https://www.geograph.org.uk/photo/7798674",
+      "author": "Richard Webb",
+      "title": "Blackbarony Road",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "85a3f81f5e66792326685899392eb29557289de8a23d78522ba783b58c30dcc1",
+      "camera": [
+        4588.0,
+        1927.9
+      ],
+      "subject": [
+        4550.0,
+        1950.0
+      ]
+    },
+    {
+      "id": 167267942,
+      "download": "https://s0.geograph.org.uk/geophotos/07/79/85/7798552_6b70947b.jpg",
+      "page": "https://www.geograph.org.uk/photo/7798552",
+      "author": "Richard Webb",
+      "title": "Ross Road",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "a56283c842e434a380ab2c11beb8f884d26272d4bd753d063d7aba542193041b",
+      "camera": [
+        4630.0,
+        1795.9
+      ],
+      "subject": [
+        4610.0,
+        1810.0
+      ]
+    },
+    {
+      "id": 160960326,
+      "download": "https://s0.geograph.org.uk/geophotos/07/42/65/7426565_9f4790a9.jpg",
+      "page": "https://www.geograph.org.uk/photo/7426565",
+      "author": "Richard Webb",
+      "title": "Liberton Road, Liberton Dams",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "d0e35e357521fab5b9d05824a59a4fe08aa78cffda7ea8a28deca25633c6c212",
+      "camera": [
+        4650.0,
+        2070.0
+      ],
+      "subject": [
+        4640.0,
+        2040.0
+      ]
+    },
+    {
+      "id": 175827476,
+      "download": "https://s0.geograph.org.uk/geophotos/07/34/09/7340978_9618467c.jpg",
+      "page": "https://www.geograph.org.uk/photo/7340978",
+      "author": "Andrew Abbott",
+      "title": "Liberton Road, Nether Liberton",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "5dc5685b827d9ca74ce2c496daea3e315d6d62b9089712f4127dd08c9511b147",
+      "camera": [
+        4697.0,
+        1579.9
+      ],
+      "subject": [
+        4690.0,
+        1620.1
+      ]
+    },
+    {
+      "id": 170066316,
+      "download": "https://s0.geograph.org.uk/geophotos/07/91/10/7911013_e3475813.jpg",
+      "page": "https://www.geograph.org.uk/photo/7911013",
+      "author": "Richard Webb",
+      "title": "Gilmerton Road",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "306bfda381991f4764ec06bf5118505884ae4aff0fe82d4122c02cb17d505d63",
+      "camera": [
+        4820.0,
+        1880.0
+      ],
+      "subject": [
+        4810.0,
+        1870.0
+      ]
+    },
+    {
+      "id": 153139376,
+      "download": "https://s0.geograph.org.uk/geophotos/06/75/85/6758591_549ea806.jpg",
+      "page": "https://www.geograph.org.uk/photo/6758591",
+      "author": "Richard Webb",
+      "title": "Bike lanes, Gilmerton Road",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "d3f75c99f1ad2a81e87e5b94d85fb41ac3cd82856fbd65de2074ddd4529f689d",
+      "camera": [
+        5150.0,
+        2230.0
+      ],
+      "subject": [
+        5170.0,
+        2239.9
+      ]
+    },
+    {
+      "id": 129257648,
+      "download": "https://s0.geograph.org.uk/geophotos/04/48/37/4483709_4731fc39.jpg",
+      "page": "https://www.geograph.org.uk/photo/4483709",
+      "author": "JThomas",
+      "title": "Road in Inch Park",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "e8e360791a499c1ad40b3916e2af991bd25b4d8c89e03263a99d844f6d8be0dc",
+      "camera": [
+        5385.0,
+        1517.0
+      ],
+      "subject": [
+        5370.0,
+        1529.9
+      ]
+    },
+    {
+      "id": 153715487,
+      "download": "https://s0.geograph.org.uk/geophotos/06/82/33/6823361_6a0fda17.jpg",
+      "page": "https://www.geograph.org.uk/photo/6823361",
+      "author": "Richard Webb",
+      "title": "Dalrymple Crescent",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "ac5b88312fcea9e7ad8c7e029c3e6d380fe829649cc67a6a98a49733fbe8d0f0",
+      "camera": [
+        3770.0,
+        690.2
+      ],
+      "subject": [
+        3780.0,
+        680.0
+      ]
+    },
+    {
+      "id": 153715529,
+      "download": "https://s0.geograph.org.uk/geophotos/06/82/33/6823369_b5ae902c.jpg",
+      "page": "https://www.geograph.org.uk/photo/6823369",
+      "author": "Richard Webb",
+      "title": "Dick Place",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "aec17fc07c0ec4abadf9dd9f72e777ee634c36265f1505d484cf26c3e415c3c3",
+      "camera": [
+        3800.0,
+        580.1
+      ],
+      "subject": [
+        3760.0,
+        590.0
+      ]
+    },
+    {
+      "id": 102690445,
+      "download": "https://s0.geograph.org.uk/geophotos/01/84/81/1848118_29a5e452.jpg",
+      "page": "https://www.geograph.org.uk/photo/1848118",
+      "author": "kim traynor",
+      "title": "Pitsligo Road",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "6472a12c42ba7019b5b1440548cc86d75a9d16378fb5fcb144c9f6372405cb21",
+      "camera": [
+        2150.0,
+        859.9
+      ],
+      "subject": [
+        2150.0,
+        890.0
+      ]
+    },
+    {
+      "id": 177904052,
+      "download": "https://s0.geograph.org.uk/geophotos/08/16/44/8164425_637fb20b.jpg",
+      "page": "https://www.geograph.org.uk/photo/8164425",
+      "author": "Richard Webb",
+      "title": "Morningside Road",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "bed27dfa81b673fd21b7e5b7d2bdf5eee50b71dd704421027ca17d2e697dd133",
+      "camera": [
+        2025.0,
+        1261.9
+      ],
+      "subject": [
+        2010.0,
+        1270.0
+      ]
+    },
+    {
+      "id": 164467351,
+      "download": "https://s0.geograph.org.uk/geophotos/07/61/81/7618148_4db240f7.jpg",
+      "page": "https://www.geograph.org.uk/photo/7618148",
+      "author": "Richard Webb",
+      "title": "Braid Avenue",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "7decc551e515625a888875e930842ddcc090037bd2dd9b2c1ed326ec93febb87",
+      "camera": [
+        2352.0,
+        2008.9
+      ],
+      "subject": [
+        2350.0,
+        1970.0
+      ]
+    },
+    {
+      "id": 153617640,
+      "download": "https://s0.geograph.org.uk/geophotos/06/81/69/6816922_a9bab393.jpg",
+      "page": "https://www.geograph.org.uk/photo/6816922",
+      "author": "Richard Webb",
+      "title": "Monkwood Court, Kilgraston Road",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "d3645534b16fbed0ad4a58d3358c01f400c21953dfaa6437bb44617d8f145d14",
+      "camera": [
+        3070.0,
+        850.0
+      ],
+      "subject": [
+        3070.0,
+        890.0
+      ]
+    },
+    {
+      "id": 151248836,
+      "download": "https://s0.geograph.org.uk/geophotos/06/55/90/6559052_c714b483.jpg",
+      "page": "https://www.geograph.org.uk/photo/6559052",
+      "author": "Richard Webb",
+      "title": "Marchmont Street",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "77546120ac3eccf6a0d207b449c78b8525d0817c17bb45306d4aedb1bc60b401",
+      "camera": [
+        2976.0,
+        353.0
+      ],
+      "subject": [
+        2980.0,
+        320.0
+      ]
+    },
+    {
+      "id": 119558602,
+      "download": "https://s0.geograph.org.uk/geophotos/03/59/77/3597704_2d894d7e.jpg",
+      "page": "https://www.geograph.org.uk/photo/3597704",
+      "author": "Jim Barton",
+      "title": "Greenhill Gardens, Edinburgh",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "b676212f3f37109d6bad3a8a9ac2de5d5c9d5770b570d29d1d00dd5342bd7f70",
+      "camera": [
+        2280.0,
+        539.8
+      ],
+      "subject": [
+        2280.0,
+        630.0
+      ]
+    },
+    {
+      "id": 153334697,
+      "download": "https://s0.geograph.org.uk/geophotos/06/78/49/6784986_cf8d3242.jpg",
+      "page": "https://www.geograph.org.uk/photo/6784986",
+      "author": "Richard Webb",
+      "title": "Bruntsfield Place",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "91c05241a3af6939c26146bbd3239115e31c83f493fa1953fadf38dbfed08307",
+      "camera": [
+        2050.0,
+        390.1
+      ],
+      "subject": [
+        2090.0,
+        390.0
+      ]
+    },
+    {
+      "id": 153730104,
+      "download": "https://s0.geograph.org.uk/geophotos/06/82/71/6827134_23e9cd6f.jpg",
+      "page": "https://www.geograph.org.uk/photo/6827134",
+      "author": "Richard Webb",
+      "title": "Cumin Place",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "67310ba8145c55d400f5540345e0f3dd65b90af5e7fae828868542b68455d267",
+      "camera": [
+        3590.0,
+        600.0
+      ],
+      "subject": [
+        3580.0,
+        580.0
+      ]
+    },
+    {
+      "id": 153715361,
+      "download": "https://s0.geograph.org.uk/geophotos/06/82/33/6823341_4e86f361.jpg",
+      "page": "https://www.geograph.org.uk/photo/6823341",
+      "author": "Richard Webb",
+      "title": "Mansionhouse Road",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "3376c132a042bcbdb4199ac2e5c3cc82bc2f818564efff6fb95306e9a3d60da5",
+      "camera": [
+        3360.0,
+        590.0
+      ],
+      "subject": [
+        3330.0,
+        580.0
+      ]
+    },
+    {
+      "id": 152923861,
+      "download": "https://s0.geograph.org.uk/geophotos/06/74/44/6744461_cfed923c.jpg",
+      "page": "https://www.geograph.org.uk/photo/6744461",
+      "author": "Richard Webb",
+      "title": "Grange Road",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "25f689ecb8ab8d714767a783c0304f9b61d14acf50b44470d48186111492e3c1",
+      "camera": [
+        3456.0,
+        431.3
+      ],
+      "subject": [
+        3490.0,
+        419.9
+      ]
+    },
+    {
+      "id": 153295578,
+      "download": "https://s0.geograph.org.uk/geophotos/06/77/92/6779284_28b6ddef.jpg",
+      "page": "https://www.geograph.org.uk/photo/6779284",
+      "author": "Richard Webb",
+      "title": "Melville Drive, The Meadows",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "d162bd75dfee161226708a28b5e43ae2bc197955b5385f8bd8db6ba0bed5e60d",
+      "camera": [
+        3550.0,
+        10.1
+      ],
+      "subject": [
+        3580.0,
+        0.0
+      ]
+    },
+    {
+      "id": 148055842,
+      "download": "https://s0.geograph.org.uk/geophotos/06/28/83/6288371_7d050d49.jpg",
+      "page": "https://www.geograph.org.uk/photo/6288371",
+      "author": "Richard Webb",
+      "title": "Path, The Meadows",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "96bf626be92486839bbee8c7b1a4fa15ed3ff08d1d3b816198f3b00d15fcfd03",
+      "camera": [
+        3610.0,
+        10.0
+      ],
+      "subject": [
+        3630.0,
+        -0.0
+      ]
+    },
+    {
+      "id": 153855427,
+      "download": "https://s0.geograph.org.uk/geophotos/06/84/72/6847283_e3bc7ed6.jpg",
+      "page": "https://www.geograph.org.uk/photo/6847283",
+      "author": "Richard Webb",
+      "title": "Royal Commonwealth Pool",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "609e739565c5633e73de26580c5a681a376f95932fdc7dc66a9f820ea0cc0931",
+      "camera": [
+        4270.0,
+        180.1
+      ],
+      "subject": [
+        4290.0,
+        140.0
+      ]
+    },
+    {
+      "id": 133742924,
+      "download": "https://s0.geograph.org.uk/geophotos/05/02/45/5024535_b72110d4.jpg",
+      "page": "https://www.geograph.org.uk/photo/5024535",
+      "author": "Mat Fascione",
+      "title": "Duddingston Low Road and the Salisbury Crags",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "4054268da1a1a983cebaf80317b3ca35ee0e5314afcad49936f3ff4c4444355a",
+      "camera": [
+        4640.0,
+        -50.0
+      ],
+      "subject": [
+        4640.0,
+        -50.0
+      ]
+    },
+    {
+      "id": 114674488,
+      "download": "https://s0.geograph.org.uk/geophotos/03/12/96/3129683_d4d3f3c8.jpg",
+      "page": "https://www.geograph.org.uk/photo/3129683",
+      "author": "David Smith",
+      "title": "Footpath outside Pollock Halls",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "1edccfd96f53794ace0d4412679639ca25037308705fecd9efdac8dabf57ab7a",
+      "camera": [
+        4550.0,
+        -99.8
+      ],
+      "subject": [
+        4570.0,
+        -90.0
+      ]
+    },
+    {
+      "id": 163789420,
+      "download": "https://s0.geograph.org.uk/geophotos/07/55/23/7552390_8d162648.jpg",
+      "page": "https://www.geograph.org.uk/photo/7552390",
+      "author": "Richard Webb",
+      "title": "Chalmers Crescent",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "6d5eb4e5ff8ad0104ce93f768f1052586ed38e45e8ee27b36f115d08913e4ac2",
+      "camera": [
+        3174.0,
+        202.1
+      ],
+      "subject": [
+        3140.0,
+        200.0
+      ]
+    },
+    {
+      "id": 122267227,
+      "download": "https://s0.geograph.org.uk/geophotos/03/72/19/3721976_f921698a.jpg",
+      "page": "https://www.geograph.org.uk/photo/3721976",
+      "author": "kim traynor",
+      "title": "Middle Meadow Walk",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "782002166a6259a23450b6efa105e3bfaacd0532c2a491573ed62a0f31167c2b",
+      "camera": [
+        3170.0,
+        -310.1
+      ],
+      "subject": [
+        3180.0,
+        -300.0
+      ]
+    },
+    {
+      "id": 132247982,
+      "download": "https://s0.geograph.org.uk/geophotos/04/81/42/4814297_1e52c42b.jpg",
+      "page": "https://www.geograph.org.uk/photo/4814297",
+      "author": "Richard Webb",
+      "title": "New flats, Quartermile",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "0d44f0b599f1b8cf21c6f46dbb780f5f7502ecabac2dd410e32e89e91c2ddb9a",
+      "camera": [
+        2950.0,
+        -329.9
+      ],
+      "subject": [
+        2950.0,
+        -370.0
+      ]
+    },
+    {
+      "id": 153301954,
+      "download": "https://s0.geograph.org.uk/geophotos/06/78/06/6780601_25c6876d.jpg",
+      "page": "https://www.geograph.org.uk/photo/6780601",
+      "author": "Richard Webb",
+      "title": "Bruntsfield Links",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "ceb04406d8d8221e32a3cdedfde93b3d0997ce077522ede7ca57db209e63b44a",
+      "camera": [
+        2740.0,
+        -70.0
+      ],
+      "subject": [
+        2720.0,
+        -70.0
+      ]
+    },
+    {
+      "id": 153296249,
+      "download": "https://s0.geograph.org.uk/geophotos/06/77/94/6779412_9ecf4778.jpg",
+      "page": "https://www.geograph.org.uk/photo/6779412",
+      "author": "Richard Webb",
+      "title": "Perimeter trees, The Meadows",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "dd98d2b9c3776f1617d4c73d30b8fc7aef2ad935d91dadcadd90b7f8f696d238",
+      "camera": [
+        2830.0,
+        -270.0
+      ],
+      "subject": [
+        2810.0,
+        -270.0
+      ]
+    },
+    {
+      "id": 151335738,
+      "download": "https://s0.geograph.org.uk/geophotos/06/57/41/6574185_3da2805d.jpg",
+      "page": "https://www.geograph.org.uk/photo/6574185",
+      "author": "Richard Webb",
+      "title": "North Meadow Walk",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "c611c9b0de7f50c04ea54fc4c6cbd4f5570042bb8a7e11223252985222ad23af",
+      "camera": [
+        3261.0,
+        -283.0
+      ],
+      "subject": [
+        3270.0,
+        -280.1
+      ]
+    },
+    {
+      "id": 107373653,
+      "download": "https://s0.geograph.org.uk/geophotos/02/30/54/2305499_4a521529.jpg",
+      "page": "https://www.geograph.org.uk/photo/2305499",
+      "author": "N Chadwick",
+      "title": "University of Edinburgh - George Square",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "f399e5785b178f38437947d8a31599b4baf6d53c2d916dd2866ec0e01f2dc657",
+      "camera": [
+        3410.0,
+        -390.0
+      ],
+      "subject": [
+        3370.0,
+        -360.0
+      ]
+    },
+    {
+      "id": 14558801,
+      "download": "https://s0.geograph.org.uk/geophotos/01/76/20/1762015_682c58a0.jpg",
+      "page": "https://www.geograph.org.uk/photo/1762015",
+      "author": "Graeme Smith",
+      "title": "Gardens in George Square",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "0bc6b8a0fb88bd21c31d1e9b21a55796685af217c3326e2880aff4465e4e07bc",
+      "camera": [
+        3435.3,
+        -445.2
+      ],
+      "subject": [
+        3360.0,
+        -430.0
+      ]
+    },
+    {
+      "id": 14261306,
+      "download": "https://s0.geograph.org.uk/geophotos/01/51/79/1517987_46a0b873.jpg",
+      "page": "https://www.geograph.org.uk/photo/1517987",
+      "author": "kim traynor",
+      "title": "House, St. Leonard's Lane",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "b35722253144fa0b076ade1b8dd15cb39244cda5aa326c0a79acc9333973d871",
+      "camera": [
+        4034.0,
+        -384.9
+      ],
+      "subject": [
+        4040.0,
+        -420.0
+      ]
+    },
+    {
+      "id": 117801613,
+      "download": "https://s0.geograph.org.uk/geophotos/03/50/00/3500077_4d379daa.jpg",
+      "page": "https://www.geograph.org.uk/photo/3500077",
+      "author": "Richard Webb",
+      "title": "St Leonard's Street",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "92e52d5858f55cb40f9609d11a4d6d7d56448ba412f3839e1199d3c8c140f607",
+      "camera": [
+        3840.0,
+        -479.9
+      ],
+      "subject": [
+        3870.0,
+        -430.0
+      ]
+    },
+    {
+      "id": 167261754,
+      "download": "https://s0.geograph.org.uk/geophotos/07/79/80/7798083_ec4da0f2.jpg",
+      "page": "https://www.geograph.org.uk/photo/7798083",
+      "author": "Richard Webb",
+      "title": "Darwin Tower",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "68444a707eeb1fcb67b5411a70af9cc14bdee157ef138458a0729be710862451",
+      "camera": [
+        4402.0,
+        2001.9
+      ],
+      "subject": [
+        4410.0,
+        2050.0
+      ]
+    },
+    {
+      "id": 167261942,
+      "download": "https://s0.geograph.org.uk/geophotos/07/79/80/7798097_9935e3d9.jpg",
+      "page": "https://www.geograph.org.uk/photo/7798097",
+      "author": "Richard Webb",
+      "title": "Darwin Tower and Swann buildings",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "e0e31167039b31b65a5a9b82319938c3bf523b2f3045940b9b1cc32d38a8c02a",
+      "camera": [
+        4339.9,
+        2090.2
+      ],
+      "subject": [
+        4400.0,
+        2070.0
+      ]
+    },
+    {
+      "id": 151070820,
+      "download": "https://s0.geograph.org.uk/geophotos/06/52/81/6528193_62a6be7c.jpg",
+      "page": "https://www.geograph.org.uk/photo/6528193",
+      "author": "Richard Webb",
+      "title": "Cameron Toll Shopping Centre",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "11a760b4afe212cd09bfd83ac076b3a8b1b359392e04a5c912a87f9bd969a18e",
+      "camera": [
+        4939.0,
+        1608.0
+      ],
+      "subject": [
+        4890.0,
+        1570.0
+      ]
+    },
+    {
+      "id": 159568250,
+      "download": "https://s0.geograph.org.uk/geophotos/07/37/05/7370554_427f07a7.jpg",
+      "page": "https://www.geograph.org.uk/photo/7370554",
+      "author": "Richard Webb",
+      "title": "Cameron Toll shopping centre",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "e7bd29e0135b988059aaabc98848ad6871173eea25ff0a52148ee2259833c729",
+      "camera": [
+        4830.0,
+        1379.9
+      ],
+      "subject": [
+        4880.0,
+        1360.0
+      ]
+    },
+    {
+      "id": 153150787,
+      "download": "https://s0.geograph.org.uk/geophotos/06/75/96/6759603_e367e5d3.jpg",
+      "page": "https://www.geograph.org.uk/photo/6759603",
+      "author": "Richard Webb",
+      "title": "The new bit, Cameron Toll roundabout",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "123d626edf97d8955edc0c06e84713604b3f52157f4c8c4cc983b1140f605d0f",
+      "camera": [
+        5050.0,
+        1309.8
+      ],
+      "subject": [
+        4990.0,
+        1290.0
+      ]
+    },
+    {
+      "id": 110063547,
+      "download": "https://s0.geograph.org.uk/geophotos/02/62/63/2626335_e38dddba.jpg",
+      "page": "https://www.geograph.org.uk/photo/2626335",
+      "author": "kim traynor",
+      "title": "Old Dalkeith Road from the Cameron Toll roundabout",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "487a585a98dc62c096226a226bd7bb8e350bf412c9f18d7695ff24b9efb24851",
+      "camera": [
+        5060.0,
+        1280.0
+      ],
+      "subject": [
+        5140.0,
+        1310.0
+      ]
+    },
+    {
+      "id": 164075217,
+      "download": "https://s0.geograph.org.uk/geophotos/07/57/64/7576489_4f5ddb2c.jpg",
+      "page": "https://www.geograph.org.uk/photo/7576489",
+      "author": "Richard Webb",
+      "title": "Cameron Toll Gardens",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "b084f5fcc9995c4c8d6ebf2e6575f1a7846ebb576f988b281bc26f28272a652f",
+      "camera": [
+        5256.0,
+        1292.0
+      ],
+      "subject": [
+        5260.0,
+        1280.0
+      ]
+    },
+    {
+      "id": 114100166,
+      "download": "https://s0.geograph.org.uk/geophotos/03/02/00/3020036_b3f7311f.jpg",
+      "page": "https://www.geograph.org.uk/photo/3020036",
+      "author": "Callum Black",
+      "title": "Cameron Toll",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "f438a09300d37b92c4da59bd67a99e63e291cd6e1b65580d3d21d496530b5dc4",
+      "camera": [
+        5080.0,
+        1180.0
+      ],
+      "subject": [
+        5040.0,
+        1220.0
+      ]
+    },
+    {
+      "id": 130310169,
+      "download": "https://s0.geograph.org.uk/geophotos/04/59/34/4593484_87e29256.jpg",
+      "page": "https://www.geograph.org.uk/photo/4593484",
+      "author": "PAUL FARMER",
+      "title": "Dalkeith Road looking toward Cameron Toll",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "d27a61f4bed6baf3777301b1e6ca8557a5d8b4157222125df102affd498fc9b6",
+      "camera": [
+        4970.0,
+        1099.8
+      ],
+      "subject": [
+        5000.0,
+        1159.9
+      ]
+    },
+    {
+      "id": 106587095,
+      "download": "https://s0.geograph.org.uk/geophotos/02/16/86/2168604_d0508105.jpg",
+      "page": "https://www.geograph.org.uk/photo/2168604",
+      "author": "kim traynor",
+      "title": "St. Leonard's House, Dalkeith Road",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "ff5f6288ae9d3516fc43c4491c6c83e64b08a9224c0a8166fb28440cfb8b1f1e",
+      "camera": [
+        4480.0,
+        140.0
+      ],
+      "subject": [
+        4510.0,
+        130.0
+      ]
+    },
+    {
+      "id": 136182900,
+      "download": "https://s0.geograph.org.uk/geophotos/05/28/35/5283505_0a30ff08.jpg",
+      "page": "https://www.geograph.org.uk/photo/5283505",
+      "author": "M J Richardson",
+      "title": "The Royal Commonwealth Pool",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "2651dbea6b517692743b71d335cb21446e872e7c2efc3765b5ea90a98dd0cac2",
+      "camera": [
+        4290.0,
+        180.1
+      ],
+      "subject": [
+        4320.0,
+        140.0
+      ]
+    },
+    {
+      "id": 136184021,
+      "download": "https://s0.geograph.org.uk/geophotos/05/28/37/5283780_dacd9181.jpg",
+      "page": "https://www.geograph.org.uk/photo/5283780",
+      "author": "M J Richardson",
+      "title": "The Royal Commonwealth Pool",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "8a7ad6a2bc258f86c8480393ad21edfab2348e91a2de1e75c36bcc2c69bfac31",
+      "camera": [
+        4260.0,
+        119.9
+      ],
+      "subject": [
+        4310.0,
+        140.0
+      ]
+    },
+    {
+      "id": 136182915,
+      "download": "https://s0.geograph.org.uk/geophotos/05/28/35/5283509_e05cbf83.jpg",
+      "page": "https://www.geograph.org.uk/photo/5283509",
+      "author": "M J Richardson",
+      "title": "The Royal Commonwealth Pool",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "b5c8781c024bb7c84a1d7ee511d61ce28fd24dc805c68f59165a64cd3d7d6cfb",
+      "camera": [
+        4250.0,
+        150.1
+      ],
+      "subject": [
+        4280.0,
+        120.1
+      ]
+    },
+    {
+      "id": 162653592,
+      "download": "https://s0.geograph.org.uk/geophotos/07/47/89/7478952_ab1eb592.jpg",
+      "page": "https://www.geograph.org.uk/photo/7478952",
+      "author": "Richard Webb",
+      "title": "Middle Meadow Walk",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "7393fc80867c9342a49b5e1c0ecc52f71c7465f66d23667847b71a6cacc31164",
+      "camera": [
+        3160.0,
+        -49.9
+      ],
+      "subject": [
+        3160.0,
+        -90.0
+      ]
+    },
+    {
+      "id": 156661466,
+      "download": "https://s0.geograph.org.uk/geophotos/07/08/78/7087863_e84fd5d3.jpg",
+      "page": "https://www.geograph.org.uk/photo/7087863",
+      "author": "Richard Webb",
+      "title": "Middle Meadow Walk",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "cdd2e4bc910a697613a0b27e9b478c29a002ab3bc7842de17249b3fba7cf58d9",
+      "camera": [
+        3170.0,
+        -80.1
+      ],
+      "subject": [
+        3170.0,
+        -110.0
+      ]
+    },
+    {
+      "id": 154316873,
+      "download": "https://s0.geograph.org.uk/geophotos/06/89/22/6892248_e99cdbbb.jpg",
+      "page": "https://www.geograph.org.uk/photo/6892248",
+      "author": "Richard Webb",
+      "title": "Middle Meadow Walk, Spring",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "98099e8c22ce2a4e645b88b13fa5d2d06f076b40f86ef7b27f1abaffa5b13b8a",
+      "camera": [
+        3170.0,
+        -210.1
+      ],
+      "subject": [
+        3170.0,
+        -240.0
+      ]
+    },
+    {
+      "id": 122267095,
+      "download": "https://s0.geograph.org.uk/geophotos/03/72/19/3721969_a29cd381.jpg",
+      "page": "https://www.geograph.org.uk/photo/3721969",
+      "author": "kim traynor",
+      "title": "Middle Meadow Walk",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "77658d3a2874205696e181b6d75bc8681a60bb30af8897b46661ad7ec3ae8181",
+      "camera": [
+        3180.0,
+        -320.2
+      ],
+      "subject": [
+        3180.0,
+        -300.0
+      ]
+    },
+    {
+      "id": 151335670,
+      "download": "https://s0.geograph.org.uk/geophotos/06/57/41/6574167_60f227b8.jpg",
+      "page": "https://www.geograph.org.uk/photo/6574167",
+      "author": "Richard Webb",
+      "title": "North Meadow Walk",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "194169957880a14b0552afa5648410eab745a6ac154ab7c02b4018bb62b4fff3",
+      "camera": [
+        3408.0,
+        -255.8
+      ],
+      "subject": [
+        3420.0,
+        -250.0
+      ]
+    },
+    {
+      "id": 148073994,
+      "download": "https://s0.geograph.org.uk/geophotos/06/29/31/6293106_608bc5de.jpg",
+      "page": "https://www.geograph.org.uk/photo/6293106",
+      "author": "Richard Webb",
+      "title": "Calton Terrace Lane",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "ddcfa501dbc1e256148b2994d0786b47da091d59bb0b8142d9680613b69f31f9",
+      "camera": [
+        4220.0,
+        -1799.9
+      ],
+      "subject": [
+        4240.0,
+        -1780.0
+      ]
+    },
+    {
+      "id": 148060612,
+      "download": "https://s0.geograph.org.uk/geophotos/06/29/03/6290320_dac4bfbb.jpg",
+      "page": "https://www.geograph.org.uk/photo/6290320",
+      "author": "Richard Webb",
+      "title": "Cairncross House, Union Street",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "b94ee4453265c05a1b17353ce43972424634caa7a4b4d2493c1a833918accc5c",
+      "camera": [
+        3510.0,
+        -2050.0
+      ],
+      "subject": [
+        3510.0,
+        -2080.0
+      ]
+    },
+    {
+      "id": 175315715,
+      "download": "https://s0.geograph.org.uk/geophotos/03/31/67/3316714_47345c31.jpg",
+      "page": "https://www.geograph.org.uk/photo/3316714",
+      "author": "Barbara Carr",
+      "title": "The Steel House, Hart Street",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "225520b9fe0fcce8d5c0902ce3aa340ba35d56b8c70f7018f8a3b88df97aca60",
+      "camera": [
+        3420.0,
+        -2050.0
+      ],
+      "subject": [
+        3420.0,
+        -2050.0
+      ]
+    },
+    {
+      "id": 110042590,
+      "download": "https://s0.geograph.org.uk/geophotos/02/62/33/2623357_913dae98.jpg",
+      "page": "https://www.geograph.org.uk/photo/2623357",
+      "author": "kim traynor",
+      "title": "Customs House, Commercial Street",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "178fd600d88f6e96d8f59c19a55ee1430a285031ae6e22baba3bab8b46180304",
+      "camera": [
+        4540.0,
+        -4050.2
+      ],
+      "subject": [
+        4530.0,
+        -4070.0
+      ]
+    },
+    {
+      "id": 156379386,
+      "download": "https://s0.geograph.org.uk/geophotos/07/04/69/7046996_5fb7e770.jpg",
+      "page": "https://www.geograph.org.uk/photo/7046996",
+      "author": "Richard Webb",
+      "title": "Portobello Promenade",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "b52e33a476d4f50a34830d49e69063f97d2fd091fd1151f717a89f0d1fcbe340",
+      "camera": [
+        8089.0,
+        -1730.9
+      ],
+      "subject": [
+        8110.0,
+        -1710.0
+      ]
+    },
+    {
+      "id": 128674417,
+      "download": "https://s0.geograph.org.uk/geophotos/04/41/47/4414782_a1b4156e.jpg",
+      "page": "https://www.geograph.org.uk/photo/4414782",
+      "author": "M J Richardson",
+      "title": "Public Conveniences on Portobello Promenade",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "d852f26e6db644085030cc17e1785ae03932fe9d5229a17c345de2eb02c5523e",
+      "camera": [
+        8050.0,
+        -1750.2
+      ],
+      "subject": [
+        8020.0,
+        -1740.0
+      ]
+    },
+    {
+      "id": 161122697,
+      "download": "https://s0.geograph.org.uk/geophotos/07/44/18/7441817_4206b6cf.jpg",
+      "page": "https://www.geograph.org.uk/photo/7441817",
+      "author": "Richard Webb",
+      "title": "Figgate Lane, Portobello",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "a9c1ddcf0b1c164365c06796703619ee92ae0d7c03ec467b82b568d42d6d9b3d",
+      "camera": [
+        8070.0,
+        -1690.2
+      ],
+      "subject": [
+        8080.0,
+        -1690.0
+      ]
+    },
+    {
+      "id": 103161215,
+      "download": "https://s0.geograph.org.uk/geophotos/01/85/91/1859105_6a8c9b56.jpg",
+      "page": "https://www.geograph.org.uk/photo/1859105",
+      "author": "kim traynor",
+      "title": "Dalry House entrance, Orwell Place",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "f0181d3a3d6017668acee26d1b56b8dcbec7fe42c5ab6bff77c993d5158ef72d",
+      "camera": [
+        1510.0,
+        -429.9
+      ],
+      "subject": [
+        1520.0,
+        -440.0
+      ]
+    },
+    {
+      "id": 103161188,
+      "download": "https://s0.geograph.org.uk/geophotos/01/85/90/1859096_ba500d86.jpg",
+      "page": "https://www.geograph.org.uk/photo/1859096",
+      "author": "kim traynor",
+      "title": "Dalry House, Orwell Place",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "912bf51195522e03c25900ad45b81ddc23ab0061ce05fdfe4192247e7ceb2fd9",
+      "camera": [
+        1510.0,
+        -429.9
+      ],
+      "subject": [
+        1530.0,
+        -440.0
+      ]
+    },
+    {
+      "id": 115641701,
+      "download": "https://s0.geograph.org.uk/geophotos/03/24/15/3241523_648bd959.jpg",
+      "page": "https://www.geograph.org.uk/photo/3241523",
+      "author": "Anne Burgess",
+      "title": "99 Haymarket Terrace",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "cb17ba8ef2140b8e1934e2a168d9dd85efd2bc3b70985b43b344bc1d6291d495",
+      "camera": [
+        1140.0,
+        -710.2
+      ],
+      "subject": [
+        1160.0,
+        -670.0
+      ]
+    },
+    {
+      "id": 108304568,
+      "download": "https://s0.geograph.org.uk/geophotos/02/46/41/2464152_43309602.jpg",
+      "page": "https://www.geograph.org.uk/photo/2464152",
+      "author": "Alex McGregor",
+      "title": "New housing, Clermiston, Edinburgh",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "90a4053c3cc5ab9197060c56d57481f76bec6c27a5be29a7d93ea5fd1ba5172a",
+      "camera": [
+        -2580.0,
+        -1330.0
+      ],
+      "subject": [
+        -2580.0,
+        -1370.0
+      ]
+    },
+    {
+      "id": 143249368,
+      "download": "https://s0.geograph.org.uk/geophotos/06/03/41/6034187_1535abe3.jpg",
+      "page": "https://www.geograph.org.uk/photo/6034187",
+      "author": "Rob Purvis",
+      "title": "Inverleith Terrace",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "5f2f96f592d663ab96adc3848afd5b272bc93cc1fca26de342729c21257e8139",
+      "camera": [
+        2424.0,
+        -2653.9
+      ],
+      "subject": [
+        2350.0,
+        -2630.0
+      ]
+    },
+    {
+      "id": 191810407,
+      "download": "https://s0.geograph.org.uk/geophotos/08/29/00/8290089_b837bf90.jpg",
+      "page": "https://www.geograph.org.uk/photo/8290089",
+      "author": "Anne Burgess",
+      "title": "Inverleith Terrace Lane",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "3c6c0f0726d00ab5dd5b289a8ed6135dd1b60a0f963f46db268c60fa4b096e80",
+      "camera": [
+        2490.0,
+        -2630.0
+      ],
+      "subject": [
+        2520.0,
+        -2650.0
+      ]
+    },
+    {
+      "id": 14288400,
+      "download": "https://s0.geograph.org.uk/geophotos/01/53/85/1538507_0552f25e.jpg",
+      "page": "https://www.geograph.org.uk/photo/1538507",
+      "author": "kim traynor",
+      "title": "Willow Tree, off Inverleith Terrace Lane",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "61a5efa28b9d3a5bda6b24bdd13009575d09b2acde9276c0e6c09ca1e9e82f4a",
+      "camera": [
+        2485.3,
+        -2574.6
+      ],
+      "subject": [
+        2470.0,
+        -2610.0
+      ]
+    },
+    {
+      "id": 164175086,
+      "download": "https://s0.geograph.org.uk/geophotos/07/58/80/7588000_f9595ec4.jpg",
+      "page": "https://www.geograph.org.uk/photo/7588000",
+      "author": "Richard Webb",
+      "title": "Rock garden, Royal Botanic Gardens",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "7bd4719f0358c53ecdb13d443bfd4e47455976b2820d8618e9440006925165af",
+      "camera": [
+        2350.0,
+        -2660.2
+      ],
+      "subject": [
+        2370.0,
+        -2670.0
+      ]
+    },
+    {
+      "id": 168109650,
+      "download": "https://s0.geograph.org.uk/geophotos/07/80/54/7805434_27276768.jpg",
+      "page": "https://www.geograph.org.uk/photo/7805434",
+      "author": "Richard Webb",
+      "title": "21st century flats, Craighall Gardens",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "91cd80c033fbc11d0c48e50d80b7e9854c99d91b01e77d1f86b8c80c6bf0ba6d",
+      "camera": [
+        2830.0,
+        -3879.8
+      ],
+      "subject": [
+        2800.0,
+        -3890.0
+      ]
+    },
+    {
+      "id": 164802479,
+      "download": "https://s0.geograph.org.uk/geophotos/07/65/34/7653414_ee10f805.jpg",
+      "page": "https://www.geograph.org.uk/photo/7653414",
+      "author": "Richard Webb",
+      "title": "Flats, Gorgie Road",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "317f9426e3396f750472d70420b775a16ff7fdf94f369ac9385dc9408c33c570",
+      "camera": [
+        150.0,
+        310.1
+      ],
+      "subject": [
+        140.0,
+        330.0
+      ]
+    },
+    {
+      "id": 133758278,
+      "download": "https://s0.geograph.org.uk/geophotos/05/02/67/5026707_056e528d.jpg",
+      "page": "https://www.geograph.org.uk/photo/5026707",
+      "author": "Mat Fascione",
+      "title": "The Palace of Holyroodhouse",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "51ccc1c0c897350b2235fa1567540f9c607ff26a8be5914fefd36739154200b6",
+      "camera": [
+        4320.0,
+        -1419.9
+      ],
+      "subject": [
+        4400.0,
+        -1430.0
+      ]
+    },
+    {
+      "id": 133283551,
+      "download": "https://s0.geograph.org.uk/geophotos/04/96/01/4960128_163e4de0.jpg",
+      "page": "https://www.geograph.org.uk/photo/4960128",
+      "author": "Lewis Clarke",
+      "title": "Edinburgh : Palace of Holyroodhouse",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "c6742c75254e3db29deb357fb6654fb10fb5fb716a0f74206b5d0199d02c2524",
+      "camera": [
+        4275.0,
+        -1416.2
+      ],
+      "subject": [
+        4270.0,
+        -1410.0
+      ]
+    },
+    {
+      "id": 131382565,
+      "download": "https://s0.geograph.org.uk/geophotos/04/70/10/4701039_3582aef0.jpg",
+      "page": "https://www.geograph.org.uk/photo/4701039",
+      "author": "Jim Barton",
+      "title": "Scottish Parliament Building, east side",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "7ffa64eff5316aa93453cc01dcfa9d774b62813dcc604d08e97da0733d3388f1",
+      "camera": [
+        4260.0,
+        -1379.9
+      ],
+      "subject": [
+        4270.0,
+        -1330.0
+      ]
+    },
+    {
+      "id": 107599241,
+      "download": "https://s0.geograph.org.uk/geophotos/02/34/20/2342047_320bef41.jpg",
+      "page": "https://www.geograph.org.uk/photo/2342047",
+      "author": "N Chadwick",
+      "title": "Front of the Scottish Parliament Building",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "64a108dc6b32d00594f7e8658871c4b13e1197218a0933e037876f91dc993f91",
+      "camera": [
+        4300.0,
+        -1319.9
+      ],
+      "subject": [
+        4280.0,
+        -1339.9
+      ]
+    },
+    {
+      "id": 108191890,
+      "download": "https://s0.geograph.org.uk/geophotos/02/44/58/2445857_3f89ff25.jpg",
+      "page": "https://www.geograph.org.uk/photo/2445857",
+      "author": "Mike Pennington",
+      "title": "Detail of the Scottish Parliament Building, Edinburgh",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "ebc10aa342b569f00007a5f51c2c54fdd5adc740abc02317f73634507a397f04",
+      "camera": [
+        4240.0,
+        -1320.2
+      ],
+      "subject": [
+        4240.0,
+        -1320.0
+      ]
+    },
+    {
+      "id": 134554889,
+      "download": "https://s0.geograph.org.uk/geophotos/05/13/90/5139091_366817a8.jpg",
+      "page": "https://www.geograph.org.uk/photo/5139091",
+      "author": "Thomas Nugent",
+      "title": "Parliament Building",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "fd4c2056511abeab69fe73ae3e55f9904018eb6a14b6af95de59a20c411e22df",
+      "camera": [
+        4270.0,
+        -1380.1
+      ],
+      "subject": [
+        4270.0,
+        -1340.0
+      ]
+    },
+    {
+      "id": 107599188,
+      "download": "https://s0.geograph.org.uk/geophotos/02/34/20/2342039_778026a9.jpg",
+      "page": "https://www.geograph.org.uk/photo/2342039",
+      "author": "N Chadwick",
+      "title": "Outside the Scottish Parliament Building",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "cef8094c2b681f8cab23d5c32b4b6978eb3d8c7e23ce03de06b09b34c0a64467",
+      "camera": [
+        4280.0,
+        -1360.2
+      ],
+      "subject": [
+        4280.0,
+        -1339.9
+      ]
+    },
+    {
+      "id": 129667910,
+      "download": "https://s0.geograph.org.uk/geophotos/04/52/92/4529230_0f42957a.jpg",
+      "page": "https://www.geograph.org.uk/photo/4529230",
+      "author": "Mike Pennington",
+      "title": "Looking towards the Scottish Parliament from Our Dynamic Earth",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "fa39eca43b6e6bbf568d90e7d44b8e2fcfdc317d49ff96fc02ea3442bb880da0",
+      "camera": [
+        4240.0,
+        -1179.9
+      ],
+      "subject": [
+        4220.0,
+        -1290.0
+      ]
+    },
+    {
+      "id": 138285695,
+      "download": "https://s0.geograph.org.uk/geophotos/05/50/59/5505904_9f4947be.jpg",
+      "page": "https://www.geograph.org.uk/photo/5505904",
+      "author": "Philip Jeffrey",
+      "title": "Scottish parliament building from Dynamic Earth",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "29ce263fc499bcc5e07f13688167914e8b9f8effa28df506ce8a085d3ee2213c",
+      "camera": [
+        4272.0,
+        -1202.1
+      ],
+      "subject": [
+        4240.0,
+        -1280.0
+      ]
+    },
+    {
+      "id": 108336695,
+      "download": "https://s0.geograph.org.uk/geophotos/02/46/99/2469969_6494a95f.jpg",
+      "page": "https://www.geograph.org.uk/photo/2469969",
+      "author": "Alan Findlay",
+      "title": "Dynamic Earth",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "3f4a475285b05f8124b8870fcb2861d83403f89e33c85fea3fa5cc41f477e9c3",
+      "camera": [
+        4250.0,
+        -1210.1
+      ],
+      "subject": [
+        4240.0,
+        -1200.0
+      ]
+    },
+    {
+      "id": 13368032,
+      "download": "https://s0.geograph.org.uk/photos/70/10/701017_c3ae8c63.jpg",
+      "page": "https://www.geograph.org.uk/photo/701017",
+      "author": "Billy McCrorie",
+      "title": "Dynamic Earth",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "905685eb6fe65f273270da452c7e64dcdf9f02a17f85ffba1c652dbf0d2e9dae",
+      "camera": [
+        4244.5,
+        -1375.4
+      ],
+      "subject": [
+        4280.0,
+        -1220.1
+      ]
+    },
+    {
+      "id": 148144823,
+      "download": "https://s0.geograph.org.uk/geophotos/06/30/50/6305007_3955bc60.jpg",
+      "page": "https://www.geograph.org.uk/photo/6305007",
+      "author": "Robin Webster",
+      "title": "Edinburgh City Chambers",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "cbdec5a6c4748c6bf540ff2fa54901bdd60587909e16a29929be16a972d2414f",
+      "camera": [
+        3276.0,
+        -1102.1
+      ],
+      "subject": [
+        3260.0,
+        -1140.0
+      ]
+    },
+    {
+      "id": 130195438,
+      "download": "https://s0.geograph.org.uk/geophotos/04/57/91/4579116_8afbdb1b.jpg",
+      "page": "https://www.geograph.org.uk/photo/4579116",
+      "author": "Stanley Howe",
+      "title": "City Chambers Courtyard, High Street, Edinburgh",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "452cd582ad8c3f1f26a7677ce9bce92be32383c2903f285df063e2214b55f5c0",
+      "camera": [
+        3280.0,
+        -1100.1
+      ],
+      "subject": [
+        3270.0,
+        -1130.0
+      ]
+    },
+    {
+      "id": 156380517,
+      "download": "https://s0.geograph.org.uk/geophotos/07/04/71/7047171_25376a5e.jpg",
+      "page": "https://www.geograph.org.uk/photo/7047171",
+      "author": "Lauren",
+      "title": "Edinburgh City Chambers",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "7f000d7fd3b39e53701f96f8929f229803f9f474587fbed9ca89f0784870d980",
+      "camera": [
+        3282.0,
+        -1103.1
+      ],
+      "subject": [
+        3270.0,
+        -1130.0
+      ]
+    },
+    {
+      "id": 107358644,
+      "download": "https://s0.geograph.org.uk/geophotos/02/30/23/2302312_3d0b0fb8.jpg",
+      "page": "https://www.geograph.org.uk/photo/2302312",
+      "author": "Steven Haslington",
+      "title": "City Chambers, Edinburgh",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "8a654460d87a6358662723ad09d50e553dea0472d3d1d0d25a28bdf9c6574bd1",
+      "camera": [
+        3280.0,
+        -1110.0
+      ],
+      "subject": [
+        3210.0,
+        -1130.0
+      ]
+    },
+    {
+      "id": 148144796,
+      "download": "https://s0.geograph.org.uk/geophotos/06/30/50/6305003_e0d2e6e1.jpg",
+      "page": "https://www.geograph.org.uk/photo/6305003",
+      "author": "Robin Webster",
+      "title": "Unicorn on Edinburgh Mercat Cross",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "911a82579d62fdf5265f31c1b6358d7881f91cb9778a2c7f166f0e9bd3f7aaec",
+      "camera": [
+        3257.0,
+        -1108.9
+      ],
+      "subject": [
+        3270.0,
+        -1090.0
+      ]
+    },
+    {
+      "id": 107812226,
+      "download": "https://s0.geograph.org.uk/geophotos/02/37/79/2377939_17adc903.jpg",
+      "page": "https://www.geograph.org.uk/photo/2377939",
+      "author": "kim traynor",
+      "title": "Unicorn on the Mercat Cross",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "6e2f67a752792e087a1cc00df7cac3e05884d271276ff3e48b4662d4fbfc85ae",
+      "camera": [
+        3260.0,
+        -1089.8
+      ],
+      "subject": [
+        3290.0,
+        -1090.0
+      ]
+    },
+    {
+      "id": 156355410,
+      "download": "https://s0.geograph.org.uk/geophotos/07/04/36/7043605_82c48441.jpg",
+      "page": "https://www.geograph.org.uk/photo/7043605",
+      "author": "Lauren",
+      "title": "Mercat Cross",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "7144ba38adf4a9bac7073da3222833f36286f93d344c93723c67074789034a87",
+      "camera": [
+        3260.0,
+        -1109.9
+      ],
+      "subject": [
+        3260.0,
+        -1090.0
+      ]
+    },
+    {
+      "id": 108342699,
+      "download": "https://s0.geograph.org.uk/geophotos/02/47/15/2471566_5d82a373.jpg",
+      "page": "https://www.geograph.org.uk/photo/2471566",
+      "author": "Alan Findlay",
+      "title": "Mercat Cross and St. Giles Cathedral, Edinburgh Royal Mile",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "4aee3502ec9a8e36551dfe75d8b6e1dfcadc32a3eec9f5f0e9a2951581643ba0",
+      "camera": [
+        3270.0,
+        -1099.9
+      ],
+      "subject": [
+        3250.0,
+        -1080.0
+      ]
+    },
+    {
+      "id": 156381796,
+      "download": "https://s0.geograph.org.uk/geophotos/07/04/73/7047381_2d6f25ea.jpg",
+      "page": "https://www.geograph.org.uk/photo/7047381",
+      "author": "Lauren",
+      "title": "Mercat Cross and St Giles' Cathedral",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "bf24ac414b580ddd5bd6537bed40109553b9228eada17a24799a75e09ff0cc13",
+      "camera": [
+        3279.0,
+        -1100.1
+      ],
+      "subject": [
+        3260.0,
+        -1090.0
+      ]
+    },
+    {
+      "id": 107552328,
+      "download": "https://s0.geograph.org.uk/geophotos/02/33/28/2332810_31654d0b.jpg",
+      "page": "https://www.geograph.org.uk/photo/2332810",
+      "author": "N Chadwick",
+      "title": "St Giles Cathedral",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "9684287de6cda9f49866e75b7cd3d89c8307e4fa2c75417f97e033eae0d79a8c",
+      "camera": [
+        3280.0,
+        -1100.1
+      ],
+      "subject": [
+        3260.0,
+        -1070.0
+      ]
+    },
+    {
+      "id": 109815356,
+      "download": "https://s0.geograph.org.uk/geophotos/02/58/97/2589720_0f84a2bc.jpg",
+      "page": "https://www.geograph.org.uk/photo/2589720",
+      "author": "kim traynor",
+      "title": "Spire of St. Giles from the High Street",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "b8724f7d178b85d12e569acc122f2c8d848e4ae552b190e851faba34dd04be78",
+      "camera": [
+        3280.0,
+        -1119.9
+      ],
+      "subject": [
+        3230.0,
+        -1070.0
+      ]
+    },
+    {
+      "id": 107400740,
+      "download": "https://s0.geograph.org.uk/geophotos/02/31/10/2311005_bec5b8fc.jpg",
+      "page": "https://www.geograph.org.uk/photo/2311005",
+      "author": "N Chadwick",
+      "title": "St Giles Cathedral, Royal Mile",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "c1dcc27a7fb12feb4fa3ac707a215ab48afae09d751954746f00d233615e3161",
+      "camera": [
+        3280.0,
+        -1119.9
+      ],
+      "subject": [
+        3240.0,
+        -1080.0
+      ]
+    },
+    {
+      "id": 107812503,
+      "download": "https://s0.geograph.org.uk/geophotos/02/37/80/2378020_ac02141b.jpg",
+      "page": "https://www.geograph.org.uk/photo/2378020",
+      "author": "kim traynor",
+      "title": "East window of St. Giles",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "21714d4ad454789c2840a7984966a20c16bfe6c5726342b1121d33a7cc558522",
+      "camera": [
+        3290.0,
+        -1099.9
+      ],
+      "subject": [
+        3280.0,
+        -1090.0
+      ]
+    },
+    {
+      "id": 156377539,
+      "download": "https://s0.geograph.org.uk/geophotos/07/04/67/7046718_620d75bf.jpg",
+      "page": "https://www.geograph.org.uk/photo/7046718",
+      "author": "Lauren",
+      "title": "St Giles' Cathedral",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "c4a8df5009d6ea126426347a3a046c46e2ef825c2c540b2c4dfd0b01d9dd687c",
+      "camera": [
+        3290.0,
+        -1126.2
+      ],
+      "subject": [
+        3240.0,
+        -1090.0
+      ]
+    },
+    {
+      "id": 107008473,
+      "download": "https://s0.geograph.org.uk/geophotos/02/23/61/2236140_edee9a61.jpg",
+      "page": "https://www.geograph.org.uk/photo/2236140",
+      "author": "Anne Burgess",
+      "title": "Princes Street Gardens West",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "3cde94c88980ceb94d870e29abd03f5d29ddb57c48b68603ade31ef828959f50",
+      "camera": [
+        2440.0,
+        -1170.2
+      ],
+      "subject": [
+        2490.0,
+        -1210.0
+      ]
+    },
+    {
+      "id": 108077729,
+      "download": "https://s0.geograph.org.uk/geophotos/02/42/68/2426846_b7b741d9.jpg",
+      "page": "https://www.geograph.org.uk/photo/2426846",
+      "author": "Richard Webb",
+      "title": "Princes Street Gardens",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "ad0186d6efcb46f561281b0eb5d0c088ecadbe13c4b0d52cb799b2be943d0a5b",
+      "camera": [
+        2440.0,
+        -1159.9
+      ],
+      "subject": [
+        2430.0,
+        -1130.0
+      ]
+    },
+    {
+      "id": 122639886,
+      "download": "https://s0.geograph.org.uk/geophotos/03/76/09/3760926_a447d1df.jpg",
+      "page": "https://www.geograph.org.uk/photo/3760926",
+      "author": "Rod Allday",
+      "title": "Flower beds in Princes Street Gardens",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "be7b148fe20449f3c89c6ac67eebb8c1a2a503e9f449aa25488de4600215baf4",
+      "camera": [
+        2500.0,
+        -1199.9
+      ],
+      "subject": [
+        2500.0,
+        -1200.0
+      ]
+    },
+    {
+      "id": 141625518,
+      "download": "https://s0.geograph.org.uk/geophotos/05/85/02/5850266_33a315ba.jpg",
+      "page": "https://www.geograph.org.uk/photo/5850266",
+      "author": "Richard Cooke",
+      "title": "Parish Church of St. Cuthbert in Princes Street Gardens",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "569aba9d598377bd1e2950fe5a4c08437b156d7a7e03cdc2e8dfe72c8a3a7aaf",
+      "camera": [
+        2430.0,
+        -1160.1
+      ],
+      "subject": [
+        2360.0,
+        -1119.9
+      ]
+    },
+    {
+      "id": 200095820,
+      "download": "https://s0.geograph.org.uk/geophotos/08/39/01/8390165_1c466a66.jpg",
+      "page": "https://www.geograph.org.uk/photo/8390165",
+      "author": "Iain Lees",
+      "title": "Wojtek the Bear Statue in Princes Street Gardens",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "3da1f682b7d31054e994c7c5b241d6fda6951715bcc996af62287437caacf3cd",
+      "camera": [
+        2485.0,
+        -1192.9
+      ],
+      "subject": [
+        2465.0,
+        -1188.0
+      ]
+    },
+    {
+      "id": 193213692,
+      "download": "https://s0.geograph.org.uk/geophotos/08/30/80/8308016_979b3875.jpg",
+      "page": "https://www.geograph.org.uk/photo/8308016",
+      "author": "Jennifer Petrie",
+      "title": "Cherry blossom in Princes Street Gardens",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "29b1a692456b6b287eaceedb45aca0051ff3e226d7176af17721f376b2644598",
+      "camera": [
+        2450.0,
+        -1209.9
+      ],
+      "subject": [
+        2450.0,
+        -1220.0
+      ]
+    },
+    {
+      "id": 117638183,
+      "download": "https://s0.geograph.org.uk/geophotos/03/47/66/3476690_ef1e25c8.jpg",
+      "page": "https://www.geograph.org.uk/photo/3476690",
+      "author": "kim traynor",
+      "title": "The Castle from West Princes Street Gardens",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "059953b9d8e66f548d3df446cc7ddd58a571f98ba7f20e8076473be33057d10b",
+      "camera": [
+        2440.0,
+        -1210.1
+      ],
+      "subject": [
+        2530.0,
+        -1090.0
+      ]
+    },
+    {
+      "id": 139570408,
+      "download": "https://s0.geograph.org.uk/geophotos/05/61/65/5616561_9153c75b.jpg",
+      "page": "https://www.geograph.org.uk/photo/5616561",
+      "author": "Jim Barton",
+      "title": "Ravelston Terrace, Edinburgh",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "b29c6783770f5813d6f8c5d328c0bc098738a5cd32175b91b749f620fee196b9",
+      "camera": [
+        1300.0,
+        -1630.0
+      ],
+      "subject": [
+        1200.0,
+        -1590.0
+      ]
+    },
+    {
+      "id": 128639946,
+      "download": "https://s0.geograph.org.uk/geophotos/04/40/98/4409860_313e1f6c.jpg",
+      "page": "https://www.geograph.org.uk/photo/4409860",
+      "author": "Malc McDonald",
+      "title": "Miller Row, Dean Village, Edinburgh",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "c52c83ec0155a45d3613208634f0644eddd581f9922ce9cf6b21ba0a6f1debce",
+      "camera": [
+        1660.0,
+        -1460.2
+      ],
+      "subject": [
+        1650.0,
+        -1440.0
+      ]
+    },
+    {
+      "id": 14284801,
+      "download": "https://s0.geograph.org.uk/geophotos/01/53/25/1532550_07e1b49a.jpg",
+      "page": "https://www.geograph.org.uk/photo/1532550",
+      "author": "kim traynor",
+      "title": "Private gardens, Eton Terrace",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "4a5355ed655f7eb625ba42d5ce819d93adddfdb299658e5b41be0452141eb5ec",
+      "camera": [
+        1761.9,
+        -1565.2
+      ],
+      "subject": [
+        1810.0,
+        -1580.0
+      ]
+    },
+    {
+      "id": 162678474,
+      "download": "https://s0.geograph.org.uk/geophotos/07/48/32/7483268_4a6dbff5.jpg",
+      "page": "https://www.geograph.org.uk/photo/7483268",
+      "author": "Richard Webb",
+      "title": "Richmond Terrace, Dalry",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "cf37e736554c69bcbf4a29d4fcd1d0ecb408a25ab0d823a96b78b8a63d9ce9a6",
+      "camera": [
+        1639.0,
+        -510.1
+      ],
+      "subject": [
+        1630.0,
+        -490.1
+      ]
+    },
+    {
+      "id": 13901666,
+      "download": "https://s0.geograph.org.uk/geophotos/01/18/14/1181417_45f13969.jpg",
+      "page": "https://www.geograph.org.uk/photo/1181417",
+      "author": "Kevin Rushton",
+      "title": "Johnson Terrace",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "761d6efe99830011c011e350be04e0b388ec940cf7aa094aadbf0daafc526b3e",
+      "camera": [
+        2763.0,
+        -945.5
+      ],
+      "subject": [
+        2800.0,
+        -920.0
+      ]
+    },
+    {
+      "id": 122228572,
+      "download": "https://s0.geograph.org.uk/geophotos/03/71/93/3719385_86ec0e6d.jpg",
+      "page": "https://www.geograph.org.uk/photo/3719385",
+      "author": "Anthony O'Neil",
+      "title": "Café terrace at the Gallery of Modern Art, Edinburgh",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "33af622503e2a9333f000ad1558bde1e92a12989a46c425b71faa45dedf8d7bb",
+      "camera": [
+        890.0,
+        -1289.8
+      ],
+      "subject": [
+        880.0,
+        -1290.1
+      ]
+    },
+    {
+      "id": 169535379,
+      "download": "https://s0.geograph.org.uk/geophotos/07/89/58/7895891_e9fcf664.jpg",
+      "page": "https://www.geograph.org.uk/photo/7895891",
+      "author": "Richard Webb",
+      "title": "Ravelston Terrace",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "2e037a091bc2f9f107c0dd27c97eb5415a8126f9401d6f61fae2a032e29fffd3",
+      "camera": [
+        1000.0,
+        -1509.9
+      ],
+      "subject": [
+        1040.0,
+        -1520.0
+      ]
+    },
+    {
+      "id": 162654755,
+      "download": "https://s0.geograph.org.uk/geophotos/07/47/92/7479201_f675315f.jpg",
+      "page": "https://www.geograph.org.uk/photo/7479201",
+      "author": "Richard Webb",
+      "title": "Montpelier Terrace",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "5b18b28c892cf5072cd520390aee87fc1db6341f5c44036df6c0895ddb1a43c5",
+      "camera": [
+        1840.0,
+        170.1
+      ],
+      "subject": [
+        1840.0,
+        150.0
+      ]
+    },
+    {
+      "id": 162657657,
+      "download": "https://s0.geograph.org.uk/geophotos/07/47/97/7479725_015f15d1.jpg",
+      "page": "https://www.geograph.org.uk/photo/7479725",
+      "author": "Richard Webb",
+      "title": "Viewforth Terrace",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "f48080cc0f22fa37177836c0bf477e442e52eef9d8a1463288f797be0f8a1888",
+      "camera": [
+        1851.0,
+        147.1
+      ],
+      "subject": [
+        1870.0,
+        150.0
+      ]
+    },
+    {
+      "id": 191930478,
+      "download": "https://s0.geograph.org.uk/geophotos/08/29/35/8293537_29bac1bf.jpg",
+      "page": "https://www.geograph.org.uk/photo/8293537",
+      "author": "Calum Taylor",
+      "title": "Murrayfield Stadium from Ormidale Terrace",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "0076c6477ee310238f6a1ce68b216b820f2008c0d5dce6d3ddfb3953d4dfbcc0",
+      "camera": [
+        90.0,
+        -750.2
+      ],
+      "subject": [
+        70.0,
+        -440.0
+      ]
+    },
+    {
+      "id": 104963903,
+      "download": "https://s0.geograph.org.uk/geophotos/01/96/69/1966965_68da8602.jpg",
+      "page": "https://www.geograph.org.uk/photo/1966965",
+      "author": "Thomas Nugent",
+      "title": "Ormidale Terrace",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "dea8a043f07997b66f95b531e876e75847913d4e1ea9e1697495b07adad550d2",
+      "camera": [
+        90.0,
+        -700.0
+      ],
+      "subject": [
+        90.0,
+        -770.0
+      ]
+    },
+    {
+      "id": 14275967,
+      "download": "https://s0.geograph.org.uk/geophotos/01/52/99/1529939_49234f06.jpg",
+      "page": "https://www.geograph.org.uk/photo/1529939",
+      "author": "kim traynor",
+      "title": "Street lamps, foot of the Mound",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "81d6891e11430559268d3db9296d51765d6e0fd5059238da43821cc2c6fbac76",
+      "camera": [
+        2924.7,
+        -1265.6
+      ],
+      "subject": [
+        2950.0,
+        -1280.0
+      ]
+    },
+    {
+      "id": 141941262,
+      "download": "https://s0.geograph.org.uk/geophotos/05/89/79/5897987_5bbe8f91.jpg",
+      "page": "https://www.geograph.org.uk/photo/5897987",
+      "author": "M J Richardson",
+      "title": "East Princes Street Gardens",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "bd864c8093b5270443a1401d69aea9fcf3ffc0f4df79cd4beb4edfb6b81cfaf1",
+      "camera": [
+        2950.0,
+        -1300.1
+      ],
+      "subject": [
+        3090.0,
+        -1350.0
+      ]
+    },
+    {
+      "id": 124946430,
+      "download": "https://s0.geograph.org.uk/geophotos/03/95/20/3952051_2d437924.jpg",
+      "page": "https://www.geograph.org.uk/photo/3952051",
+      "author": "Peter Trimming",
+      "title": "East Princes Street Gardens, Edinburgh",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "2e975ef1477dbdba08232b40f4da9ec0648f06f99dd014a33ba4da4d5adb27c8",
+      "camera": [
+        2967.0,
+        -1289.1
+      ],
+      "subject": [
+        3000.0,
+        -1300.0
+      ]
+    },
+    {
+      "id": 141547167,
+      "download": "https://s0.geograph.org.uk/geophotos/05/83/21/5832133_246c9ddf.jpg",
+      "page": "https://www.geograph.org.uk/photo/5832133",
+      "author": "Jim Barton",
+      "title": "Refurbished Ross Fountain, Edinburgh",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "0938ee6db9eb6aa2b68876770c6fbdbe001f81db21e597601abbb811f7a2f181",
+      "camera": [
+        2490.0,
+        -1160.2
+      ],
+      "subject": [
+        2460.0,
+        -1150.0
+      ]
+    },
+    {
+      "id": 144848236,
+      "download": "https://s0.geograph.org.uk/geophotos/06/23/29/6232958_4bd15d7e.jpg",
+      "page": "https://www.geograph.org.uk/photo/6232958",
+      "author": "David Dixon",
+      "title": "Ross Fountain, Mermaids Pouring Water",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "3339569ba7144841c989dedc3c0415e0b53397a21981e290b887191f10333316",
+      "camera": [
+        2484.0,
+        -1153.8
+      ],
+      "subject": [
+        2460.0,
+        -1140.0
+      ]
+    },
+    {
+      "id": 144848205,
+      "download": "https://s0.geograph.org.uk/geophotos/06/23/29/6232954_2e2f08c8.jpg",
+      "page": "https://www.geograph.org.uk/photo/6232954",
+      "author": "David Dixon",
+      "title": "The Arts, Ross Fountain",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "953aea0b97c978012305f2cae50e5ad6b83282b007d1e9cfb0a8f42d632ab63c",
+      "camera": [
+        2484.0,
+        -1153.8
+      ],
+      "subject": [
+        2470.0,
+        -1150.0
+      ]
+    },
+    {
+      "id": 170170641,
+      "download": "https://s0.geograph.org.uk/geophotos/07/91/76/7917664_f6235695.jpg",
+      "page": "https://www.geograph.org.uk/photo/7917664",
+      "author": "Jennifer Petrie",
+      "title": "Ross Fountain in Princes Street Gardens Edinburgh",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "960d61731c00b7a16b8202b5f7b3ff7e2e1471ebc6a6bd36e38df78f4963a514",
+      "camera": [
+        2450.0,
+        -1179.9
+      ],
+      "subject": [
+        2470.0,
+        -1150.0
+      ]
+    },
+    {
+      "id": 114786704,
+      "download": "https://s0.geograph.org.uk/geophotos/03/15/03/3150313_df5d135a.jpg",
+      "page": "https://www.geograph.org.uk/photo/3150313",
+      "author": "kim traynor",
+      "title": "Ross Fountain, West Princes Street Gardens",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "fd0e2fc35577e7ec3e622543e66bf0a2bb5d5b67b0cc2a25356e4a20fb55b6fa",
+      "camera": [
+        2460.0,
+        -1169.8
+      ],
+      "subject": [
+        2460.0,
+        -1150.0
+      ]
+    },
+    {
+      "id": 150232495,
+      "download": "https://s0.geograph.org.uk/geophotos/06/47/51/6475186_4aab50cc.jpg",
+      "page": "https://www.geograph.org.uk/photo/6475186",
+      "author": "Alan Reid",
+      "title": "Ross Fountain and the castle",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "70d1d8383618569cee6b535522576b14918c51b1582e4f2e3985cc341184615e",
+      "camera": [
+        2460.0,
+        -1169.8
+      ],
+      "subject": [
+        2480.0,
+        -1070.0
+      ]
+    },
+    {
+      "id": 128325772,
+      "download": "https://s0.geograph.org.uk/geophotos/04/36/32/4363280_e52587a8.jpg",
+      "page": "https://www.geograph.org.uk/photo/4363280",
+      "author": "Stu JP",
+      "title": "Central Library, Edinburgh",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "ab6ab0a34d59a10969a7e5688a883b3a4739279dfe84229c0687d0cebe20f0c6",
+      "camera": [
+        3160.0,
+        -950.1
+      ],
+      "subject": [
+        3150.0,
+        -950.0
+      ]
+    },
+    {
+      "id": 121624395,
+      "download": "https://s0.geograph.org.uk/geophotos/03/67/87/3678731_85110ffb.jpg",
+      "page": "https://www.geograph.org.uk/photo/3678731",
+      "author": "Anne Burgess",
+      "title": "Edinburgh Central Library",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "0ad90fd95eea831bdb00cc30627304a044f478f8f6e02d780cbf503f200b79ca",
+      "camera": [
+        3140.0,
+        -950.1
+      ],
+      "subject": [
+        3140.0,
+        -950.0
+      ]
+    },
+    {
+      "id": 14324771,
+      "download": "https://s0.geograph.org.uk/geophotos/01/57/47/1574742_46a28f15.jpg",
+      "page": "https://www.geograph.org.uk/photo/1574742",
+      "author": "kim traynor",
+      "title": "Central Library, George IV Bridge",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "6c4b118624f6b7ef7e487d14dcd40e8e342ce9391c75edf9d0f08ef3b2e695d4",
+      "camera": [
+        3162.6,
+        -935.3
+      ],
+      "subject": [
+        3140.0,
+        -940.0
+      ]
+    },
+    {
+      "id": 106626412,
+      "download": "https://s0.geograph.org.uk/geophotos/02/17/56/2175651_f29569c0.jpg",
+      "page": "https://www.geograph.org.uk/photo/2175651",
+      "author": "kim traynor",
+      "title": "Edinburgh Central Library, George IV Bridge",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "6b509d16e65a0c859a9410ae57672c1bd987163051db37fbbfefb0f40291adc5",
+      "camera": [
+        3200.0,
+        -949.8
+      ],
+      "subject": [
+        3150.0,
+        -960.0
+      ]
+    },
+    {
+      "id": 114710266,
+      "download": "https://s0.geograph.org.uk/geophotos/03/13/58/3135802_28439349.jpg",
+      "page": "https://www.geograph.org.uk/photo/3135802",
+      "author": "kim traynor",
+      "title": "Edinburgh Central Library, George IV Bridge",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "9d3b16b464176aad5f5a28827e6e3174e475a5b08f204f558bea57f902d9dbc2",
+      "camera": [
+        3160.0,
+        -890.0
+      ],
+      "subject": [
+        3160.0,
+        -890.0
+      ]
+    },
+    {
+      "id": 133277492,
+      "download": "https://s0.geograph.org.uk/geophotos/04/95/91/4959174_bd72b6ab.jpg",
+      "page": "https://www.geograph.org.uk/photo/4959174",
+      "author": "Lewis Clarke",
+      "title": "Edinburgh : National Library of Scotland",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "869469758ed29cd07dd20782dd1abe363c9f43e2af6e5ad9a1ba8d92b0ffa4e0",
+      "camera": [
+        3157.0,
+        -941.0
+      ],
+      "subject": [
+        3160.0,
+        -970.0
+      ]
+    },
+    {
+      "id": 151401858,
+      "download": "https://s0.geograph.org.uk/geophotos/06/58/65/6586545_89065647.jpg",
+      "page": "https://www.geograph.org.uk/photo/6586545",
+      "author": "Richard Sutcliffe",
+      "title": "National Library of Scotland",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "e57c11391d457074487964a423e5850d7cbf58704626423633a828c6677116fd",
+      "camera": [
+        3130.0,
+        -990.2
+      ],
+      "subject": [
+        3150.0,
+        -980.0
+      ]
+    },
+    {
+      "id": 107669291,
+      "download": "https://s0.geograph.org.uk/geophotos/02/35/63/2356362_afaac8fa.jpg",
+      "page": "https://www.geograph.org.uk/photo/2356362",
+      "author": "kim traynor",
+      "title": "The National Library of Scotland, George IV Bridge",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "bc924ab9f648c8e61650cedfe8c7eb4821d042173f26143a0b9beb51997bb12f",
+      "camera": [
+        3120.0,
+        -1010.1
+      ],
+      "subject": [
+        3170.0,
+        -1000.0
+      ]
+    },
+    {
+      "id": 105636173,
+      "download": "https://s0.geograph.org.uk/geophotos/02/03/72/2037208_39c2b581.jpg",
+      "page": "https://www.geograph.org.uk/photo/2037208",
+      "author": "kim traynor",
+      "title": "National Library of Scotland, George IV Bridge",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "767b2e5c992a755f446f1d38afe43a5bc99cb4ee09eb74b60064b61ee974d100",
+      "camera": [
+        3120.0,
+        -1020.0
+      ],
+      "subject": [
+        3170.0,
+        -1000.0
+      ]
+    },
+    {
+      "id": 114710484,
+      "download": "https://s0.geograph.org.uk/geophotos/03/13/58/3135839_015d6d1c.jpg",
+      "page": "https://www.geograph.org.uk/photo/3135839",
+      "author": "kim traynor",
+      "title": "National Library of Scotland, George IV Bridge",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "91586d0bc6bcf845690625302928238c594d83d20be8d0e4567074e21ea5db45",
+      "camera": [
+        3160.0,
+        -880.1
+      ],
+      "subject": [
+        3170.0,
+        -900.0
+      ]
+    },
+    {
+      "id": 165834509,
+      "download": "https://s0.geograph.org.uk/geophotos/07/70/63/7706336_55ee864c.jpg",
+      "page": "https://www.geograph.org.uk/photo/7706336",
+      "author": "Rod Grealish",
+      "title": "South side of The Royal Scottish Academy building",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "8c456114db1517a81e9b19034ce6ce82a563372f5b5db695c9cd6c5eb54d4292",
+      "camera": [
+        2930.0,
+        -1300.0
+      ],
+      "subject": [
+        2900.0,
+        -1300.0
+      ]
+    },
+    {
+      "id": 117843415,
+      "download": "https://s0.geograph.org.uk/geophotos/03/50/63/3506370_27983bf8.jpg",
+      "page": "https://www.geograph.org.uk/photo/3506370",
+      "author": "Stanley Howe",
+      "title": "Royal Scottish Academy",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "d0c2ae69424ba00bb5e3bfefe776b6c5f583a18a844e5bd9afa455fed95d4127",
+      "camera": [
+        2880.0,
+        -1259.9
+      ],
+      "subject": [
+        2900.0,
+        -1290.0
+      ]
+    },
+    {
+      "id": 126717327,
+      "download": "https://s0.geograph.org.uk/geophotos/04/14/91/4149129_62b61292.jpg",
+      "page": "https://www.geograph.org.uk/photo/4149129",
+      "author": "Steve Houldsworth",
+      "title": "The Royal Scottish Academy",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "8f558d787cf77c6579840ef30fbe6419ce74dc6326d0de8fa38b2c15a76fc8a5",
+      "camera": [
+        2910.0,
+        -1260.1
+      ],
+      "subject": [
+        2900.0,
+        -1300.0
+      ]
+    },
+    {
+      "id": 133277532,
+      "download": "https://s0.geograph.org.uk/geophotos/04/95/91/4959183_26f58a72.jpg",
+      "page": "https://www.geograph.org.uk/photo/4959183",
+      "author": "Lewis Clarke",
+      "title": "Edinburgh : The Royal Scottish Academy",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "67be76bab8070ca088245d06f3942c1dac37f1397aebc29e3ea2fee05d2b1531",
+      "camera": [
+        2881.0,
+        -1280.0
+      ],
+      "subject": [
+        2890.0,
+        -1300.0
+      ]
+    },
+    {
+      "id": 133277538,
+      "download": "https://s0.geograph.org.uk/geophotos/04/95/91/4959184_9b5fb82c.jpg",
+      "page": "https://www.geograph.org.uk/photo/4959184",
+      "author": "Lewis Clarke",
+      "title": "Edinburgh : The Royal Scottish Academy",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "0da4c373d190f09c7096980ced40a2c17a41f6b024d16338011335f11fc10788",
+      "camera": [
+        2878.0,
+        -1288.0
+      ],
+      "subject": [
+        2900.0,
+        -1290.0
+      ]
+    },
+    {
+      "id": 107270118,
+      "download": "https://s0.geograph.org.uk/geophotos/02/28/69/2286908_c3f085e4.jpg",
+      "page": "https://www.geograph.org.uk/photo/2286908",
+      "author": "N Chadwick",
+      "title": "Royal Scottish Academy",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "e71125f3d76ba531b140ce0e4021f1538178fcdd339edea768a9c3ddb7cb4556",
+      "camera": [
+        2910.0,
+        -1320.2
+      ],
+      "subject": [
+        2930.0,
+        -1300.0
+      ]
+    },
+    {
+      "id": 108044944,
+      "download": "https://s0.geograph.org.uk/geophotos/02/42/00/2420007_b3035369.jpg",
+      "page": "https://www.geograph.org.uk/photo/2420007",
+      "author": "kim traynor",
+      "title": "Royal Scottish Academy, The Mound",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "624ace525f0d984a60b91d2a992063e1a3d86e722f40269b8a123b7a837bb9d5",
+      "camera": [
+        2970.0,
+        -1270.1
+      ],
+      "subject": [
+        2960.0,
+        -1280.0
+      ]
+    },
+    {
+      "id": 173057503,
+      "download": "https://s0.geograph.org.uk/geophotos/08/08/58/8085888_02ae2ce3.jpg",
+      "page": "https://www.geograph.org.uk/photo/8085888",
+      "author": "Anthony O'Neil",
+      "title": "View of The Mound and Royal Academy",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "913f93d48a018fdab0be7e3239b0ded75262b7f6a1a88760b9ee52536c5f1ac8",
+      "camera": [
+        2950.0,
+        -1270.0
+      ],
+      "subject": [
+        2950.0,
+        -1119.9
+      ]
+    },
+    {
+      "id": 139024269,
+      "download": "https://s0.geograph.org.uk/geophotos/05/54/98/5549855_778f726d.jpg",
+      "page": "https://www.geograph.org.uk/photo/5549855",
+      "author": "Richard Webb",
+      "title": "National Galleries of Scotland extension",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "f45e9af1a5a63116332fc895ed58f219e370e86507e3f2bc4c803253fed7988e",
+      "camera": [
+        2950.0,
+        -1290.1
+      ],
+      "subject": [
+        2960.0,
+        -1269.9
+      ]
+    },
+    {
+      "id": 194225899,
+      "download": "https://s0.geograph.org.uk/geophotos/08/32/22/8322280_7b904897.jpg",
+      "page": "https://www.geograph.org.uk/photo/8322280",
+      "author": "Jim Barton",
+      "title": "Two art galleries, Edinburgh",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "82afc6b07084c5ffbfbc58a277ba561938b87dbe43f838f04287adc291586c7a",
+      "camera": [
+        2910.0,
+        -1330.0
+      ],
+      "subject": [
+        2920.0,
+        -1270.0
+      ]
+    },
+    {
+      "id": 117843438,
+      "download": "https://s0.geograph.org.uk/geophotos/03/50/63/3506378_286f4b34.jpg",
+      "page": "https://www.geograph.org.uk/photo/3506378",
+      "author": "Stanley Howe",
+      "title": "Scottish National Gallery",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "04336c6704a2767cc9a3f4997af37a6ebd7b28da8d2076c79f5795463d3c019c",
+      "camera": [
+        2900.0,
+        -1280.0
+      ],
+      "subject": [
+        2920.0,
+        -1270.0
+      ]
+    },
+    {
+      "id": 103968332,
+      "download": "https://s0.geograph.org.uk/geophotos/01/89/69/1896911_8e01f3c8.jpg",
+      "page": "https://www.geograph.org.uk/photo/1896911",
+      "author": "David Dixon",
+      "title": "National Gallery of Scotland",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "96a7065942c7eaf2fc0000ab436a24ea0278ca60be50b83864a06dd80a5f1e18",
+      "camera": [
+        2872.0,
+        -1286.2
+      ],
+      "subject": [
+        2920.0,
+        -1266.0
+      ]
+    },
+    {
+      "id": 104702690,
+      "download": "https://s0.geograph.org.uk/geophotos/01/94/57/1945777_5d4bc2ac.jpg",
+      "page": "https://www.geograph.org.uk/photo/1945777",
+      "author": "kim traynor",
+      "title": "National Gallery on the Mound",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "bd7e81871b42803de82b9d8c338e02dcfda86aa790c667d79a09e4e07053b06d",
+      "camera": [
+        2900.0,
+        -1220.0
+      ],
+      "subject": [
+        2920.0,
+        -1270.0
+      ]
+    },
+    {
+      "id": 118837061,
+      "download": "https://s0.geograph.org.uk/geophotos/03/57/74/3577414_d62b990e.jpg",
+      "page": "https://www.geograph.org.uk/photo/3577414",
+      "author": "James Denham",
+      "title": "The Scottish National Gallery",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "be39c3f4fe3e2f9afce76a0e7fd1ae89879b54ad38e2869aa9ad6ed965c06840",
+      "camera": [
+        2910.0,
+        -1300.0
+      ],
+      "subject": [
+        2910.0,
+        -1270.0
+      ]
+    },
+    {
+      "id": 108342266,
+      "download": "https://s0.geograph.org.uk/geophotos/02/47/14/2471479_abfabe68.jpg",
+      "page": "https://www.geograph.org.uk/photo/2471479",
+      "author": "Neil Owen",
+      "title": "Scottish National Gallery",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "7865ca0e1bf0920aaaab9ecf38873c507fe27fe23f16dc2528cb0add909325b3",
+      "camera": [
+        2890.0,
+        -1209.9
+      ],
+      "subject": [
+        2910.0,
+        -1220.1
+      ]
+    },
+    {
+      "id": 115841362,
+      "download": "https://s0.geograph.org.uk/geophotos/03/27/64/3276446_ae22d22a.jpg",
+      "page": "https://www.geograph.org.uk/photo/3276446",
+      "author": "William Starkey",
+      "title": "Scottish National Gallery",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "8856585b0891bbf3a08ca2d44368e38fc7118fa2097208e42288bdcaa8842e73",
+      "camera": [
+        2930.0,
+        -1189.8
+      ],
+      "subject": [
+        2930.0,
+        -1220.0
+      ]
+    },
+    {
+      "id": 183707359,
+      "download": "https://s0.geograph.org.uk/geophotos/08/23/14/8231437_907137b2.jpg",
+      "page": "https://www.geograph.org.uk/photo/8231437",
+      "author": "Adam Kerr",
+      "title": "The National Art Gallery Of Scotland",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "5103ee990cae6ff5f990af0ad1c28c4bbcc18895d5852d991b792bb12150c853",
+      "camera": [
+        2910.0,
+        -1179.9
+      ],
+      "subject": [
+        2920.0,
+        -1220.0
+      ]
+    },
+    {
+      "id": 133277529,
+      "download": "https://s0.geograph.org.uk/geophotos/04/95/91/4959182_59e11066.jpg",
+      "page": "https://www.geograph.org.uk/photo/4959182",
+      "author": "Lewis Clarke",
+      "title": "Edinburgh : National Gallery of Scotland",
+      "license": "CC-BY-SA-2.0",
+      "sha256": "1f6fbc59a1a15df4322dd4cafcce90720c9e1d152285c501b806c274795d9bed",
+      "camera": [
+        2911.0,
+        -1175.9
+      ],
+      "subject": [
+        2910.0,
+        -1220.1
+      ]
+    }
+  ],
+  "notes": [
+    {
+      "id": 170094800,
+      "trees": "wood"
+    },
+    {
+      "id": 13866794,
+      "trees": "garden",
+      "campus": {
+        "id": 249546112,
+        "cell": 626,
+        "part": 16,
+        "facade": "panel",
+        "floors": 4
+      }
+    },
+    {
+      "id": 161059973,
+      "trees": "garden",
+      "lamp": "short"
+    },
+    {
+      "id": 161059894,
+      "trees": "garden",
+      "campus": {
+        "id": 440456888,
+        "cell": 626,
+        "part": 19,
+        "facade": "glass",
+        "floors": 4
+      }
+    },
+    {
+      "id": 170068803,
+      "surface": "path"
+    },
+    {
+      "id": 14559715,
+      "trees": "garden",
+      "campus": {
+        "id": 47629852,
+        "cell": 626,
+        "part": 4,
+        "facade": "band",
+        "floors": 5
+      }
+    },
+    {
+      "id": 166052461,
+      "surface": "worn",
+      "trees": "garden",
+      "campus": {
+        "id": 47629886,
+        "cell": 586,
+        "part": 4,
+        "facade": "stone",
+        "floors": 2
+      }
+    },
+    {
+      "id": 161059744,
+      "trees": "garden"
+    },
+    {
+      "id": 170068621,
+      "surface": "worn"
+    },
+    {
+      "id": 167261544,
+      "trees": "garden",
+      "campus": {
+        "id": 47629876,
+        "cell": 626,
+        "part": 9,
+        "facade": "stone",
+        "floors": 2
+      }
+    },
+    {
+      "id": 167261439,
+      "trees": "avenue",
+      "surface": "dark"
+    },
+    {
+      "id": 13862882,
+      "trees": "garden",
+      "campus": {
+        "id": 47629884,
+        "cell": 586,
+        "part": 3,
+        "facade": "stone",
+        "floors": 2
+      }
+    },
+    {
+      "id": 161060024,
+      "lamp": "column",
+      "surface": "dark",
+      "campus": {
+        "id": 47629858,
+        "cell": 626,
+        "part": 5,
+        "facade": "band",
+        "floors": 7
+      }
+    },
+    {
+      "id": 167261845,
+      "lamp": "short",
+      "bin": "squareBin",
+      "surface": "dark"
+    },
+    {
+      "id": 166051976,
+      "trees": "avenue",
+      "surface": "worn",
+      "campus": {
+        "id": 47629864,
+        "cell": 586,
+        "part": 2,
+        "facade": "brick",
+        "floors": 3
+      }
+    },
+    {
+      "id": 170075085,
+      "surface": "light"
+    },
+    {
+      "id": 161059802,
+      "trees": "garden",
+      "lamp": "short",
+      "campus": {
+        "id": 12526365,
+        "cell": 626,
+        "part": 40,
+        "facade": "glass",
+        "floors": 2
+      }
+    },
+    {
+      "id": 170086538,
+      "trees": "garden",
+      "campus": {
+        "id": 47629838,
+        "cell": 586,
+        "part": 1,
+        "facade": "stone",
+        "floors": 3
+      }
+    },
+    {
+      "id": 179368722,
+      "surface": "dark",
+      "lamp": "short",
+      "campus": {
+        "id": 446420950,
+        "cell": 627,
+        "part": 13,
+        "facade": "glass",
+        "floors": 3
+      }
+    },
+    {
+      "id": 170085933,
+      "trees": "garden",
+      "surface": "path"
+    },
+    {
+      "id": 158825516,
+      "trees": "garden"
+    },
+    {
+      "id": 167269344,
+      "surface": "worn"
+    },
+    {
+      "id": 167269198,
+      "surface": "worn",
+      "trees": "garden"
+    },
+    {
+      "id": 167269085,
+      "trees": "avenue",
+      "surface": "light"
+    },
+    {
+      "id": 159569304,
+      "trees": "avenue",
+      "surface": "worn"
+    },
+    {
+      "id": 172600677,
+      "surface": "worn"
+    },
+    {
+      "id": 110064008,
+      "surface": "light"
+    },
+    {
+      "id": 172601192,
+      "trees": "garden"
+    },
+    {
+      "id": 160797643,
+      "surface": "worn",
+      "trees": "garden"
+    },
+    {
+      "id": 155157307,
+      "surface": "worn",
+      "trees": "avenue"
+    },
+    {
+      "id": 163503589,
+      "surface": "path",
+      "trees": "garden"
+    },
+    {
+      "id": 155157279,
+      "lamp": "short",
+      "surface": "worn",
+      "trees": "garden"
+    },
+    {
+      "id": 155157263,
+      "surface": "dark",
+      "trees": "garden"
+    },
+    {
+      "id": 159427296,
+      "surface": "worn",
+      "trees": "garden"
+    },
+    {
+      "id": 114646968,
+      "trees": "garden"
+    },
+    {
+      "id": 112992793,
+      "trees": "garden"
+    },
+    {
+      "id": 112992787,
+      "trees": "garden"
+    },
+    {
+      "id": 140505898,
+      "trees": "garden"
+    },
+    {
+      "id": 117852622,
+      "surface": "dark",
+      "trees": "garden"
+    },
+    {
+      "id": 166362241,
+      "trees": "garden"
+    },
+    {
+      "id": 160665203,
+      "trees": "garden",
+      "surface": "worn"
+    },
+    {
+      "id": 110064270,
+      "trees": "garden"
+    },
+    {
+      "id": 152862813,
+      "trees": "garden",
+      "surface": "worn"
+    },
+    {
+      "id": 161758766,
+      "surface": "worn",
+      "trees": "garden"
+    },
+    {
+      "id": 167269275,
+      "surface": "worn",
+      "trees": "garden"
+    },
+    {
+      "id": 167267942,
+      "surface": "worn",
+      "trees": "garden"
+    },
+    {
+      "id": 160960326,
+      "surface": "light",
+      "trees": "wood"
+    },
+    {
+      "id": 159569264,
+      "lamp": "column",
+      "trees": "garden"
+    },
+    {
+      "id": 175827476,
+      "surface": "worn",
+      "trees": "wood"
+    },
+    {
+      "id": 170066316,
+      "surface": "light",
+      "trees": "garden",
+      "lamp": "column",
+      "bin": "bin"
+    },
+    {
+      "id": 153139376,
+      "surface": "dark",
+      "trees": "wood"
+    },
+    {
+      "id": 129257648,
+      "surface": "light",
+      "trees": "wood",
+      "lamp": "column"
+    },
+    {
+      "id": 153139325,
+      "trees": "garden"
+    },
+    {
+      "id": 168436926,
+      "surface": "worn",
+      "trees": "avenue"
+    },
+    {
+      "id": 129656542,
+      "surface": "worn",
+      "trees": "garden"
+    },
+    {
+      "id": 163497661,
+      "trees": "garden"
+    },
+    {
+      "id": 152860470,
+      "surface": "worn",
+      "trees": "garden"
+    },
+    {
+      "id": 149016759,
+      "surface": "worn"
+    },
+    {
+      "id": 160789518,
+      "surface": "worn",
+      "lamp": "short"
+    },
+    {
+      "id": 164075226,
+      "surface": "light",
+      "lamp": "short"
+    },
+    {
+      "id": 164075493,
+      "surface": "light"
+    },
+    {
+      "id": 160797655,
+      "surface": "light",
+      "lamp": "short"
+    },
+    {
+      "id": 153715487,
+      "trees": "garden"
+    },
+    {
+      "id": 153627366,
+      "surface": "worn",
+      "trees": "garden",
+      "lamp": "column"
+    },
+    {
+      "id": 153628093,
+      "surface": "dark"
+    },
+    {
+      "id": 153715529,
+      "trees": "garden",
+      "surface": "dark",
+      "lamp": "parkLamp"
+    },
+    {
+      "id": 131701953,
+      "surface": "dark"
+    },
+    {
+      "id": 136129464,
+      "surface": "light"
+    },
+    {
+      "id": 102690445,
+      "trees": "avenue",
+      "surface": "worn"
+    },
+    {
+      "id": 110012823,
+      "trees": "garden"
+    },
+    {
+      "id": 14039999,
+      "surface": "worn"
+    },
+    {
+      "id": 177904052,
+      "surface": "worn"
+    },
+    {
+      "id": 14283740,
+      "surface": "worn"
+    },
+    {
+      "id": 115730376,
+      "surface": "dark"
+    },
+    {
+      "id": 169952528,
+      "trees": "garden"
+    },
+    {
+      "id": 137895263,
+      "trees": "garden"
+    },
+    {
+      "id": 159665315,
+      "trees": "garden",
+      "surface": "dark",
+      "lamp": "parkLamp"
+    },
+    {
+      "id": 164467351,
+      "trees": "avenue",
+      "surface": "light"
+    },
+    {
+      "id": 153617640,
+      "trees": "garden",
+      "surface": "dark"
+    },
+    {
+      "id": 153617572,
+      "trees": "garden",
+      "surface": "dark",
+      "lamp": "column"
+    },
+    {
+      "id": 151248661,
+      "trees": "garden"
+    },
+    {
+      "id": 123360142,
+      "lamp": "column",
+      "surface": "worn"
+    },
+    {
+      "id": 128249732,
+      "trees": "garden",
+      "surface": "path"
+    },
+    {
+      "id": 151215804,
+      "surface": "dark",
+      "trees": "garden"
+    },
+    {
+      "id": 151248836,
+      "trees": "garden"
+    },
+    {
+      "id": 119558602,
+      "trees": "garden",
+      "surface": "worn",
+      "lamp": "parkLamp"
+    },
+    {
+      "id": 153334966,
+      "trees": "garden",
+      "surface": "light"
+    },
+    {
+      "id": 153305245,
+      "trees": "garden",
+      "surface": "worn"
+    },
+    {
+      "id": 14208130,
+      "surface": "sett"
+    },
+    {
+      "id": 120543191,
+      "lamp": "short"
+    },
+    {
+      "id": 153334697,
+      "surface": "dark",
+      "bin": "squareBin"
+    },
+    {
+      "id": 165018116,
+      "surface": "dark"
+    },
+    {
+      "id": 153730104,
+      "trees": "garden",
+      "surface": "dark",
+      "bin": "bin"
+    },
+    {
+      "id": 114674947,
+      "trees": "garden",
+      "surface": "dark",
+      "lamp": "parkLamp"
+    },
+    {
+      "id": 153715361,
+      "trees": "garden",
+      "surface": "light",
+      "lamp": "parkLamp"
+    },
+    {
+      "id": 114674979,
+      "trees": "garden",
+      "surface": "worn"
+    },
+    {
+      "id": 153805349,
+      "trees": "garden",
+      "surface": "worn",
+      "lamp": "column"
+    },
+    {
+      "id": 152923861,
+      "surface": "worn",
+      "trees": "avenue",
+      "lamp": "column"
+    },
+    {
+      "id": 153298629,
+      "surface": "light"
+    },
+    {
+      "id": 151335640,
+      "trees": "garden",
+      "surface": "dark"
+    },
+    {
+      "id": 153295578,
+      "trees": "avenue",
+      "surface": "light"
+    },
+    {
+      "id": 151339498,
+      "trees": "avenue",
+      "surface": "path"
+    },
+    {
+      "id": 117923382,
+      "surface": "worn"
+    },
+    {
+      "id": 110018807,
+      "trees": "garden"
+    },
+    {
+      "id": 148055842,
+      "trees": "avenue",
+      "surface": "path"
+    },
+    {
+      "id": 149018174,
+      "trees": "garden",
+      "surface": "dark",
+      "bin": "bin"
+    },
+    {
+      "id": 153855427,
+      "lamp": "column",
+      "surface": "worn",
+      "campus": {
+        "id": 9887904,
+        "cell": 506,
+        "part": 0,
+        "facade": "pool",
+        "floors": 2
+      }
+    },
+    {
+      "id": 133742924,
+      "surface": "light"
+    },
+    {
+      "id": 114674488,
+      "trees": "wood",
+      "surface": "path"
+    },
+    {
+      "id": 129480247,
+      "trees": "garden",
+      "surface": "light"
+    },
+    {
+      "id": 109523408,
+      "trees": "garden",
+      "surface": "worn"
+    },
+    {
+      "id": 163789420,
+      "trees": "garden",
+      "surface": "dark"
+    },
+    {
+      "id": 171227699,
+      "trees": "garden"
+    },
+    {
+      "id": 151106213,
+      "trees": "garden",
+      "bin": "bin"
+    },
+    {
+      "id": 151106393,
+      "trees": "avenue",
+      "lamp": "column",
+      "bin": "bin"
+    },
+    {
+      "id": 151106296,
+      "bin": "bin"
+    },
+    {
+      "id": 122267227,
+      "trees": "avenue",
+      "bench": "ironSeat",
+      "surface": "path"
+    },
+    {
+      "id": 132247982,
+      "trees": "garden",
+      "campus": {
+        "id": 546012204,
+        "cell": 464,
+        "part": 129,
+        "facade": "glass",
+        "floors": 8
+      }
+    },
+    {
+      "id": 153301954,
+      "trees": "avenue"
+    },
+    {
+      "id": 153296249,
+      "trees": "avenue",
+      "bench": "ironSeat"
+    },
+    {
+      "id": 151335738,
+      "trees": "avenue",
+      "surface": "path"
+    },
+    {
+      "id": 107373681,
+      "surface": "sett"
+    },
+    {
+      "id": 107373653,
+      "campus": {
+        "id": 8617448,
+        "cell": 465,
+        "part": 0,
+        "facade": "band",
+        "floors": 5
+      }
+    },
+    {
+      "id": 14558801,
+      "trees": "wood",
+      "surface": "path"
+    },
+    {
+      "id": 107373716,
+      "lamp": "parkLamp",
+      "surface": "worn"
+    },
+    {
+      "id": 109747434,
+      "surface": "worn"
+    },
+    {
+      "id": 115939849,
+      "surface": "sett"
+    },
+    {
+      "id": 14437608,
+      "trees": "avenue"
+    },
+    {
+      "id": 14261306,
+      "trees": "garden"
+    },
+    {
+      "id": 117856710,
+      "surface": "dark",
+      "trees": "garden"
+    },
+    {
+      "id": 14267063,
+      "surface": "dark"
+    },
+    {
+      "id": 117801613,
+      "trees": "avenue",
+      "surface": "dark",
+      "lamp": "column"
+    },
+    {
+      "id": 114031766,
+      "surface": "light"
+    },
+    {
+      "id": 167261754,
+      "surface": "worn"
+    },
+    {
+      "id": 167261942,
+      "trees": "wood",
+      "lamp": "column"
+    },
+    {
+      "id": 151070820,
+      "trees": "garden",
+      "lamp": "parkLamp",
+      "campus": {
+        "id": 9834960,
+        "cell": 587,
+        "part": 0,
+        "facade": "mall",
+        "floors": 1
+      }
+    },
+    {
+      "id": 159568250,
+      "lamp": "parkLamp",
+      "surface": "dark"
+    },
+    {
+      "id": 153150787,
+      "lamp": "column",
+      "trees": "avenue",
+      "surface": "worn"
+    },
+    {
+      "id": 110063547,
+      "lamp": "column",
+      "trees": "garden",
+      "surface": "light"
+    },
+    {
+      "id": 164075217,
+      "trees": "garden",
+      "surface": "worn"
+    },
+    {
+      "id": 114100166,
+      "lamp": "column",
+      "surface": "dark",
+      "trees": "wood"
+    },
+    {
+      "id": 130310169,
+      "lamp": "column",
+      "surface": "worn",
+      "trees": "garden"
+    },
+    {
+      "id": 140505980,
+      "bin": "bin"
+    },
+    {
+      "id": 122052061,
+      "trees": "avenue",
+      "surface": "light"
+    },
+    {
+      "id": 106587095,
+      "campus": {
+        "id": 176740962,
+        "cell": 467,
+        "part": 3,
+        "facade": "baronial",
+        "floors": 3
+      }
+    },
+    {
+      "id": 136182900,
+      "trees": "garden",
+      "surface": "light"
+    },
+    {
+      "id": 136184021,
+      "trees": "garden"
+    },
+    {
+      "id": 136182915,
+      "trees": "garden",
+      "bench": "bench",
+      "surface": "light"
+    },
+    {
+      "id": 162653592,
+      "trees": "avenue",
+      "bench": "ironSeat",
+      "surface": "path",
+      "bin": "bin"
+    },
+    {
+      "id": 156661466,
+      "trees": "avenue",
+      "bench": "ironSeat",
+      "surface": "path"
+    },
+    {
+      "id": 154316873,
+      "trees": "avenue",
+      "surface": "path"
+    },
+    {
+      "id": 122267095,
+      "trees": "avenue",
+      "lamp": "parkLamp",
+      "surface": "path",
+      "bin": "bin"
+    },
+    {
+      "id": 151335670,
+      "trees": "avenue",
+      "surface": "path"
+    },
+    {
+      "id": 125476882,
+      "surface": "dark"
+    },
+    {
+      "id": 165754787,
+      "surface": "dark",
+      "trees": "wood"
+    },
+    {
+      "id": 148074007,
+      "surface": "sett",
+      "trees": "wood"
+    },
+    {
+      "id": 148073994,
+      "surface": "sett",
+      "lamp": "short"
+    },
+    {
+      "id": 107861472,
+      "trees": "garden",
+      "surface": "light",
+      "lamp": "lantern"
+    },
+    {
+      "id": 148073987,
+      "trees": "garden",
+      "surface": "sett"
+    },
+    {
+      "id": 14075838,
+      "trees": "garden",
+      "surface": "light"
+    },
+    {
+      "id": 148060612,
+      "surface": "sett"
+    },
+    {
+      "id": 175315715,
+      "trees": "garden"
+    },
+    {
+      "id": 109817353,
+      "trees": "garden"
+    },
+    {
+      "id": 108373100,
+      "surface": "worn"
+    },
+    {
+      "id": 148342911,
+      "surface": "sett",
+      "lamp": "column"
+    },
+    {
+      "id": 108015638,
+      "surface": "dark"
+    },
+    {
+      "id": 152154452,
+      "surface": "worn",
+      "trees": "avenue",
+      "lamp": "column"
+    },
+    {
+      "id": 128639817,
+      "surface": "worn",
+      "lamp": "column",
+      "trees": "garden"
+    },
+    {
+      "id": 193878589,
+      "trees": "wood"
+    },
+    {
+      "id": 107964498,
+      "surface": "light",
+      "trees": "wood",
+      "lamp": "lantern"
+    },
+    {
+      "id": 143697406,
+      "surface": "path",
+      "trees": "garden"
+    },
+    {
+      "id": 191810891,
+      "surface": "path",
+      "lamp": "lantern"
+    },
+    {
+      "id": 110042590,
+      "surface": "worn"
+    },
+    {
+      "id": 150540829,
+      "trees": "garden"
+    },
+    {
+      "id": 104287229,
+      "surface": "sett",
+      "trees": "garden"
+    },
+    {
+      "id": 182702389,
+      "surface": "light",
+      "lamp": "column",
+      "trees": "garden"
+    },
+    {
+      "id": 201979884,
+      "trees": "garden"
+    },
+    {
+      "id": 182704256,
+      "surface": "path",
+      "trees": "garden",
+      "lamp": "column"
+    },
+    {
+      "id": 132398758,
+      "surface": "path"
+    },
+    {
+      "id": 155431975,
+      "surface": "dark",
+      "trees": "garden"
+    },
+    {
+      "id": 156379386,
+      "lamp": "column",
+      "bin": "bin"
+    },
+    {
+      "id": 128674417,
+      "surface": "path"
+    },
+    {
+      "id": 161122697,
+      "surface": "light",
+      "trees": "garden",
+      "lamp": "column"
+    },
+    {
+      "id": 114291941,
+      "surface": "worn",
+      "trees": "garden"
+    },
+    {
+      "id": 185508337,
+      "surface": "path",
+      "trees": "garden"
+    },
+    {
+      "id": 202167499,
+      "surface": "path",
+      "trees": "garden"
+    },
+    {
+      "id": 103161215,
+      "lamp": "lantern"
+    },
+    {
+      "id": 103161188,
+      "trees": "garden"
+    },
+    {
+      "id": 126448825,
+      "trees": "wood"
+    },
+    {
+      "id": 126448918,
+      "trees": "garden"
+    },
+    {
+      "id": 158283159,
+      "surface": "worn",
+      "lamp": "column",
+      "trees": "garden"
+    },
+    {
+      "id": 120557845,
+      "surface": "dark"
+    },
+    {
+      "id": 115641701,
+      "surface": "light"
+    },
+    {
+      "id": 170011904,
+      "trees": "garden",
+      "surface": "dark"
+    },
+    {
+      "id": 108304568,
+      "surface": "light"
+    },
+    {
+      "id": 155322651,
+      "trees": "garden"
+    },
+    {
+      "id": 170027382,
+      "surface": "dark",
+      "trees": "garden",
+      "bin": "bin"
+    },
+    {
+      "id": 170027570,
+      "surface": "dark",
+      "trees": "garden"
+    },
+    {
+      "id": 131575737,
+      "surface": "worn",
+      "trees": "garden"
+    },
+    {
+      "id": 161026574,
+      "surface": "sett",
+      "lamp": "column"
+    },
+    {
+      "id": 131575295,
+      "surface": "dark",
+      "trees": "garden"
+    },
+    {
+      "id": 14284508,
+      "trees": "garden"
+    },
+    {
+      "id": 131655217,
+      "surface": "sett"
+    },
+    {
+      "id": 14286627,
+      "trees": "garden"
+    },
+    {
+      "id": 143249368,
+      "surface": "dark",
+      "trees": "wood",
+      "lamp": "column"
+    },
+    {
+      "id": 191810407,
+      "surface": "worn",
+      "trees": "garden"
+    },
+    {
+      "id": 120580848,
+      "trees": "avenue"
+    },
+    {
+      "id": 14288400,
+      "trees": "garden",
+      "surface": "path"
+    },
+    {
+      "id": 165777659,
+      "surface": "dark",
+      "trees": "garden",
+      "lamp": "column"
+    },
+    {
+      "id": 164175086,
+      "trees": "wood"
+    },
+    {
+      "id": 110152829,
+      "surface": "light"
+    },
+    {
+      "id": 139175875,
+      "trees": "avenue",
+      "surface": "worn"
+    },
+    {
+      "id": 131635434,
+      "surface": "worn"
+    },
+    {
+      "id": 133534064,
+      "surface": "dark",
+      "trees": "avenue"
+    },
+    {
+      "id": 110153108,
+      "trees": "garden",
+      "surface": "light",
+      "lamp": "column"
+    },
+    {
+      "id": 117846781,
+      "trees": "garden"
+    },
+    {
+      "id": 134026931,
+      "surface": "dark",
+      "trees": "garden"
+    },
+    {
+      "id": 184040930,
+      "surface": "light",
+      "trees": "garden",
+      "bin": "bin",
+      "lamp": "column"
+    },
+    {
+      "id": 168109650,
+      "surface": "light",
+      "trees": "garden"
+    },
+    {
+      "id": 168110580,
+      "trees": "garden",
+      "lamp": "column"
+    },
+    {
+      "id": 106950126,
+      "surface": "path"
+    },
+    {
+      "id": 114309297,
+      "surface": "worn"
+    },
+    {
+      "id": 130354550,
+      "surface": "light",
+      "lamp": "column"
+    },
+    {
+      "id": 180164310,
+      "trees": "garden"
+    },
+    {
+      "id": 148052772,
+      "surface": "light",
+      "lamp": "column",
+      "trees": "garden"
+    },
+    {
+      "id": 115044666,
+      "surface": "worn",
+      "lamp": "column",
+      "trees": "wood"
+    },
+    {
+      "id": 129698564,
+      "surface": "dark",
+      "lamp": "column",
+      "trees": "garden"
+    },
+    {
+      "id": 193689390,
+      "surface": "light",
+      "lamp": "column",
+      "trees": "garden"
+    },
+    {
+      "id": 164802479,
+      "surface": "worn"
+    },
+    {
+      "id": 164804424,
+      "surface": "dark",
+      "trees": "avenue"
+    },
+    {
+      "id": 164791922,
+      "surface": "dark",
+      "trees": "avenue"
+    },
+    {
+      "id": 145073093,
+      "surface": "path",
+      "trees": "garden"
+    },
+    {
+      "id": 122722230,
+      "surface": "path",
+      "trees": "wood"
+    },
+    {
+      "id": 108974394,
+      "trees": "wood"
+    },
+    {
+      "id": 190569661,
+      "surface": "worn",
+      "trees": "garden"
+    },
+    {
+      "id": 107008473,
+      "trees": "avenue",
+      "lamp": "parkLamp"
+    },
+    {
+      "id": 108077729,
+      "surface": "path",
+      "trees": "garden",
+      "bin": "bin"
+    },
+    {
+      "id": 122639886,
+      "surface": "path",
+      "trees": "garden",
+      "lamp": "parkLamp",
+      "bench": "ironSeat"
+    },
+    {
+      "id": 141625518,
+      "surface": "path",
+      "trees": "garden"
+    },
+    {
+      "id": 200095820,
+      "surface": "path",
+      "trees": "garden"
+    },
+    {
+      "id": 193213692,
+      "trees": "garden"
+    },
+    {
+      "id": 117638183,
+      "trees": "wood"
+    },
+    {
+      "id": 142264314,
+      "surface": "sett"
+    },
+    {
+      "id": 13731596,
+      "trees": "garden",
+      "surface": "sett"
+    },
+    {
+      "id": 139570408,
+      "surface": "worn",
+      "trees": "wood"
+    },
+    {
+      "id": 13036686,
+      "trees": "avenue",
+      "surface": "sett"
+    },
+    {
+      "id": 142264004,
+      "surface": "worn",
+      "trees": "garden"
+    },
+    {
+      "id": 110623419,
+      "trees": "garden"
+    },
+    {
+      "id": 128639946,
+      "surface": "sett",
+      "trees": "wood"
+    },
+    {
+      "id": 139990781,
+      "surface": "light"
+    },
+    {
+      "id": 106257739,
+      "surface": "sett",
+      "trees": "avenue"
+    },
+    {
+      "id": 14284801,
+      "trees": "wood"
+    },
+    {
+      "id": 162678474,
+      "surface": "sett"
+    },
+    {
+      "id": 117443225,
+      "surface": "sett",
+      "trees": "garden"
+    },
+    {
+      "id": 14081869,
+      "surface": "dark"
+    },
+    {
+      "id": 13901666,
+      "trees": "garden",
+      "lamp": "column"
+    },
+    {
+      "id": 14053884,
+      "surface": "light",
+      "lamp": "column"
+    },
+    {
+      "id": 114062516,
+      "surface": "light"
+    },
+    {
+      "id": 122228572,
+      "surface": "path",
+      "trees": "garden"
+    },
+    {
+      "id": 169535379,
+      "surface": "dark",
+      "trees": "wood"
+    },
+    {
+      "id": 13419889,
+      "trees": "wood"
+    },
+    {
+      "id": 107014198,
+      "surface": "path"
+    },
+    {
+      "id": 175576927,
+      "trees": "garden"
+    },
+    {
+      "id": 162654755,
+      "surface": "worn",
+      "lamp": "column"
+    },
+    {
+      "id": 109814360,
+      "trees": "garden"
+    },
+    {
+      "id": 162657657,
+      "surface": "dark",
+      "trees": "garden",
+      "lamp": "column"
+    },
+    {
+      "id": 110012589,
+      "surface": "worn"
+    },
+    {
+      "id": 110138418,
+      "trees": "garden"
+    },
+    {
+      "id": 191930478,
+      "surface": "dark",
+      "trees": "wood",
+      "lamp": "column"
+    },
+    {
+      "id": 104963903,
+      "surface": "worn",
+      "trees": "avenue"
+    },
+    {
+      "id": 137813850,
+      "surface": "dark",
+      "trees": "garden",
+      "lamp": "column"
+    },
+    {
+      "id": 125756777,
+      "surface": "worn",
+      "trees": "garden",
+      "lamp": "column"
+    },
+    {
+      "id": 14275967,
+      "lamp": "lantern"
+    },
+    {
+      "id": 141941262,
+      "trees": "garden",
+      "surface": "path"
+    },
+    {
+      "id": 124946430,
+      "trees": "garden"
+    }
+  ]
+}

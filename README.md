@@ -72,6 +72,7 @@ Run `npm run dev` and open the URL Astro prints. See the [rebuild guide](docs/ci
 - `npm run test:survey` checks live LiDAR readings.
 - `npm run test:e2e` tests the map in Chrome.
 - `npm run build` builds the site with the Cloudflare adapter.
+- `npm run deploy:check` checks the [web-only Cloudflare deployment](docs/city.md#deploy-the-web-app-to-cloudflare) without publishing. Use `npm run deploy` to publish.
 
 </details>
 

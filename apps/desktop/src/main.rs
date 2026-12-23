@@ -1,4 +1,6 @@
 mod atlas;
+mod graphics;
+use graphics::{Effects, Priority};
 mod benchmark;
 mod city;
 #[path = "../../../modes/drone/mod.rs"]
@@ -12,6 +14,7 @@ mod phone;
 mod render;
 mod replay;
 mod streets;
+mod survey;
 #[path = "../../../modes/walking/mod.rs"]
 mod walking;
 use anyhow::{Context, Result};
@@ -42,6 +45,9 @@ struct Settings {
     walk_speed: f32,
     eye_height: f32,
     adaptive: bool,
+    priority: Priority,
+    reflections: bool,
+    contact: bool,
     target: u32,
     scale: f32,
     #[serde(default = "default_visibility_km")]
@@ -61,6 +67,9 @@ impl Default for Settings {
             walk_speed: 2.6,
             eye_height: 1.68,
             adaptive: true,
+            priority: Priority::Balanced,
+            reflections: true,
+            contact: true,
             target: 60,
             scale: 1.,
             visibility_km: default_visibility_km(),
@@ -83,21 +92,6 @@ impl Settings {
         std::fs::create_dir_all(path.parent().unwrap())?;
         std::fs::write(path, serde_json::to_vec(self)?)?;
         Ok(())
-    }
-    fn adapt(&self, current: f32, ms: f32) -> f32 {
-        if !self.adaptive {
-            return self.scale;
-        }
-        let ratio = ms * self.target as f32 / 1000.;
-        (current
-            + if ratio > 1.12 {
-                -0.08
-            } else if ratio < 1.045 {
-                0.025
-            } else {
-                0.
-            })
-        .clamp(0.45, self.scale)
     }
 }
 struct Camera {
@@ -149,6 +143,7 @@ fn adapter(instance: &wgpu::Instance, surface: Option<&wgpu::Surface>) -> Result
     }))
     .context("No compatible graphics adapter")
 }
+type LoadedTile = Result<(Tile, render::Mesh)>;
 struct Game {
     window: Arc<Window>,
     surface: wgpu::Surface<'static>,
@@ -162,7 +157,7 @@ struct Game {
     city: Arc<City>,
     tiles: HashMap<i32, Tile>,
     requests: mpsc::Sender<i32>,
-    results: mpsc::Receiver<(i32, Result<Tile>)>,
+    results: mpsc::Receiver<(i32, LoadedTile)>,
     street_worker: streets::Worker,
     pending: Option<i32>,
     failed: HashSet<i32>,
@@ -176,6 +171,7 @@ struct Game {
     drag: bool,
     settings: Settings,
     menu: bool,
+    survey: survey::Browser,
     notice: String,
     last: Instant,
     stats: Instant,
@@ -183,6 +179,7 @@ struct Game {
     distant: usize,
     ms: f32,
     scale: f32,
+    effects: Effects,
 }
 fn nearby(city: &City, pos: Vec2, range: f32, failed: &HashSet<i32>) -> Vec<(i32, f32)> {
     let grid = &city.grid;
@@ -244,9 +241,14 @@ impl Game {
         let (requests, inbox) = mpsc::channel();
         let (outbox, results) = mpsc::channel();
         let source = city.clone();
+        let uploader = renderer.uploader();
         std::thread::spawn(move || {
             while let Ok(id) = inbox.recv() {
-                if outbox.send((id, source.load(id))).is_err() {
+                let result = source.load(id).map(|mut tile| {
+                    let mesh = uploader.prepare(&source, &mut tile);
+                    (tile, mesh)
+                });
+                if outbox.send((id, result)).is_err() {
                     break;
                 }
             }
@@ -291,12 +293,14 @@ impl Game {
             drag: false,
             settings,
             menu: false,
+            survey: survey::Browser::default(),
             notice: String::new(),
             last: Instant::now(),
             stats: Instant::now(),
             frames: 0,
             distant: 0,
             ms: 16.7,
+            effects: Effects::default(),
             scale,
         })
     }
@@ -304,8 +308,8 @@ impl Game {
         if let Ok((id, result)) = self.results.try_recv() {
             self.pending = None;
             match result {
-                Ok(mut tile) => {
-                    self.renderer.add(&self.city, id, &mut tile);
+                Ok((tile, mesh)) => {
+                    self.renderer.install(id, &tile, mesh);
                     self.tiles.insert(id, tile);
                 }
                 Err(e) => {
@@ -382,7 +386,7 @@ impl Game {
             }
             return;
         }
-        if self.menu {
+        if self.menu || self.survey.open {
             self.speed = 0.;
             self.stick = Vec2::ZERO;
             return;
@@ -454,6 +458,10 @@ impl Game {
             egui::Rect::from_min_max(egui::Pos2::ZERO, egui::pos2(1., 1.)),
             egui::Color32::WHITE,
         );
+        if self.survey.open {
+            self.survey_dialog(ctx);
+            return;
+        }
         self.map_ui(ctx);
         if self.settings.overlay {
             self.performance_hud(ctx);
@@ -463,11 +471,20 @@ impl Game {
                 .frame(map_ui::panel().inner_margin(16.))
                 .collapsible(false)
                 .resizable(false)
+                .vscroll(true)
+                .max_height((ctx.screen_rect().height()-100.).max(160.))
                 .default_width(342.)
                 .anchor(egui::Align2::CENTER_CENTER, [0., 0.])
                 .show(ctx, |ui| {
                     let s = &mut self.settings;
                     ui.checkbox(&mut s.adaptive, "Adaptive resolution and detail");
+                    ui.add_enabled_ui(s.adaptive,|ui|{
+                        ui.horizontal(|ui|{
+                            for (label,p) in [("Quality",Priority::Quality),("Balanced",Priority::Balanced),("Performance",Priority::Performance)]{
+                                if ui.selectable_value(&mut s.priority,p,label).changed(){self.effects=Effects::default();self.scale=s.scale;}
+                            }
+                        });
+                    });
                     ui.add(egui::Slider::new(&mut s.target, 24..=120).text("Target FPS"));
                     ui.add(egui::Slider::new(&mut s.scale, 0.5..=1.).text("Render scale"));
                     if self.city.horizon.is_some(){
@@ -480,20 +497,17 @@ impl Game {
                     );
                     ui.add(egui::Slider::new(&mut s.detail, 60.0..=1000.).text("Walk / drone façades (m)"));
                     ui.checkbox(&mut s.shadows,"Local building shadows");
+                    ui.horizontal(|ui|{
+                        ui.checkbox(&mut s.reflections,"Glass reflections");
+                        ui.checkbox(&mut s.contact,"Contact shading");
+                    });
                     ui.checkbox(&mut s.overlay, "Show performance");
                     ui.horizontal(|ui| {
-                        for (label, r, d, a) in [
-                            ("Low", 500., 80., 0.65),
-                            ("Medium", 850., 300., 0.85),
-                            ("High", 1250., 500., 1.),
-                            ("Ultra", 1900., 900., 1.),
-                        ] {
-                            if ui.button(label).clicked() {
-                                s.shadows = label!="Low";
-                                s.scale = a;
-                                s.range = r;
-                                s.detail = d;
-                                self.scale = a;
+                        for preset in graphics::Preset::ALL {
+                            if ui.button(preset.label()).clicked() {
+                                preset.apply(s);
+                                self.effects=Effects::default();
+                                self.scale = s.scale;
                             }
                         }
                     });
@@ -545,8 +559,12 @@ impl Game {
             // Background presentation can be throttled by the window server.
             // Its frame times say nothing about foreground rendering capacity.
             if self.window.has_focus() {
-                self.scale = self.settings.adapt(self.scale, self.ms);
+                self.scale = self.effects.step(&self.settings, self.scale, self.ms);
             }
+        }
+        if !self.settings.adaptive {
+            self.effects = Effects::default();
+            self.scale = self.settings.scale;
         }
         self.stream();
         self.update(dt);
@@ -615,7 +633,18 @@ impl Game {
         } else {
             None
         };
-        gpu.shadows_on = self.settings.shadows && gpu.map[0] < 2.;
+        let cost = if self.phone.active {
+            0
+        } else {
+            self.effects.level
+        };
+        gpu.shadows_on = self.settings.shadows && gpu.map[0] < 2. && cost < 2;
+        gpu.effects = [
+            u8::from(self.settings.reflections && cost < 1) as f32,
+            u8::from(self.settings.contact && cost < 2) as f32,
+            u8::from(cost == 0) as f32,
+            0.,
+        ];
         let image = match self.surface.get_current_texture() {
             Ok(v) => v,
             Err(wgpu::SurfaceError::Lost | wgpu::SurfaceError::Outdated) => {
@@ -640,12 +669,7 @@ impl Game {
                 if self.phone.active {
                     self.settings.detail.max(500.) * self.phone.zoom.max(1.)
                 } else {
-                    self.settings.detail
-                        * if self.settings.adaptive {
-                            self.scale
-                        } else {
-                            1.
-                        }
+                    self.effects.distance(&self.settings)
                 },
                 &mut encoder,
             );
@@ -723,13 +747,23 @@ impl ApplicationHandler for App {
             .create_window(
                 Window::default_attributes()
                     .with_title(format!("Edinmap  ·  {}", self.city.name))
-                    .with_inner_size(winit::dpi::LogicalSize::new(1180, 760)),
+                    .with_inner_size(
+                        if self.benchmark.as_ref().is_some_and(|b| b.site.is_some()) {
+                            winit::dpi::Size::Physical(winit::dpi::PhysicalSize::new(1280, 800))
+                        } else {
+                            winit::dpi::Size::Logical(winit::dpi::LogicalSize::new(1180., 760.))
+                        },
+                    ),
             )
             .unwrap();
         let mut game =
             Game::new(Arc::new(window), self.city.clone()).expect("Desktop initialization");
-        if self.benchmark.is_some() {
-            game.nav.active = false;
+        if let Some(run) = &self.benchmark {
+            if let Err(e) = run.prepare(&mut game) {
+                self.error = Some(e);
+                event.exit();
+                return;
+            }
         }
         if self.check.is_some() {
             game.settings = Settings::default();
@@ -757,7 +791,40 @@ impl ApplicationHandler for App {
     }
     fn window_event(&mut self, event: &ActiveEventLoop, _: WindowId, e: WindowEvent) {
         let Some(g) = self.game.as_mut() else { return };
+        // The check feeds egui its own pointer events. Real pointer movement
+        // between a synthetic press and the next redraw can redirect that tap.
+        if self.check.is_some()
+            && matches!(
+                e,
+                WindowEvent::CursorMoved { .. }
+                    | WindowEvent::CursorEntered { .. }
+                    | WindowEvent::CursorLeft { .. }
+                    | WindowEvent::MouseInput { .. }
+                    | WindowEvent::MouseWheel { .. }
+                    | WindowEvent::PinchGesture { .. }
+            )
+        {
+            return;
+        }
         let response = g.ui.on_window_event(&g.window, &e);
+        if g.survey.open {
+            match &e {
+                WindowEvent::KeyboardInput { event, .. } => {
+                    if event.state == ElementState::Pressed
+                        && event.physical_key == PhysicalKey::Code(Key::Escape)
+                    {
+                        g.survey.close();
+                    }
+                    return;
+                }
+                WindowEvent::MouseInput { .. }
+                | WindowEvent::PinchGesture { .. }
+                | WindowEvent::RotationGesture { .. }
+                | WindowEvent::MouseWheel { .. }
+                | WindowEvent::CursorMoved { .. } => return,
+                _ => {}
+            }
+        }
         match e {
             WindowEvent::CloseRequested => {
                 if self.check.is_some() {
@@ -837,6 +904,7 @@ impl ApplicationHandler for App {
                             }
                             Key::F3 => g.settings.overlay = !g.settings.overlay,
                             _ if g.menu || g.ctx.wants_keyboard_input() => {}
+                            Key::KeyP if g.city.survey.is_some() => g.open_survey(),
                             Key::KeyC if !map && !g.camera.fly => g.open_phone(),
                             Key::KeyF if !map && g.camera.fly => g.camera.look_offset = 0.,
                             Key::KeyM if !map => g.back_to_map(),
@@ -951,11 +1019,11 @@ fn main() -> Result<()> {
             let mut app = App {
                 city,
                 game: None,
-                check: if action==Some("--check-map"){Some(map_check::Check::new(args.next().context("Pass a new directory")?.into())?)}else{None},
+                check: if action==Some("--check-map"){Some(map_check::Check::new(args.next().context("Pass a new directory")?.into(),args.next())?)}else{None},
                 benchmark: if action==Some("--benchmark") {
                     let target = args.next().map(|v| v.parse()).transpose()?.unwrap_or(60);
                     let seconds = args.next().map(|v| v.parse()).transpose()?.unwrap_or(20);
-                    Some(benchmark::Run::new(target, seconds)?)
+                    Some(benchmark::Run::new(target, seconds,&args.next().unwrap_or_else(||"high".into()),args.next())?)
                 } else {
                     None
                 },
@@ -1012,9 +1080,9 @@ mod tests {
     #[test]
     fn adaptation() {
         let s = Settings::default();
-        assert!(s.adapt(1., 30.) < 1.);
-        assert_eq!(s.adapt(0.45, 60.), 0.45);
-        assert!(s.adapt(0.6, 12.) > 0.6);
+        assert!(Effects { level: 3 }.step(&s, 1., 30.) < 1.);
+        assert_eq!(Effects { level: 3 }.step(&s, 0.45, 60.), 0.45);
+        assert!(Effects { level: 3 }.step(&s, 0.6, 12.) > 0.6);
         for target in [30, 60] {
             let s = Settings {
                 target,
@@ -1022,14 +1090,17 @@ mod tests {
             };
             let mut scale = 1.;
             for _ in 0..16 {
-                scale = s.adapt(scale, 2000. / target as f32)
+                scale = Effects { level: 3 }.step(&s, scale, 2000. / target as f32)
             }
             assert_eq!(scale, 0.45);
             for _ in 0..32 {
-                scale = s.adapt(scale, 800. / target as f32)
+                scale = Effects { level: 3 }.step(&s, scale, 800. / target as f32)
             }
             assert_eq!(scale, 1.);
-            assert_eq!(s.adapt(0.8, 1080. / target as f32), 0.8);
+            assert_eq!(
+                Effects { level: 3 }.step(&s, 0.8, 1080. / target as f32),
+                0.8
+            );
         }
     }
 }

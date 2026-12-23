@@ -1,0 +1,125 @@
+# Edinburgh streets beyond the Royal Mile
+
+The detailed offline package includes the web survey, the [Royal Mile](royal-mile.md) and a citywide layer of estimated architecture, trees and street furniture. The renderer needs no external services. The web export retains its existing geometry and materials.
+
+## What the viewer shows
+
+Use **Settings → Jump to a view** and select a district. Each view starts on foot. Look along one side of the street, cross the road and turn back. Switch to the drone to check the roofs and transitions between blocks.
+
+| Compare                                        | Look for                                                                                             |
+| ---------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| New Town and Stockbridge                       | Dressed stone, tall sash windows, lanterns, iron benches and the different scales of the two streets |
+| Marchmont, Morningside and Gorgie              | Stone colour, projecting bays, entrances and shop canopies                                           |
+| The Shore in Leith, Leith docks and Portobello | Render, brick, modern glazing and the design of quayside lamps and seats                             |
+| Liberton, Wester Hailes and Sighthill          | Low-rise housing, brick and harling, flat roofs, path lamps and industrial streets                   |
+| Queensferry                                    | Painted façades, shutters and the relationship between entrances, kerbs and steep terrain            |
+
+The twelve [camera positions](../cities/edinburgh/district-views.json) are repeatable. Search by district or street name on the map to explore around each one. For a reproducible screenshot run the following command with the matching package installed.
+
+```sh
+apps/desktop/target/release/edinmap .review/edinburgh --snapshot .review/marchmont.ppm Marchmont 12
+```
+
+### Photo survey and image credits
+
+In either app, open map information and choose **Photo survey and image credits**. On desktop, press **P** or use the **P** button on the map. Pan, zoom, search by subject or photographer, and filter by feature. Select a record to see its credit and licence. **Explore camera location** goes to the recorded viewpoint on the main map.
+
+Pins show approximate camera positions only. The 16 references without usable camera coordinates remain in the list with their credits and no jump action. The web endpoint and [desktop index](../tools/survey.ts) share a [field allowlist](../cities/edinburgh/survey/register.ts). Neither exposes subject locations, house outlines, building identifiers or matching counts. A separate set of 16 evaluation photos stays outside the index. Original titles and linked external pages can still identify the subject.
+
+The [desktop index](../tools/survey.ts) travels with the city package. Older packages without it can still open. Source links open online only when selected. The app ships no source photographs.
+
+### Evidence and limits
+
+- Positions, footprints, known roofs, entrances and heights use the existing survey. The [street survey](../cities/edinburgh/survey/observations.json) contributes measurements to a subset of façades. Most of the city still uses mapped and procedural detail. The Royal Mile retains its observed and estimated wall plans, and specific landmark models take precedence.
+- For eligible building parts, a mapped colour or material takes precedence. A directly matched frontage then takes priority over nearby colours. Otherwise two distinct mapped buildings of the same type within 95 m and less than 4 m of the target height must agree before their colour is reused. The lookup spans cell boundaries. A date-derived historic tint is not counted as a mapped colour.
+- Without that evidence, [local rules](../cities/edinburgh/districts.ts) select a family from the building type, height, age hints, roof, nearest weighted area and a stable block and building variation. The areas are hand-placed design guides. Their edges can be visible. They do not identify historical boundaries or determine the real material of an individual building.
+- The street-facing details use [fitted wall bays](../cities/edinburgh/streetscape.ts). Many small outbuildings, churches, special structures and complex multipart models retain the existing appearance. A building can contribute multiple parts. The manifest counts styled parts separately from individually enhanced walls.
+- The [furniture extraction](../cities/edinburgh/pipeline/furniture.py) checks the SHA-256 of the credited OpenStreetMap input. Fixtures are filtered for steep ground, some road surfaces, proximity to buildings, passages, decks and other objects. The checks use local cell geometry. Exact clearances at seams, waterfronts, kerbs and multi-level crossings still need inspection. Incomplete mapping leaves some streets sparse. Tree positions derive from the existing survey. Species, fixture design, height and facing are estimates.
+
+## Photographic measurements
+
+The survey contains 557 individually credited photographs plus seven additional Royal Mile and Castle references. The [façade register](../cities/edinburgh/survey/observations.json) has 382 material samples. The [street register](../cities/edinburgh/survey/streets.json) links back to 159 of those photographs and adds 116 others. The eleven [landmark studies](../cities/edinburgh/survey/studies.json) use 59 additional photographs. A separate register holds 16 evaluation images. The source register includes the page, author, CC BY-SA 2.0 notice, exact JPEG URL, file digest, projected coordinates and, where applicable, a feature and material sample. The photographs stay in an ignored local cache. There is no online service, texture atlas made from photographs, or trained model in the game. See the [Geograph API](https://www.geograph.org.uk/article/Geograph-Image-APIs) and [licence](https://creativecommons.org/licenses/by-sa/2.0/). Keep the credits with the package and check permissions for any new use.
+
+1. Review the street, subject, footprint, viewing direction and any available address or second view. Camera and subject coordinates in local metres are approximate. The listed subject for 17 Heriot Row is over 100 m from the mapped entrance. The address and a second view of the door and lamp identify the selected frontage. A matching coordinate alone is insufficient.
+2. Record a wall only where there is a plausible individual match. Pin the cell, part, building ID, edge and midpoint. Record visible storeys and a bay count where readable. Zero bays requests a width-based estimate. The selected edge uses the observed rows. Entrances are recorded by zero-based bay along that edge at 17 Heriot Row and Maritime House. Their paint is hand classified. Existing mapped doors take priority. No entrance coordinates transfer to neighbouring buildings. Other sides reuse the building material and use normal spacing. Colour samples from repeated photographs are combined. These are visual interpretations, with possible identification errors. They provide no independent measurement of camera pose, depth or physical albedo.
+3. Annotate an unobstructed patch in thousandths of the original image, measured from the top left. The [sampler](../shared/photometry.ts) takes a channel median in a small square and limits lighting variation against a material prior. Mapped paint remains authoritative. The geometry generator can apply iron guards, projected bays, shopfronts and balconies subject to space, wall orientation and clearance.
+4. For the general neighbourhood model, use only original observations as [local evidence](../cities/edinburgh/survey/index.ts). A compatible single subject may tint its own family within 95 m. To change family, at least two distinct, compatible examples must agree, with a leading score at least 25% above the next family and the strongest contributor within 155 m. The outer cutoff is 260 m. Duplicate views cannot supply both votes. Local estimates never become new samples. Mapped and procedural appearance remains available outside supported streets.
+
+The compiler computes the source and housing matches in memory and exports only a per-cell digest of those assignments. Verification recomputes the matches and checks the digest. The source repository retains the build annotations, including precise locations. This privacy change concerns the survey interfaces and compiled data. Counts are by footprint part and exclude the separate Royal Mile inventory. The `colours` breakdown tracks the winning tint independently. A photo may influence style even when the tint comes from a map. Credits include unused records for traceability. To extend the survey, verify the licence and hash first. Put the exact original at `.city-cache/frontages/<id>.jpg`, add the annotation, then run the following commands.
+
+```sh
+node tools/check-survey.ts --measure
+node tools/check-survey.ts
+node --test tests/survey.test.ts tests/housing.test.ts
+```
+
+The first command rewrites the recorded samples after checking every hash. The second checks the measurements without modifying the register. Normal pack builds and offline CI need only the checked-in observations. The verifier recomputes every reference and checks that all pinned walls survived compilation.
+
+### Check against hidden observations
+
+Run `node tools/check-neighbours.ts` with the full web data. It withholds all views of each target building and examples within 14 m, then repeats the style estimate. Of the 21 matched façades, eight had enough remaining evidence. The local model agreed with six of those eight hand labels. The previous model agreed with five. Queensferry High Street and Broughton Place were misclassified by the local model. The shipped model uses the observed style at those addresses. The other 13 lacked support and kept the baseline in this check. This small comparison measures agreement on broad architectural families only. It cannot establish citywide accuracy, exact openings or material colours.
+
+The first street survey used 90 of 104 photographs for 21 frontages and 1,852 nearby estimates. The southern study below adds a separate matching rule. A footprint can qualify for both, so recompute the matches with the compiler for totals.
+
+### South Edinburgh housing
+
+The [housing classifier](../cities/edinburgh/survey/housing.ts) uses 269 photographs of residential streets across four studies. A group describes a particular repeated form on a street or estate. Give different names to adjacent terraces with different roof finishes, wall materials or storey counts. For example, a low row near Dinmont Drive can have a different roof and window rhythm from a block of flats on the same road. Use the same group name across views only when these features agree. An optional brick base marks a contrasting ground storey. A painted parapet reuses the fascia on flat roofs.
+
+The classifier checks the building kind, footprint area, height, known storeys, roof and historic status. Compatible subjects within 90–240 m are scored by distance. A single subject may support a group within at most 115 m. The leading group must score at least 17% higher than the runner-up. Each building must qualify on its own. The compiler connects compatible matches across tile boundaries within 39 m for houses or 62 m for flats and towers. It drops isolated matches and groups without a photograph within 55 m of a member (90 m for towers). A pinned wall takes priority. Known map paint and roof material take priority over colour estimates.
+
+The first southern pass matched 2,318 parts in 106 clusters using 98 of the 105 additional street views. Of these parts, 742 have support from more than one view. Repeated houses remain estimates. Inspect groups with only a single reference and large connected estates before extending their reach.
+
+Run `node tools/check-housing.ts` with the prepared web tiles to compare broad wall materials against [16 withheld photographs](../cities/edinburgh/survey/validation.json). They never enter the classifier. The checker selects the nearest plausible residential centroid within 32 m using height and visible storeys before checking either prediction. It groups the ashlar, villa, tenement and redstone palettes as stone. It found 15 plausible targets. Six used the new matches. The broad material agreed in 14 cases, up from 10 for the same footprints. One Dinmont Drive fallback disagreed and one Minto Street photo lacked a suitable centroid. The same streets can feature in both sets. This small test measures neither geometric accuracy nor generalisation to unseen neighbourhoods.
+
+### From Cameron Toll to the Meadows
+
+The second pass follows Prestonfield and the King’s Buildings through Newington, the Grange and Blackford to Morningside and Marchmont. It continues along the Meadows, around the Commonwealth Pool and into the Southside. The 76 additional housing examples contribute to local estimates. A group can change or split when a more suitable example appears. Recompute the matches when comparing coverage.
+
+For each view, check the building form, wall finish, roof, road material, trees, lamps, benches and bins together. Record only visible features in the [field notes](../cities/edinburgh/survey/streets.json). A housing view reuses its existing ID. Other sources go in `sources` with their own attribution and file digest. Check the source title and viewing direction against the street layout before assigning a landmark. Old photographs can show features that have since changed.
+
+- The [street matcher](../cities/edinburgh/survey/streets.ts) uses the nearest observation for each feature independently. It follows the camera-to-subject line for at most 72 m. The perpendicular limits are 23 m for surface tone, 32 m for fixtures and 42 m for trees. Nearby parallel streets can still be affected. These are local estimates.
+- Surface changes fade over the outer 10 m and only affect opaque pixels with the matching material. The Middle Meadow Walk divider follows a specific mapped path. The collision surface and road network do not change. The [scene generator](../cities/edinburgh/streetscape.ts) varies the existing models at mapped positions. It leaves conifers alone. Tree crown shape and lamp design are approximations.
+- A `campus` entry pins the cell, part and building ID. The [building generator](../cities/edinburgh/survey/campus.ts) reuses window bands, framed openings and cladding on 16 selected buildings. The [university tour](https://edwebcontent.ed.ac.uk/sites/default/files/atoms/files/kbselfguidedtouronline2020.pdf) helps distinguish the campus buildings. For [St Leonard’s Hall](https://portal.historicenvironment.scot/designation/LB28619), the mapped hall and listing take priority over the displaced subject coordinates. The turrets are approximate. A single view gives no direct evidence about hidden sides.
+- Each optional `streetscape` row in a compiled cell contains the photo ID, changed surface texels, adjusted trees, lamps, benches, bins and special buildings, in that order. The divider is a separate path detail. A photograph may have effects in several cells or none. Keep the raw images in the ignored cache and ship credits with the data.
+
+### Beyond the southern districts
+
+The third pass adds 69 housing references and 82 street observations, with some overlap. These cover selected streets from Dalry and Gorgie to Stockbridge, Granton, Newhaven, Leith, Abbeyhill and Portobello. The new housing references inform 739 building parts in 58 groups. Each group represents a local estimate. Gaps between streets remain.
+
+### The Mound and Princes Street Gardens
+
+The fourth pass adds observations in Dean, the West End, Fountainbridge, Bruntsfield and Roseburn and along the gardens. The [gallery models](../cities/edinburgh/survey/galleries.ts) distinguish the [Royal Scottish Academy](https://portal.historicenvironment.scot/designation/LB27744) from the [Scottish National Gallery](https://portal.historicenvironment.scot/designation/LB27679). They share a local coordinate frame and column generator. The garden entrance is an approximation of the [lower galleries](https://www.nationalgalleries.org/art-and-artists/features/scottish-national-gallery-project). The [Ross Fountain model](../cities/edinburgh/survey/gardens.ts) uses the mapped centre, LiDAR elevation and the surrounding water mask to size its pool. The [sculptures](https://portal.historicenvironment.scot/designation/LB27911) are simplified and the water jets are static. A desktop collision circle keeps walkers outside the basin.
+
+The two [George IV Bridge libraries](../cities/edinburgh/survey/libraries.ts) use the height of the bridge for their front doors. The [Central Library](https://portal.historicenvironment.scot/designation/LB27587) has three entrance arches and the [National Library](https://portal.historicenvironment.scot/designation/LB27684) has a blind upper elevation with seven carved figures.
+
+### Royal Mile architecture
+
+The [six detailed desktop models](../cities/edinburgh/survey/royal.ts) replace individual mapped parts. They add Holyroodhouse’s stone window surrounds and turrets, Scottish Parliament roof and façade details, [Dynamic Earth’s canopy](https://www.hopkins.co.uk/projects/civic-and-culture/dynamic-earth-edinburgh/), the City Chambers arcade, the [Mercat Cross and unicorn](https://blog.historicenvironment.scot/2022/09/edinburghs-mercat-cross/) and the crown of St Giles’ Cathedral. The [geometry test](../tests/royal.test.ts) checks the footprint identities, finite vertices and a limit of 45,000 triangles for the Royal Mile and library models together, 18,000 for the two galleries and 6,000 for the fountain. Hidden elevations, ornament, openings and roof profiles are approximations. These models do not change walking surfaces.
+
+### Landmark exceptions
+
+[Three individual corrections](../cities/edinburgh/survey/landmarks.ts) address visible errors in the generic silhouettes. Liberton Tower has a low parapet, end stacks and a raised entrance. Liberton Kirk has corner pinnacles, gabled entrances and tall openings. Inch House has separate roof sections and a rounded entrance turret. Nine credited reference photographs are keyed by building ID. They never vote on nearby housing. Dimensions, openings, stairs and roof details are visual approximations. Terrain, walking collision, street plans and the web tiles retain their survey geometry.
+
+Use a shared feature for a repeated difference. Reserve a new exception for a distinctive structure with a reliable footprint and corroborating views. Confirm that ordinary footprints still use the normal generator, check the triangle budget in [the regression test](../tests/housing.test.ts), and compare the final city archive size. The three replacements together emit 1,343 triangles. No photograph is packaged as a material.
+
+## Rebuild and verify offline
+
+After [desktop setup](desktop.md#build-city-data), use matching prepared inputs in the ignored cache. Without the two environment variables below the packer calls the Python extractors directly. Precomputing these inputs allows reuse on a machine with the same locked Node dependencies and ground rasters.
+
+```sh
+set -e
+mkdir -p .survey-input
+.city-cache/venv/bin/python cities/edinburgh/pipeline/furniture.py > .survey-input/furniture.json
+node tools/navigation.ts .survey-input/navigation
+export CITY_NAVIGATION=.survey-input/navigation
+export CITY_FURNITURE=.survey-input/furniture.json
+node tools/pack.ts .review/clean --relief=.review/relief
+node tools/verify.ts .review/clean
+CITY_BASE_PACK=.review/clean node tools/pack.ts .review/incremental --relief=.review/relief
+diff -qr .review/clean .review/incremental
+CITY_PACK=.review/clean npm run ci:offline
+```
+
+Use fresh output paths. The packer works in batches of 64 cells per survey raster. It checks each reused tile hash, rebuilds the corridor, castle and special bridges, and compares a digest of each cell’s fixture records. Changes to the district generator or model library invalidate every district tile. A new web manifest, including changes to mapped neighbours, requires a clean export. Use a clean build after changing other dependencies or inputs. Use `--no-districts` for a Royal Mile comparison with the same underlying city.
+
+The manifest records the source extract digest and candidate count, algorithm digest, per-cell summaries and city totals. The geometry library uses fixed catalogue indices. Keep [KIT1](../cities/edinburgh/kit.ts) in sync with [native instance grouping](../apps/desktop/src/render/instances.rs). Entries 0–2 are trees, 12–17 and 24 are façade details and the remainder are physical fixtures. The viewer stores one transform per placement and culls nearby trim in smaller groups than street furniture. Run the offline checks after changing these ranges. The checks compare model data, transforms, collision counts, survey coverage, saved walks and the original Royal Mile route.

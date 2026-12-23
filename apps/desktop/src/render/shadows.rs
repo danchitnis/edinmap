@@ -42,11 +42,14 @@ impl Shadows {
                 module: shader,
                 entry_point: Some("sun_vertex"),
                 compilation_options: Default::default(),
-                buffers: &[w::VertexBufferLayout {
-                    array_stride: 24,
-                    step_mode: w::VertexStepMode::Vertex,
-                    attributes: &w::vertex_attr_array![0=>Float32x3],
-                }],
+                buffers: &[
+                    w::VertexBufferLayout {
+                        array_stride: 24,
+                        step_mode: w::VertexStepMode::Vertex,
+                        attributes: &w::vertex_attr_array![0=>Float32x3],
+                    },
+                    instances::layout(),
+                ],
             },
             primitive: Default::default(),
             depth_stencil: Some(w::DepthStencilState {
@@ -93,7 +96,7 @@ impl Renderer {
     pub(super) fn update_shadow(
         &mut self,
         eye: Vec3,
-        values: &mut [[f32; 4]; 29],
+        values: &mut [[f32; 4]; 30],
         encoder: &mut w::CommandEncoder,
     ) {
         if !self.shadows_on {
@@ -139,7 +142,16 @@ impl Renderer {
             }
             // The non-indexed prefix contains buildings and bridge structures.
             pass.set_vertex_buffer(0, mesh.vertices.slice(..));
+            pass.set_vertex_buffer(1, self.models.identity.slice(..));
             pass.draw(0..mesh.count, 0..1);
+            if let Some(instances) = &mesh.instances {
+                self.models.draw(
+                    &mut pass,
+                    instances,
+                    Vec2::new(centre.x, centre.z),
+                    values[5][3],
+                );
+            }
         }
     }
 }

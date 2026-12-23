@@ -27,7 +27,7 @@ tools/cargo.sh fmt --check
 tools/cargo.sh test --release --locked --offline
 tools/cargo.sh clippy --release --locked --offline --all-targets -- -D warnings
 if [[ -d .git || -f .git ]]; then
-  tracked=$(git ls-files 'public/city/*.bin' 'public/city/*.mesh' 'public/city/*.dat' '*.tile' '*/horizon.bin' '*/streets.bin' 'horizon.bin' 'streets.bin' '*/map.bin' '*/rails.bin' 'map.bin' 'rails.bin')
+  tracked=$(git ls-files 'public/city/*.bin' 'public/city/*.mesh' 'public/city/*.dat' '*.tile' '*/horizon.bin' '*/streets.bin' 'horizon.bin' 'streets.bin' '*/map.bin' '*/rails.bin' 'map.bin' 'rails.bin' '*/kit.bin' 'kit.bin' '*/survey.bin' 'survey.bin')
   if [[ -n "$tracked" ]]; then echo "Generated data in Git $tracked" >&2; exit 1; fi
 fi
 if [[ ${1:-full} == fixtures ]]; then exit 0; fi
@@ -43,6 +43,7 @@ node tools/routes.ts .city-cache/replay.json
 apps/desktop/target/release/edinmap "$pack" --replay .city-cache/replay.json
 apps/desktop/target/release/edinmap "$pack" --verify
 apps/desktop/target/release/edinmap "$pack" --walk-route cities/edinburgh/mile/route.json
+node tools/check-districts.ts "$pack"
 node tools/check-heights.ts "$pack"
 "$python" tests/offline/raster.py
 npm run test:e2e

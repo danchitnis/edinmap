@@ -60,6 +60,11 @@ impl Game {
         area("tools", Align2::RIGHT_TOP, -16., 16.).show(ctx, |ui| {
             hud::controls().show(ui, |ui| {
                 ui.horizontal(|ui| {
+                    if self.city.survey.is_some()
+                        && button(ui, Text("P"), "Photo survey · P", self.survey.open)
+                    {
+                        self.open_survey();
+                    }
                     if button(ui, Info, "Map information and controls", self.nav.info) {
                         self.nav.info = !self.nav.info
                     }
@@ -149,6 +154,7 @@ impl Game {
             self.travel_hud(ctx);
         }
         if self.nav.info {
+            let mut browse = false;
             egui::Window::new("Map information and controls").frame(panel().inner_margin(16.)).open(&mut self.nav.info).collapsible(false).resizable(false).default_width(350.).show(ctx,|ui|{
                 ui.label("Drag to pan. Right-drag or Control-drag to rotate and tilt. Pinch or scroll to zoom. Use the arrow keys to pan and + or − to zoom.");
                 ui.label("Click to centre a location, double-click to zoom, or search by name. Select Walk or Drone to explore from the centre. Press M or Escape to return.");
@@ -156,8 +162,14 @@ impl Game {
                 ui.label("Drone · WASD travels, Q/E changes altitude. Left/right arrows steer, drag to look around and F faces forward.");
                 ui.label("Home fits the full map. R restores the opening view. F3 shows performance.");
                 ui.separator();
+                if self.city.survey.is_some() {
+                    browse = ui.button("Photo survey and image credits · P").clicked();
+                }
                 ui.label("Offline city pack · Open Settings for data credits and graphics options.");
             });
+            if browse {
+                self.open_survey();
+            }
         }
         if self.nav.landing.is_some() || !self.notice.is_empty() {
             area("notice", Align2::CENTER_TOP, 0., 82.).show(ctx, |ui| {

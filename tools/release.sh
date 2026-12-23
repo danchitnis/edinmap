@@ -19,7 +19,7 @@ printf '%s\n' "$source_id" > "$out/source.txt"
 export COPYFILE_DISABLE=1
 npm run city:ensure
 npm run city:verify -- .review/edinburgh
-for layer in horizon.bin streets.bin map.bin rails.bin; do
+for layer in horizon.bin streets.bin map.bin rails.bin kit.bin; do
   test -s ".review/edinburgh/$layer" || { echo "Rebuild the full city pack with $layer" >&2; exit 1; }
 done
 apps/desktop/target/release/edinmap .review/edinburgh --verify
