@@ -94,3 +94,34 @@ await test('Three credited landmarks stay under a small geometry budget and ordi
   assert.ok(positions.every(Number.isFinite) && attributes.every(Number.isFinite));
   assert.ok(positions.length > 0 && positions.length / 9 < 1800, String(positions.length / 9));
 });
+
+await test('A New Town terrace spans single houses and subdivided buildings but skips low mews and flat roofs', () => {
+  const sample: Observation = {
+    ...ref,
+    family: 'ashlar',
+    floors: 3,
+    feature: 'iron',
+    housing: { group: 'Moray', form: 'townhouse', roof: 'slate' },
+  };
+  const p = new PhotoIndex([sample]),
+    c = new Colours(p);
+  const row = [0, 14, 27, 39, 52, 68, 150, 163].map((x, i) => {
+    const b = house(800 + i, x);
+    b[6][0] = b[6][0]!.map((v, j) => (j % 2 ? v * 2 : v));
+    b[2] = i === 2 ? 79 : 190;
+    if (i === 1) b[3] = 3;
+    if (i === 4) b[3] = 4;
+    if (i === 5) b[2] = 256;
+    c.add(b, i === 3 ? { r: [1, 190, 0, 0, 0] } : undefined, 383, i);
+    return b;
+  });
+  p.housing.fit();
+  const matches = row.map((b, i) => p.housing.match(383, i, b[0])?.cluster);
+  assert.ok(matches[0]);
+  assert.equal(matches[0], matches[1]);
+  assert.ok(matches.slice(2).every((k) => !k));
+});
+
+await test('All city housing observations use consistent groups', () => {
+  assert.doesNotThrow(() => new PhotoIndex(observations));
+});

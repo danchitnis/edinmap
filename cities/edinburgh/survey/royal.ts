@@ -1,3 +1,8 @@
+import { muirhouse } from './muirhouse.ts';
+import { conferenceCentre } from './conference.ts';
+import { invereskKirk } from './inveresk.ts';
+import { airportTower, airportTerminal, airportParking } from './airport.ts';
+import { newTownDesigns, terraceStudy, type StudyDesign } from './newtown.ts';
 import { academy, nationalGallery } from './galleries.ts';
 import { local } from './frame.ts';
 import { nationalLibrary, centralLibrary } from './libraries.ts';
@@ -16,6 +21,11 @@ const stone = 0xa0917b,
   ivory = 0xe9e5da;
 const pi = Math.PI;
 export const royalSites = new Map(studies.filter((s) => !('fixture' in s)).map((s) => [s.id, s]));
+for (const [part, id] of terraceStudy) {
+  const row = royalSites.get(id);
+  if (!row) throw Error('Missing Charlotte Square study');
+  royalSites.set(part, row);
+}
 function palace(m: Batch, b: Building, y: number) {
   const ochre = 0x978169;
   // Use traditional punched openings instead of the default curtain wall.
@@ -345,10 +355,39 @@ function cathedral(m: Batch, b: Building, y: number) {
   f.shaft(0, 46.4, 0, 0.82, 0.07, 3, slate, 8);
   f.shaft(0, 49.4, 0, 0.14, 0.13, 1.2, gold);
 }
-const designs = new Map<
-  number,
-  [number, number, string, (m: Batch, b: Building, y: number) => void]
->([
+const designs = new Map<number, StudyDesign>([
+  ...newTownDesigns,
+  [62344274, [217, 1, '', muirhouse]],
+  [54559562, [423, 1, '', conferenceCentre]],
+  [65119122, [519, 0, '', invereskKirk]],
+  // Two raised sections on the island under the Forth Bridge. NT1379
+  // gives heights of 5.5 and 7.7 m above the existing footprint datum.
+  [
+    639804560,
+    [
+      5,
+      3,
+      '',
+      (m, b, y) => {
+        building(m, [b[0], b[1], 28, 0, 1, '', b[6]], [], false, {
+          c: 0x8a8370,
+          r: [1, 28, 0, 0, 0],
+        });
+        const f = local(m, -8850, y, -7010, 0.092);
+        for (const [x, h, w] of [
+          [-4.4, 5.5, 7.4],
+          [14.7, 7.7, 5.6],
+        ] as const) {
+          f.box(x, 2.7, -5, w, h - 2.7, 5.9, 0x999078, masonryStyle);
+          for (const dx of [-1.24, 1.24]) f.box(x + dx, h - 2, -2.01, 0.76, 1.57, 0.18, 0x393a35);
+        }
+        for (let j = -17; j < 11; j += 4) f.box(j, 0.46, 2.81, 1.04, 1.91, 0.19, 0x414039);
+      },
+    ],
+  ],
+  [45582259, [407, 59, '', airportTerminal]],
+  [106326266, [407, 0, '', airportTower]],
+  [271018050, [408, 4, '', airportParking]],
   [10365490, [384, 0, 'academy', academy]],
   [10365492, [424, 0, 'gallery', nationalGallery]],
   [84243580, [425, 55, '', centralLibrary]],
@@ -364,7 +403,7 @@ export function royalBuilding(m: Batch, b: Building, cell: number, part: number)
   const site = designs.get(b[0]);
   if (!site) return false;
   if (site[0] !== cell || site[1] !== part || b[5] !== site[2] || !royalSites.has(b[0]))
-    throw Error('Changed Royal Mile site ' + b[0]);
+    throw Error('Changed Edinburgh study site ' + b[0]);
   m.anchor = b[1] / 10;
   site[3](m, b, m.anchor);
   return true;

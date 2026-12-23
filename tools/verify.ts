@@ -1,3 +1,4 @@
+import { squareObstacles } from '#city/survey/square.ts';
 import { basin } from '#city/survey/gardens.ts';
 import { royalSites } from '#city/survey/royal.ts';
 import { surveyMap } from './survey.ts';
@@ -84,7 +85,10 @@ const index = JSON.parse(pack('city.json').toString()) as {
   photo?: { recipe: unknown; rows: { offset: number; width: number }[][] };
 };
 assert.equal(index.city, city.id);
-assert.deepEqual(index.obstacles, index.districts ? [...monument, basin] : monument);
+assert.deepEqual(
+  index.obstacles,
+  index.districts ? [...monument, basin, ...squareObstacles] : monument,
+);
 assert.deepEqual(
   index.clearances,
   routeLimits(JSON.parse(gunzipSync(web('castle.dat')).toString()) as Castle),

@@ -9,12 +9,22 @@ export type Housing = {
   group: string;
   base?: 'brick';
   coping?: 'red';
-  form: 'terrace' | 'bungalow' | 'villa' | 'tenement' | 'flats' | 'tower' | 'house' | 'cottage';
+  form:
+    | 'terrace'
+    | 'townhouse'
+    | 'bungalow'
+    | 'villa'
+    | 'tenement'
+    | 'flats'
+    | 'tower'
+    | 'house'
+    | 'cottage';
   roof: 'slate' | 'tile' | 'brown' | 'grey' | 'unknown';
 };
 export const roofs = { slate: 0x474c54, tile: 0x985641, brown: 0x715648, grey: 0x666568 };
 export const spacing = {
   terrace: 2.76,
+  townhouse: 3.35,
   bungalow: 3.48,
   villa: 3.24,
   tenement: 2.78,
@@ -41,6 +51,10 @@ function compatible(s: Site, photo: Sample) {
   const { kind: k, h, area: a, levels: l } = s;
   const { form } = photo.housing;
   if (l && Math.abs(l - photo.floors) > (form === 'tower' ? 3 : 1)) return false;
+  // A Georgian row can contain both single houses and subdivided properties.
+  // Do not propagate the tall sash rhythm into mews, flat roofs or office blocks.
+  if (form === 'townhouse')
+    return [1, 2, 3, 7].includes(k) && !s.flat && h >= 13 && h <= 23 && a >= 85 && a <= 540;
   if (s.old && !['tenement', 'villa', 'cottage'].includes(form)) return false;
   if (form === 'tower') return h >= 26 && a > 155 && a < 1250 && (k === 4 || k === 2);
   if (k === 4 || h > 23 || a > 1050) return false;
@@ -56,6 +70,8 @@ function compatible(s: Site, photo: Sample) {
 }
 function radius(p: Sample) {
   switch (p.housing.form) {
+    case 'townhouse':
+      return 125;
     case 'tower':
       return 240;
     case 'flats':

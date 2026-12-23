@@ -1,3 +1,5 @@
+import { airfield } from '#city/survey/airport.ts';
+import { squareObstacles, squareGardens } from '#city/survey/square.ts';
 import { rossFountain, basin } from '#city/survey/gardens.ts';
 import { royalBuilding, royalSites } from '#city/survey/royal.ts';
 import { surveyMap } from './survey.ts';
@@ -273,6 +275,7 @@ for (const [area, tileName] of tiles.entries()) {
     const { x, z } = origin(id);
     ctx.setTransform(2, 0, 0, 2, -2 * x, -2 * z);
     ctx.clearRect(x, z, span, span);
+    if (district) airfield(ctx as unknown as CanvasRenderingContext2D, x, z, span);
     drawCell(ctx as unknown as CanvasRenderingContext2D, streets, x, z, span);
     const pixels = ctx.getImageData(0, 0, raster, raster).data;
     // Centimetres modulo 65536, valid range -100 m to 555.35 m.
@@ -349,11 +352,12 @@ for (const [area, tileName] of tiles.entries()) {
       const rgb = (pixels[k]! << 16) | (pixels[k + 1]! << 8) | pixels[k + 2]!;
       return [0x50555a, 0x53768b, 0x88786a, 0x373a3d, 0xd5b954, 0xe5e3d6].includes(rgb);
     });
+    const gardens = district && squareGardens(tile, id, ground);
     const facades: number[] = [],
       chunks = [
         vertices(
           geometry(
-            tile,
+            gardens?.tile ?? tile,
             true,
             edges,
             (b, part) => {
@@ -387,6 +391,7 @@ for (const [area, tileName] of tiles.entries()) {
           ),
         ),
       ];
+    if (gardens) chunks.push(vertices(gardens.mesh));
     if (district && id === city.grid.tileAt(basin[0] / 10, basin[1] / 10)) {
       chunks.push(vertices(rossFountain(ground)));
     }
@@ -538,7 +543,7 @@ writeFileSync(
       pilot,
       grid: city.grid,
       extension: city.northExtension,
-      obstacles: district ? [...monument, basin] : monument,
+      obstacles: district ? [...monument, basin, ...squareObstacles] : monument,
       clearances: routeLimits(compressed<Castle>('castle.dat')),
       portals,
       decks,

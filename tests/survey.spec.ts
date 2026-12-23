@@ -84,3 +84,27 @@ test('Mobile camera jump keeps the active layer and never requests satellite ima
   await expect(page.locator('#buildings')).toHaveAttribute('aria-pressed', 'true');
   expect(requests).toEqual([]);
 });
+
+test('Citywide searches distinguish landmarks and furniture credits', async ({ page }) => {
+  await page.goto('/');
+  await page.locator('#about').click();
+  await page.locator('#open-survey').click();
+  const map = page.locator('#photo-survey');
+  for (const [tag, term, detail] of [
+    ['Landmarks', 'Airport · terminal', 'departures'],
+    ['Landmarks', 'Inveresk', 'St Michael'],
+    ['Landmarks', 'Inchgarvie', 'island masonry'],
+    ['Landmarks', 'RBS', 'Dundas House'],
+    ['Landmarks', 'Bute House', 'Charlotte Square'],
+    ['Landmarks', 'The Dome', 'George Street'],
+    ['Landmarks', 'EICC', 'Edinburgh International Conference Centre'],
+    ['Landmarks', 'Muirhouse Mansion', 'Muirhouse Mansion'],
+    ['Furniture', 'Telephone kiosk', 'postbox'],
+  ] as const) {
+    await map.locator('select').selectOption(tag);
+    await map.locator('[type=search]').fill(term);
+    await map.locator('#survey-results button').first().click();
+    await expect(map.locator('article')).toContainText(detail);
+    await expect(map.locator('article button')).toBeVisible();
+  }
+});

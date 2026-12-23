@@ -31,7 +31,7 @@ To try another pack without changing the shortcut, run `apps/desktop/target/rele
 
 ## Explore
 
-The [district guide](districts.md) lists twelve saved street views, how local styles and street furniture are chosen and which details still need visual review.
+The [district guide](districts.md) lists 30 saved street views, how local styles and street furniture are chosen and which details still need visual review.
 
 The desktop opens on the **3D buildings** map over Waverley. The web app starts there in **Slope**. Both use the same opening camera and LiDAR source. No network connection is needed on desktop once the pack is installed.
 

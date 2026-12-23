@@ -124,5 +124,202 @@
       183707359,
       133277529
     ]
+  },
+  {
+    "id": 124130020,
+    "name": "West Register House · Charlotte Square",
+    "photos": [
+      103976935,
+      107301632,
+      106258424,
+      120564297,
+      106258397,
+      144537100,
+      132307383,
+      106258407
+    ]
+  },
+  {
+    "id": 562804624,
+    "name": "Bute House and the north terrace · Charlotte Square",
+    "photos": [
+      110150267,
+      158937408,
+      107301647,
+      114790166,
+      14056726,
+      130611437,
+      152180785
+    ]
+  },
+  {
+    "id": 618407350,
+    "name": "Albert Memorial · Charlotte Square Gardens",
+    "photos": [
+      14141273,
+      121499083,
+      175827132,
+      135721920
+    ]
+  },
+  {
+    "id": 8529151,
+    "name": "Dundas House · Royal Bank of Scotland (RBS) · St Andrew Square",
+    "photos": [
+      113636886,
+      164684302,
+      109744967,
+      117911291,
+      106258693,
+      141643256,
+      161840583,
+      13606516,
+      107312104
+    ]
+  },
+  {
+    "id": 629399248,
+    "name": "Earl of Hopetoun memorial · St Andrew Square",
+    "photos": [
+      13643258,
+      106258754,
+      108043752
+    ]
+  },
+  {
+    "id": 629194530,
+    "name": "Melville Monument · St Andrew Square Gardens",
+    "photos": [
+      107312019,
+      108035872,
+      107927022,
+      132985719,
+      106625528
+    ]
+  },
+  {
+    "id": 162250268,
+    "name": "The Dome · former Commercial Bank · George Street",
+    "photos": [
+      13663564,
+      131874699,
+      115754970,
+      127654090,
+      159123695,
+      135722105
+    ]
+  },
+  {
+    "id": 162487524,
+    "name": "St Andrew’s and St George’s · New Town Church · George Street",
+    "photos": [
+      107309181,
+      105635300,
+      135722067,
+      106259083,
+      144532142
+    ]
+  },
+  {
+    "id": 930447514,
+    "name": "St Stephen’s Church · Stockbridge",
+    "photos": [
+      114924125,
+      118335967,
+      114920490,
+      121450769,
+      144164594,
+      14149088
+    ]
+  },
+  {
+    "id": 106326266,
+    "name": "Edinburgh Airport · control tower",
+    "photos": [
+      112690893,
+      112690819,
+      126928343,
+      117808260,
+      119469360,
+      117599030
+    ]
+  },
+  {
+    "id": 271018050,
+    "name": "Edinburgh Airport · short stay parking",
+    "photos": [
+      143656236,
+      139162574,
+      155463905
+    ]
+  },
+  {
+    "id": 4147210,
+    "name": "Edinburgh Airport · runway, taxiways and aprons",
+    "fixture": true,
+    "photos": [
+      110728818,
+      137963636,
+      121332394,
+      127830658,
+      172151685,
+      117808287,
+      135661391,
+      117059634
+    ]
+  },
+  {
+    "id": 45582259,
+    "name": "Edinburgh Airport · terminal and departures",
+    "photos": [
+      182097735,
+      143656172,
+      143656165,
+      185815161,
+      159110381,
+      171423853,
+      113633237
+    ]
+  },
+  {
+    "id": 65119122,
+    "name": "St Michael’s Kirk · Inveresk",
+    "photos": [
+      115577505,
+      115808000,
+      115849819,
+      13608558
+    ]
+  },
+  {
+    "id": 639804560,
+    "name": "Inchgarvie · Forth Bridge island masonry",
+    "photos": [
+      122063554,
+      122063542
+    ]
+  },
+  {
+    "id": 54559562,
+    "name": "Edinburgh International Conference Centre (EICC)",
+    "photos": [
+      106245121,
+      117632860,
+      132222946,
+      122364937,
+      13061635,
+      117878125,
+      13005796,
+      106245534,
+      13016202
+    ]
+  },
+  {
+    "id": 62344274,
+    "name": "Muirhouse Mansion",
+    "photos": [
+      136830248,
+      13894130
+    ]
   }
 ]

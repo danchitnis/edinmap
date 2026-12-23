@@ -54,6 +54,12 @@ export function surveyPhotos(includeCastle = true): Photo[] {
       tags.push('Lamps');
       detail.push(n.lamp === 'parkLamp' ? 'park lamp' : n.lamp + ' lamp');
     }
+    // The paired kiosk and postbox view informs the small St Andrew Square
+    // models. It is a fixture reference and has no building assignment.
+    if (id === 134383062) {
+      tags.push('Furniture');
+      detail.push('Telephone kiosk and postbox');
+    }
     if (n?.bench || n?.bin) {
       tags.push('Furniture');
       if (n.bench) detail.push(n.bench === 'ironSeat' ? 'iron bench' : 'bench');

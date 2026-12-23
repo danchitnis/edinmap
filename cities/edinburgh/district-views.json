@@ -166,5 +166,266 @@
     "yaw": 2.2,
     "pitch": 0.11,
     "walk": true
+  },
+  {
+    "label": "Charlotte Square",
+    "aliases": [
+      "West Register House",
+      "Albert Memorial"
+    ],
+    "pos": [
+      2148,
+      67,
+      -1340
+    ],
+    "yaw": -1.84381,
+    "pitch": 0.34,
+    "walk": true
+  },
+  {
+    "label": "Bute House",
+    "aliases": [
+      "Georgian House"
+    ],
+    "pos": [
+      2170,
+      65.65,
+      -1407
+    ],
+    "yaw": -0.25169,
+    "pitch": 0.24,
+    "walk": true
+  },
+  {
+    "label": "Dundas House",
+    "aliases": [
+      "RBS",
+      "Royal Bank of Scotland",
+      "Hopetoun"
+    ],
+    "pos": [
+      3172,
+      70.93,
+      -1641
+    ],
+    "yaw": 1.68791,
+    "pitch": 0.17,
+    "walk": true
+  },
+  {
+    "label": "St Andrew Square",
+    "aliases": [
+      "Melville Monument"
+    ],
+    "pos": [
+      3032,
+      70.77,
+      -1592
+    ],
+    "yaw": 1.31117,
+    "pitch": 0.28,
+    "walk": true
+  },
+  {
+    "label": "The Dome",
+    "aliases": [
+      "George Street",
+      "Commercial Bank"
+    ],
+    "pos": [
+      2934,
+      70.98,
+      -1569
+    ],
+    "yaw": 2.89661,
+    "pitch": 0.29,
+    "walk": true
+  },
+  {
+    "label": "New Town Church",
+    "aliases": [
+      "St Andrew and St George"
+    ],
+    "pos": [
+      2924,
+      70.9,
+      -1550
+    ],
+    "yaw": 0.15037,
+    "pitch": 0.5,
+    "walk": true
+  },
+  {
+    "label": "St Stephen’s Church",
+    "aliases": [
+      "St Stephen",
+      "Circus Lane"
+    ],
+    "pos": [
+      2474,
+      30.85,
+      -2044
+    ],
+    "yaw": -0.26985,
+    "pitch": 0.33,
+    "walk": true
+  },
+  {
+    "label": "Edinburgh Airport",
+    "aliases": [
+      "Edinburgh Airport",
+      "Airport terminal",
+      "Turnhouse",
+      "EDI"
+    ],
+    "pos": [
+      -7414,
+      31.3,
+      -1122
+    ],
+    "yaw": -1.02094,
+    "pitch": 0.105,
+    "walk": true
+  },
+  {
+    "label": "Kirkliston",
+    "aliases": [
+      "Kirkliston"
+    ],
+    "pos": [
+      -10021.44,
+      56.93,
+      -2659.63
+    ],
+    "yaw": -3.09793,
+    "pitch": 0.073,
+    "walk": true
+  },
+  {
+    "label": "Ratho",
+    "aliases": [
+      "Ratho"
+    ],
+    "pos": [
+      -8357.01,
+      76.07,
+      1560.75
+    ],
+    "yaw": 1.32264,
+    "pitch": 0.073,
+    "walk": true
+  },
+  {
+    "label": "Clermiston",
+    "aliases": [
+      "Clermiston"
+    ],
+    "pos": [
+      -2433.0,
+      92.33,
+      -2235.34
+    ],
+    "yaw": 2.13375,
+    "pitch": 0.073,
+    "walk": true
+  },
+  {
+    "label": "Baberton",
+    "aliases": [
+      "Baberton"
+    ],
+    "pos": [
+      -2553.89,
+      113.58,
+      3320.7
+    ],
+    "yaw": 2.87252,
+    "pitch": 0.073,
+    "walk": true
+  },
+  {
+    "label": "Bonnyrigg",
+    "aliases": [
+      "Bonnyrigg"
+    ],
+    "pos": [
+      8385.87,
+      101.38,
+      7057.15
+    ],
+    "yaw": -0.68767,
+    "pitch": 0.073,
+    "walk": true
+  },
+  {
+    "label": "Dalkeith",
+    "aliases": [
+      "Dalkeith"
+    ],
+    "pos": [
+      10800.75,
+      56.23,
+      5048.75
+    ],
+    "yaw": 5.28739,
+    "pitch": 0.073,
+    "walk": true
+  },
+  {
+    "label": "Stoneyhill",
+    "aliases": [
+      "Stoneyhill"
+    ],
+    "pos": [
+      10842.31,
+      18.93,
+      233.04
+    ],
+    "yaw": -2.23529,
+    "pitch": 0.073,
+    "walk": true
+  },
+  {
+    "label": "The Jewel",
+    "aliases": [
+      "The Jewel"
+    ],
+    "pos": [
+      8260.28,
+      36.94,
+      151.71
+    ],
+    "yaw": -1.72682,
+    "pitch": 0.073,
+    "walk": true
+  },
+  {
+    "label": "Pilton",
+    "aliases": [
+      "Pilton"
+    ],
+    "pos": [
+      1105.38,
+      36.01,
+      -3530.11
+    ],
+    "yaw": -0.15388,
+    "pitch": 0.073,
+    "walk": true
+  },
+  {
+    "label": "Inveresk",
+    "aliases": [
+      "St Michael’s Kirk",
+      "Inveresk"
+    ],
+    "pos": [
+      11923,
+      27.93,
+      491
+    ],
+    "yaw": 0.04442,
+    "pitch": 0.301,
+    "walk": true
   }
 ]
