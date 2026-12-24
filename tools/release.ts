@@ -1,10 +1,20 @@
 import { backupInfo, latest, publishWithBackup, verifyBackup } from './release-backup.ts';
 import { releaseDir } from './paths.ts';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, renameSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, renameSync } from 'node:fs';
 import { join } from 'node:path';
+import { createInterface } from 'node:readline/promises';
 import pkg from '../package.json' with { type: 'json' };
-import { inspect, githubRelease, nextTag, project, releaseTag } from './release-plan.ts';
+import {
+  checkRemoteTag,
+  ensureReleaseTag,
+  inspect,
+  selectRelease,
+  syncDraft,
+  nextTag,
+  project,
+  releaseTag,
+} from './release-plan.ts';
 
 function read(command: string, ...args: string[]) {
   return execFileSync(command, args, { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 }).trim();
@@ -25,11 +35,11 @@ async function main() {
   const [action, input, ...extra] = process.argv.slice(2);
   if (
     !action ||
-    !['prepare', 'verify', 'local', 'draft', 'publish'].includes(action) ||
+    !['prepare', 'verify', 'local', 'tag', 'draft', 'publish'].includes(action) ||
     extra.length
   )
     throw Error(
-      'Expected prepare [major|minor|patch|vX.Y.Z] or verify|local|draft|publish vX.Y.Z.',
+      'Expected prepare [major|minor|patch|vX.Y.Z] or verify|local|tag|draft|publish vX.Y.Z.',
     );
   if (action === 'verify' && input === 'latest') {
     const info = await verifyBackup();
@@ -37,13 +47,21 @@ async function main() {
     return;
   }
   const backup = backupInfo();
+  const automatic = !input && (action === 'draft' || action === 'publish');
   const tag =
     action === 'prepare'
       ? nextTag([...git('tag', '--list', 'v*').split('\n'), backup?.tag ?? ''], pkg.version, input)
-      : releaseTag(input ?? '');
+      : automatic
+        ? selectRelease([
+            ...(existsSync(releaseDir) ? readdirSync(releaseDir) : []),
+            backup?.tag ?? '',
+          ])
+        : releaseTag(input ?? '');
   const root = releaseDir;
-  const dir = backup?.tag === tag ? join(latest, 'assets') : join(root, tag);
-  const commit = checkout();
+  // A published backup pins its own source even after development moves on.
+  const saved = backup?.tag === tag ? backup : undefined;
+  const dir = saved ? join(latest, 'assets') : join(root, tag);
+  const commit = saved?.commit ?? checkout();
   run(process.execPath, 'tools/check-text.ts');
   if (action === 'prepare') {
     const work = dir + '.partial';
@@ -66,9 +84,9 @@ async function main() {
           'npm run release:verify -- ' + tag,
           '# Local only: npm run release:local -- ' + tag,
           '# GitHub (manual):',
-          'git tag ' + tag + ' ' + commit,
-          'git push origin main refs/tags/' + tag,
-          'npm run release:draft -- ' + tag,
+          'npm run release:tag -- ' + tag,
+          'git push origin refs/tags/' + tag,
+          '# Optional draft only: npm run release:draft -- ' + tag,
           'npm run release:publish -- ' + tag,
         ].join('\n'),
     );
@@ -82,39 +100,82 @@ async function main() {
     console.log('Published ' + tag + ' locally in ' + latest + '. No remote changes.');
     return;
   }
+  function tagPackage() {
+    const result = ensureReleaseTag(tag, commit, git);
+    console.log(result + ' local tag ' + tag + ' at ' + commit);
+  }
+  if (action === 'tag') {
+    tagPackage();
+    console.log('To push the tag manually: git push origin refs/tags/' + tag);
+    return;
+  }
   if (process.env.EDINMAP_OFFLINE === '1')
     throw Error('GitHub release commands disabled in offline mode.');
   const repo = project(git('remote', 'get-url', '--push', 'origin'));
   if (project(git('remote', 'get-url', 'origin')) !== repo)
     throw Error('Origin fetch and push destinations differ.');
-  if (git('rev-parse', '--verify', 'refs/tags/' + tag + '^{commit}') !== commit)
-    throw Error('Local tag does not match the package.');
+  tagPackage();
   const ref = 'refs/tags/' + tag;
-  const refs = new Map(
-    git('ls-remote', '--tags', 'origin', ref, ref + '^{}')
-      .split('\n')
-      .map((row) => {
-        const [sha, name] = row.split('\t');
-        return [name, sha];
-      }),
-  );
-  if ((refs.get(ref + '^{}') ?? refs.get(ref)) !== commit)
-    throw Error('Push the matching tag yourself before uploading.');
+  const verifyRemote = () =>
+    checkRemoteTag(tag, commit, git('ls-remote', '--tags', 'origin', ref, ref + '^{}'));
+  verifyRemote();
   if (action !== 'draft' && action !== 'publish') throw Error('Invalid release operation.');
   const api = (path: string, ...args: string[]) =>
     read('gh', 'api', '--hostname', 'github.com', 'repos/' + repo + '/releases' + path, ...args);
-  const gh = (...args: string[]) => run('gh', 'release', ...args, '--repo', 'github.com/' + repo);
-  const remote = () => githubRelease(action, tag, dir, assets, api, gh);
-  if (action === 'publish') {
-    await publishWithBackup(dir, commit, tag, remote);
-    console.log('Local backup: ' + latest);
-  } else remote();
+  const draft = await syncDraft(tag, assets, api, (id, name) => {
+    console.log('Uploading ' + name + ' to draft ' + id);
+    run(
+      'gh',
+      'api',
+      '--hostname',
+      'github.com',
+      'https://uploads.github.com/repos/' +
+        repo +
+        '/releases/' +
+        id +
+        '/assets?name=' +
+        encodeURIComponent(name),
+      '--method',
+      'POST',
+      '--header',
+      'Content-Type: application/octet-stream',
+      '--input',
+      join(dir, name),
+      '--silent',
+    );
+  });
+  const url = 'https://github.com/' + repo + '/releases';
   console.log(
-    (action === 'draft' ? 'Draft verified' : 'Published') +
-      ' at https://github.com/' +
-      repo +
-      '/releases',
+    'Verified all ' +
+      assets.length +
+      ' assets for ' +
+      tag +
+      ' at ' +
+      url +
+      ' (draft ' +
+      draft.id +
+      ')',
   );
+  if (action === 'draft') return;
+  if (!process.stdin.isTTY || !process.stdout.isTTY)
+    throw Error(
+      'Draft saved. Run npm run release:publish -- ' + tag + ' in a terminal to confirm.',
+    );
+  const prompt = createInterface({ input: process.stdin, output: process.stdout });
+  try {
+    const answer = await prompt.question('Publish ' + tag + ' on ' + repo + ' now? [y/N] ');
+    if (!/^y(es)?$/i.test(answer.trim())) {
+      console.log('Kept as a draft.');
+      return;
+    }
+  } finally {
+    prompt.close();
+  }
+  await publishWithBackup(dir, commit, tag, () => {
+    verifyRemote();
+    draft.publish();
+  });
+  console.log('Published at ' + url + '/tag/' + tag + '\nLocal backup: ' + latest);
 }
 
 main().catch((e: unknown) => {

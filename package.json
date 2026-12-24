@@ -32,6 +32,7 @@
     "release:prepare": "node tools/release.ts prepare",
     "release:verify": "node tools/release.ts verify",
     "release:local": "node tools/release.ts local",
+    "release:tag": "node tools/release.ts tag",
     "release:draft": "node tools/release.ts draft",
     "release:publish": "node tools/release.ts publish",
     "ci:offline": "bash tools/ci-offline.sh"

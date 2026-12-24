@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
-import { createReadStream, lstatSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
+import { createReadStream, lstatSync, readFileSync, readdirSync } from 'node:fs';
+import { setTimeout as delay } from 'node:timers/promises';
 
 const stable = /^v(0|[1-9]\d{0,7})\.(0|[1-9]\d{0,7})\.(0|[1-9]\d{0,7})$/;
 export function releaseTag(value: string) {
@@ -32,6 +33,38 @@ export function nextTag(tags: string[], initial: string, choice?: string) {
           : [major, minor, patch + 1]
       ).join('.'),
   );
+}
+
+// Only call after inspecting the assets against their exact source commit.
+export function ensureReleaseTag(tag: string, commit: string, git: (...args: string[]) => string) {
+  const ref = 'refs/tags/' + releaseTag(tag);
+  if (!/^[a-f0-9]{40}$/.test(commit)) throw Error('Expected the full source commit.');
+  const exists = git('tag', '--list', '--format=%(refname)', tag) === ref;
+  if (!exists) git('tag', tag, commit);
+  if (git('rev-parse', '--verify', ref + '^{commit}') !== commit)
+    throw Error('Local tag ' + tag + ' points to another commit. It was left unchanged.');
+  return exists ? 'Verified' : 'Created';
+}
+
+export function checkRemoteTag(tag: string, commit: string, listing: string) {
+  const ref = 'refs/tags/' + releaseTag(tag);
+  const refs = new Map(
+    listing.split('\n').map((row) => {
+      const [sha, name] = row.split('\t');
+      return [name, sha];
+    }),
+  );
+  const remote = refs.get(ref + '^{}') ?? refs.get(ref);
+  if (!remote)
+    throw Error(
+      'The tag is local only. Push it yourself, then create or resume the draft:\n' +
+        'git push origin ' +
+        ref +
+        '\nnpm run release:draft -- ' +
+        tag,
+    );
+  if (remote !== commit)
+    throw Error('The tag ' + tag + ' on origin points to another commit. Do not force-push it.');
 }
 
 export function project(remote: string) {
@@ -125,57 +158,86 @@ export function missingAssets(local: Asset[], remote: unknown) {
   return [...pending.keys()];
 }
 
-export function githubRelease(
-  action: 'draft' | 'publish',
+export function selectRelease(tags: string[]) {
+  const choices = [...new Set(tags.filter((tag) => stable.test(tag)))];
+  if (choices.length === 1) return choices[0]!;
+  if (!choices.length) throw Error('No local package. Run npm run release:prepare first.');
+  throw Error('Multiple packages (' + choices.join(', ') + '). Specify one with -- vX.Y.Z.');
+}
+
+// Always upload and publish by the verified release ID. A newly created draft
+// can be readable by ID before it appears in the repository release list.
+export async function syncDraft(
   tag: string,
-  dir: string,
   assets: Asset[],
   api: (path: string, ...args: string[]) => string,
-  gh: (...args: string[]) => void,
+  upload: (id: string, name: string) => void,
+  wait: (ms: number) => Promise<void> = delay,
 ) {
-  // Listing with write access includes drafts. Never interpret an API failure as a missing release.
-  function find() {
-    const ids = api(
-      '?per_page=100',
-      '--paginate',
+  releaseTag(tag);
+  const lookup = () =>
+    api('?per_page=100', '--paginate', '--jq', '.[] | select(.tag_name == "' + tag + '") | .id');
+  let id = lookup();
+  if (!id) {
+    await wait(1000);
+    id = lookup();
+  }
+  if (!id) {
+    id = api(
+      '',
+      '--method',
+      'POST',
+      '-f',
+      'tag_name=' + tag,
+      '-F',
+      'draft=true',
+      '-f',
+      'name=Edinburgh Map ' + tag,
+      '-f',
+      'body=Download all edinburgh-v1.tar.* parts for the offline Mac viewer or web-v1.tar for the web app. Verify downloads with SHA256SUMS. See docs/desktop.md and README.md in this tag for setup. Derived city database under ODbL 1.0. See credits.txt for attribution and source terms.',
       '--jq',
-      '.[] | select(.tag_name == "' + tag + '") | .id',
+      '.id',
     );
-    if (ids && !/^\d+$/.test(ids)) throw Error('Ambiguous GitHub release for ' + tag);
-    return ids;
   }
-  let id = find();
-  if (!id && action === 'draft') {
-    gh(
-      'create',
-      tag,
-      '--verify-tag',
-      '--draft',
-      '--title',
-      'Edinburgh Map ' + tag,
-      '--notes',
-      'Download all edinburgh-v1.tar.* parts for the offline Mac viewer or web-v1.tar for the web app. Verify downloads with SHA256SUMS. See docs/desktop.md and README.md in this tag for setup. Derived city database under ODbL 1.0. See credits.txt for attribution and source terms.',
-    );
-    id = find();
-  }
-  if (!id) throw Error('No draft found. Run release:draft first.');
+  if (!/^[1-9]\d*$/.test(id)) throw Error('Missing or ambiguous GitHub release ID for ' + tag);
+  const path = '/' + id;
+  const matches = '.tag_name == "' + tag + '" and .id == ' + id;
   function check() {
-    if (api('/' + id, '--jq', '.draft and .tag_name == "' + tag + '"') !== 'true')
+    if (api(path, '--jq', '.draft and ' + matches) !== 'true')
       throw Error('Expected an unpublished draft for ' + tag);
-    const data: unknown = JSON.parse(
-      api('/' + id + '/assets?per_page=100', '--paginate', '--slurp'),
-    );
+    const data: unknown = JSON.parse(api(path + '/assets?per_page=100', '--paginate', '--slurp'));
     if (!Array.isArray(data) || !data.every(Array.isArray))
       throw Error('Invalid GitHub asset listing.');
     return missingAssets(assets, data.flat());
   }
-  let missing = check();
-  if (action === 'draft' && missing.length) {
-    gh('upload', tag, ...missing.map((file) => join(dir, file)));
-    missing = check();
+  const missing = check();
+  for (const name of missing) upload(id, name);
+  if (missing.length) {
+    let remaining = check();
+    for (const ms of [1000, 2000, 4000]) {
+      if (!remaining.length) break;
+      await wait(ms);
+      remaining = check();
+    }
+    if (remaining.length)
+      throw Error('Incomplete upload. Resume with npm run release:draft -- ' + tag);
   }
-  if (missing.length) throw Error('Incomplete upload. Run release:draft again to resume.');
-  if (action === 'publish') {
-    gh('edit', tag, '--draft=false');
-  }
+  return {
+    id,
+    publish() {
+      if (check().length) throw Error('Draft changed. Recheck the release before publishing.');
+      if (
+        api(
+          path,
+          '--method',
+          'PATCH',
+          '-F',
+          'draft=false',
+          '--jq',
+          '.draft == false and ' + matches,
+        ) !== 'true'
+      )
+        throw Error('Could not confirm publication. Inspect the release on GitHub.');
+    },
+  };
 }

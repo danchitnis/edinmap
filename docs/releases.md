@@ -1,6 +1,6 @@
 # Release Edinburgh Map
 
-Each GitHub Release pairs an existing Git tag with the web database and one complete offline city pack. The maintainer runs each step manually. No npm command in this workflow creates a Git tag, pushes Git history or deploys to Cloudflare.
+Each GitHub Release pairs an existing Git tag with the web database and one complete offline city pack. The maintainer runs each step manually. The release scripts can create a local Git tag. You control all pushes, uploads and publication. Cloudflare deployment is separate.
 
 ## Prepare locally
 
@@ -53,40 +53,40 @@ The first publication creates the backup. Preparing, verifying or drafting anoth
 
 To recover locally, unpack `source.tar.gz` into a separate directory and follow the [web](city.md#restore-a-published-release) and [desktop](desktop.md#install-from-matching-source-and-data) instructions using the files in `assets/`. Keep an off-device copy for protection against disk failure.
 
-Local publication is optional for GitHub. If you already published locally, the following steps use the backed-up assets for that version at the matching commit. Otherwise `npm run release:publish` saves the same backup when publication succeeds. Publishing in GitHub's browser interface does not run local scripts. In that case, run `release:local` yourself.
+Local publication is optional for GitHub. If you already published locally, the following steps use the verified backup and its original source commit, even if your working tree has since changed. Otherwise `npm run release:publish` saves the same backup when publication succeeds. Publishing in GitHub's browser interface does not run local scripts. In that case, run `release:local` yourself.
 
 If publication is interrupted, check that no other release command is running. Preserve any `latest-release.next` or `latest-release.previous` directories alongside the backup until you have checked their contents. The script stops when it finds either directory. If GitHub already published the release and the candidate is still in `build/releases/`, use `release:local` at the same commit after resolving any interrupted directories.
 
-## Tag and push manually
+## Create the tag automatically and push manually
 
-Review the exact commands printed by preparation. The tag command pins the prepared commit. The equivalent commands below assume `HEAD` still matches `source.txt`.
+Both `release:draft` and `release:publish` create a missing local tag after verifying the release. They reuse a matching tag and stop on a conflict. If the tag is missing on GitHub, the script prints the push command and stops before uploading anything.
 
-```sh
-git tag v0.1.0 HEAD
-git push origin main refs/tags/v0.1.0
-```
-
-A Git push transfers the source and tag. The data stays on disk until the next step.
-
-## Upload a draft manually
-
-Install the [GitHub CLI](https://cli.github.com/) and sign in with `gh auth login` using an account with release write access. Use a recent CLI with `gh api --slurp` support. Check that `origin` points at the intended GitHub.com repository. Run this command only when ready to upload.
+To create the tag offline before your manual push, run the following commands in order.
 
 ```sh
-npm run release:draft -- v0.1.0
+npm run release:tag -- v0.1.0
+git push origin refs/tags/v0.1.0
 ```
 
-This checks the local package and both local and remote tag targets. It [creates an unpublished draft](https://cli.github.com/manual/gh_release_create) or resumes one for the same tag. It uploads only missing files and compares the complete remote asset list, sizes and [SHA-256 digests](https://docs.github.com/en/rest/releases/assets) with the local files. It never overwrites an asset. If interrupted, rerun the same command. For a mismatched or incomplete remote file, review the draft and remove only the failed asset yourself before retrying. If GitHub has not supplied a digest yet, wait and retry.
+The tag points to the exact commit recorded in the package. If you also need to push changes on `main`, review them and run `git push origin main` separately. The city data stays on disk until the draft upload.
 
-## Publish manually
+## Upload, review and publish in one command
 
-Open the repository's Releases page, review the draft notes, tag, credits, downloads and verification results. Only when ready, run the separate publication command.
+Install the [GitHub CLI](https://cli.github.com/) and sign in with `gh auth login` using an account with release write access. Check the destination of `origin`. Once the tag has been pushed, run the following when you are ready to upload.
 
 ```sh
-npm run release:publish -- v0.1.0
+npm run release:publish
 ```
 
-This checks the source, tags and every uploaded file again before [publishing the existing draft](https://cli.github.com/manual/gh_release_edit). Missing or unexpected assets stop publication. Both remote commands refuse to run with `EDINMAP_OFFLINE=1`. There is no GitHub Actions job. [Cloudflare deployment](city.md#deploy-the-web-app-to-cloudflare) is separate.
+The command selects the only available local package, including the latest backup. When there are multiple versions, choose explicitly with `npm run release:publish -- v0.1.0`.
+
+1. The script verifies the package and both tag targets, then finds the existing draft or [creates a new one](https://docs.github.com/en/rest/releases/releases#create-a-release). It uses the draft ID to upload only missing files. GitHub may show an `untagged-` link while the release is a draft.
+2. The script checks the entire asset list, sizes and [SHA-256 digests](https://docs.github.com/en/rest/releases/assets). Review the draft, credits and downloads using the printed link.
+3. Type `y` at the terminal prompt to publish. The script checks the remote tag and assets again before making the release public and saving the local backup. Press Enter to leave the verified draft unpublished. Without an interactive terminal the command stops at the draft.
+
+To upload without a publication prompt, use `npm run release:draft` or `npm run release:draft -- v0.1.0`. Rerun either workflow after an interruption. The script reuses matching files and refuses to overwrite conflicting uploads or an already published release. If a remote file is incomplete, inspect the draft before removing that file manually. If GitHub has not supplied a digest yet, wait and retry.
+
+Both remote commands refuse to run with `EDINMAP_OFFLINE=1`. There is no GitHub Actions job. [Cloudflare deployment](city.md#deploy-the-web-app-to-cloudflare) is separate.
 
 ## Keep Git text-only
 

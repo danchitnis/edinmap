@@ -12,7 +12,16 @@ import {
 } from 'node:fs';
 import { join } from 'node:path';
 import { publishWithBackup, verifyBackup } from '../tools/release-backup.ts';
-import { githubRelease, inspect, nextTag, project, releaseTag } from '../tools/release-plan.ts';
+import {
+  checkRemoteTag,
+  ensureReleaseTag,
+  syncDraft,
+  selectRelease,
+  inspect,
+  nextTag,
+  project,
+  releaseTag,
+} from '../tools/release-plan.ts';
 
 await test('stable releases start with the package version and increment numerically', () => {
   const tags = ['v1.9.9', 'v1.10.1', 'v2.0.0-beta', 'data-v5'];
@@ -38,6 +47,46 @@ await test('release destination follows the GitHub origin', () => {
     '../map',
   ])
     assert.throws(() => project(bad));
+});
+
+await test('local tags pin the package commit, are reusable and never move', () => {
+  const tag = 'v0.1.0',
+    ref = 'refs/tags/' + tag,
+    commit = 'a'.repeat(40);
+  let target = '',
+    writes = 0;
+  function git(...args: string[]) {
+    if (args[0] === 'rev-parse') {
+      assert.deepEqual(args, ['rev-parse', '--verify', ref + '^{commit}']);
+      return target;
+    }
+    if (args[1] === '--list') {
+      assert.deepEqual(args, ['tag', '--list', '--format=%(refname)', tag]);
+      return target ? ref : '';
+    }
+    assert.deepEqual(args, ['tag', tag, commit]);
+    writes++;
+    target = commit;
+    return '';
+  }
+  assert.throws(() => ensureReleaseTag('--force', commit, git));
+  assert.throws(() => ensureReleaseTag(tag, 'HEAD', git));
+  assert.equal(ensureReleaseTag(tag, commit, git), 'Created');
+  assert.equal(ensureReleaseTag(tag, commit, git), 'Verified');
+  target = 'b'.repeat(40);
+  assert.throws(() => ensureReleaseTag(tag, commit, git), /left unchanged/);
+  assert.equal(writes, 1);
+});
+
+await test('remote tag checks explain manual pushes and handle annotated tags', () => {
+  const tag = 'v0.1.0',
+    ref = 'refs/tags/' + tag,
+    commit = 'a'.repeat(40);
+  const other = 'b'.repeat(40) + '\t' + ref;
+  assert.throws(() => checkRemoteTag(tag, commit, ''), /git push origin refs\/tags\/v0\.1\.0/);
+  assert.throws(() => checkRemoteTag(tag, commit, other), /another commit/);
+  checkRemoteTag(tag, commit, commit + '\t' + ref);
+  checkRemoteTag(tag, commit, other + '\n' + commit + '\t' + ref + '^{}');
 });
 
 function packageFixture(dir: string, commit: string, tag: string) {
@@ -81,6 +130,12 @@ await test('preflight checks the exact files, source, tag, checksums and part se
   await assert.rejects(check(), /Unexpected/);
 });
 
+await test('automatic selection requires one identifiable package', () => {
+  assert.equal(selectRelease(['v0.1.0.partial', 'v1.0.0']), 'v1.0.0');
+  assert.throws(() => selectRelease([]), /prepare/);
+  assert.throws(() => selectRelease(['v1.0.0', 'v1.0.1']), /Multiple/);
+});
+
 function mockRelease() {
   const assets = ['web-v1.tar', 'edinburgh-v1.tar.aaa'].map((name, i) => ({
     name,
@@ -89,50 +144,81 @@ function mockRelease() {
     state: 'uploaded',
   }));
   const state = {
-    exists: false,
+    listing: '',
+    creates: 0,
     draft: true,
     remote: assets.slice(0, 0),
-    commands: [] as string[][],
+    uploads: [] as string[],
+    delayed: false,
   };
-  function api(path: string) {
-    if (path.startsWith('?')) return state.exists ? '27' : '';
-    if (path === '/27') return String(state.draft);
+  function api(path: string, ...args: string[]) {
+    if (path.startsWith('?')) return state.listing;
+    if (path === '') {
+      assert.ok(
+        args.includes('POST') && args.includes('draft=true') && args.includes('tag_name=v1.0.0'),
+      );
+      state.creates++;
+      return '27';
+    }
+    if (path === '/27') {
+      if (args.includes('PATCH')) {
+        assert.ok(args.includes('draft=false'));
+        state.draft = false;
+        return 'true';
+      }
+      return String(state.draft);
+    }
     assert.equal(path, '/27/assets?per_page=100');
+    if (state.delayed && state.uploads.length) {
+      state.delayed = false;
+      return '[[]]';
+    }
     return JSON.stringify([state.remote]);
   }
-  function gh(...args: string[]) {
-    state.commands.push(args);
-    if (args[0] === 'create') state.exists = true;
-    if (args[0] === 'upload') state.remote = assets.slice();
+  function upload(id: string, name: string) {
+    assert.equal(id, '27');
+    state.uploads.push(name);
+    state.remote.push(assets.find((asset) => asset.name === name)!);
   }
-  const run = (action: 'draft' | 'publish') =>
-    githubRelease(action, 'v1.0.0', 'release', assets, api, gh);
+  const run = () => syncDraft('v1.0.0', assets, api, upload, async () => {});
   return { assets, state, run };
 }
 
-await test('only an explicit publish makes a complete draft public', () => {
+await test('use the POST response ID even when the release list stays empty', async () => {
   const { state, run } = mockRelease();
-  assert.throws(() => run('publish'), /No draft/);
-  run('draft');
-  assert.ok(state.commands[0]?.includes('--draft'));
-  assert.ok(state.commands[0]?.includes('--verify-tag'));
-  assert.equal(state.commands[1]?.[0], 'upload');
-  run('draft');
-  assert.equal(state.commands.length, 2);
-  run('publish');
-  assert.deepEqual(state.commands[2], ['edit', 'v1.0.0', '--draft=false']);
+  state.delayed = true;
+  const draft = await run();
+  assert.equal(draft.id, '27');
+  assert.equal(state.creates, 1);
+  assert.deepEqual(state.uploads, ['web-v1.tar', 'edinburgh-v1.tar.aaa']);
+  assert.ok(state.draft);
+  draft.publish();
+  assert.ok(!state.draft);
 });
-await test('resume uploads only missing assets and blocks partial publication', () => {
-  const { assets, state, run } = mockRelease();
-  state.exists = true;
-  state.remote = [assets[0]!];
-  assert.throws(() => run('publish'), /Incomplete/);
-  run('draft');
-  assert.deepEqual(state.commands, [['upload', 'v1.0.0', 'release/edinburgh-v1.tar.aaa']]);
+
+await test('resume an empty or partial draft and recheck all assets after review', async () => {
+  for (const count of [0, 1, 2]) {
+    const { assets, state, run } = mockRelease();
+    state.listing = '27';
+    state.remote = assets.slice(0, count);
+    await run();
+    const draft = await run();
+    assert.equal(state.creates, 0);
+    assert.deepEqual(
+      state.uploads,
+      assets.slice(count).map((a) => a.name),
+    );
+    state.remote.pop();
+    assert.throws(() => draft.publish(), /changed/);
+    assert.ok(state.draft);
+  }
 });
-await test('mismatched files and published releases cannot be overwritten', () => {
+
+await test('ambiguous drafts, mismatched files and published releases block uploads', async () => {
   const { assets, state, run } = mockRelease();
-  state.exists = true;
+  state.listing = '27\n28';
+  await assert.rejects(run(), /ambiguous/);
+  state.listing = '27';
   for (const change of [
     { digest: 'wrong' },
     { name: 'extra' },
@@ -140,11 +226,12 @@ await test('mismatched files and published releases cannot be overwritten', () =
     { state: 'starter' },
   ]) {
     state.remote = [{ ...assets[0]!, ...change }];
-    for (const op of ['draft', 'publish'] as const) assert.throws(() => run(op), /mismatched/);
+    await assert.rejects(run(), /mismatched/);
   }
   state.draft = false;
-  assert.throws(() => run('draft'), /unpublished/);
-  assert.deepEqual(state.commands, []);
+  await assert.rejects(run(), /unpublished/);
+  assert.deepEqual(state.uploads, []);
+  assert.equal(state.creates, 0);
 });
 
 await test('publication keeps a single verified source and data snapshot', async (t) => {
