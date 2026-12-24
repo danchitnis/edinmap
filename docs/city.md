@@ -161,7 +161,7 @@ The 2 m spacing describes image samples. Captures vary in date, viewing angle an
 
 ## Rebuild the assets
 
-Git keeps the generator, credits, coverage report and [SHA-256 checksums](../public/city/v1/manifest.json). The 960 `.bin` cells, 20 `.mesh` landmarks and 65 `.dat` supplements stay on disk in `public/city/v1` and ship as static assets. From the repository root, run `npm ci` with Node 24 or 26, then choose either method below.
+Git keeps the generator, credits, coverage report and [SHA-256 checksums](../public/city/v1/manifest.json). The 960 `.bin` cells, 20 `.mesh` landmarks and 65 `.dat` supplements stay on disk in `public/city/v1` and ship as static assets. From the repository root, run `npm ci` with Node 24 or 26, then restore the matching web release. The three JPEG previews are separate from geometry generation and are checked against [their own hashes](../cities/edinburgh/pipeline/previews.json).
 
 ### Generate from public sources
 
@@ -179,7 +179,19 @@ Keep a copy of the raw inputs for repeatable builds. Council records can change 
 
 ### Restore a published release
 
-Replace the example origin with a site serving this checkout's version of `/city/v1/`.
+Download `web-v1.tar` and `SHA256SUMS` from the matching GitHub Release into `downloads/`. Use a fresh directory and keep the extracted `views/` folder beside `v1/`.
+
+```sh
+set -e
+(cd downloads && grep '  web-v1\.tar$' SHA256SUMS | shasum -a 256 -c -)
+mkdir -p .review
+mkdir .review/web-restore
+tar xf downloads/web-v1.tar -C .review/web-restore
+npm run city:download -- .review/web-restore/v1
+npm run city:ensure
+```
+
+Alternatively, replace the example origin with a site serving this checkout's versions of `/city/v1/` and `/views/`.
 
 ```sh
 npm run city:download -- https://your-map-host
@@ -187,7 +199,7 @@ npm run city:download -- https://your-map-host
 
 Only missing or mismatched files are requested. Each download must match the checksum in this checkout. If the host serves a different release, use the generator or a matching host.
 
-`npm run dev`, `npm test` and `npm run build` run `npm run city:ensure` first. This checks local files without contacting the host. For an explicit online restore set `CITY_ASSET_HOST` to the site origin. The offline CI script clears this variable. Before offline checks, restore a build cache of `public/city/v1/*.bin`, `*.mesh` and `*.dat` keyed by the manifest, or generate before building.
+`npm run dev`, `npm test` and `npm run build` run `npm run city:ensure` first. This checks local files without contacting the host. For an explicit online restore set `CITY_ASSET_HOST` to the site origin. The offline CI script clears this variable. Before offline checks, restore a build cache of `public/views/*.jpg`, `public/city/v1/*.bin`, `*.mesh` and `*.dat` keyed by the manifest, or generate before building.
 
 ### Deploy the web app to Cloudflare
 

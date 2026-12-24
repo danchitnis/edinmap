@@ -27,8 +27,7 @@ tools/cargo.sh fmt --check
 tools/cargo.sh test --release --locked --offline
 tools/cargo.sh clippy --release --locked --offline --all-targets -- -D warnings
 if [[ -d .git || -f .git ]]; then
-  tracked=$(git ls-files 'public/city/*.bin' 'public/city/*.mesh' 'public/city/*.dat' '*.tile' '*/horizon.bin' '*/streets.bin' 'horizon.bin' 'streets.bin' '*/map.bin' '*/rails.bin' 'map.bin' 'rails.bin' '*/kit.bin' 'kit.bin' '*/survey.bin' 'survey.bin')
-  if [[ -n "$tracked" ]]; then echo "Generated data in Git $tracked" >&2; exit 1; fi
+  npm run git:check
 fi
 if [[ ${1:-full} == fixtures ]]; then exit 0; fi
 "$python" cities/edinburgh/pipeline/test_reconstruction.py

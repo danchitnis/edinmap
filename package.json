@@ -26,6 +26,11 @@
     "test:fixtures": "node --test tests/contracts.test.ts tests/walkProfile.test.ts tests/map.test.ts",
     "city:pack": "node tools/pack.ts",
     "city:verify": "node tools/verify.ts",
+    "git:check": "node tools/check-text.ts",
+    "release:prepare": "node tools/release.ts prepare",
+    "release:verify": "node tools/release.ts verify",
+    "release:draft": "node tools/release.ts draft",
+    "release:publish": "node tools/release.ts publish",
     "ci:offline": "bash tools/ci-offline.sh"
   },
   "dependencies": {

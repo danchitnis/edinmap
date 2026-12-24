@@ -16,17 +16,24 @@ else
 fi
 mkdir "$out"
 printf '%s\n' "$source_id" > "$out/source.txt"
-export COPYFILE_DISABLE=1
+if [[ -n ${2:-} ]]; then printf 'release %s\n' "$2" >> "$out/source.txt"; fi
+export COPYFILE_DISABLE=1 CARGO_NET_OFFLINE=true npm_config_offline=true
+unset CITY_ASSET_HOST
+tools/cargo.sh build --release --locked --offline
 npm run city:ensure
+node --input-type=module -e 'import {checkPublic} from "./tools/web-deploy.ts"; checkPublic()'
 npm run city:verify -- .review/edinburgh
 for layer in horizon.bin streets.bin map.bin rails.bin kit.bin; do
   test -s ".review/edinburgh/$layer" || { echo "Rebuild the full city pack with $layer" >&2; exit 1; }
 done
 apps/desktop/target/release/edinmap .review/edinburgh --verify
-tar -C .review -cf - edinburgh | split -b 1900m -a 3 - "$out/edinburgh-v1.tar."
+# Exclude local account names and extended attributes from archive headers.
+owner=(--uid 0 --gid 0 --uname root --gname wheel --no-xattrs --no-acls)
+tar -cf - "${owner[@]}" -C .review edinburgh | split -b 1900m -a 3 - "$out/edinburgh-v1.tar."
 # Explicit manifest allowlist keeps cache files and unrelated local data out.
 node --input-type=module -e 'import {readFileSync} from "node:fs"; for(const file of Object.keys(JSON.parse(readFileSync("public/city/v1/manifest.json"))))console.log("v1/"+file)' > "$out/web-list"
-(cd public/city && tar -cf "$out/web-v1.tar" -T "$out/web-list" credits.txt v1/{manifest,coverage,estates,sources}.json)
+(cd public/city && tar -cf "$out/web-v1.tar" "${owner[@]}" -T "$out/web-list" credits.txt v1/{manifest,coverage,estates,sources}.json)
+tar -rf "$out/web-v1.tar" "${owner[@]}" -C public views/buildings.jpg views/slope.jpg views/terrain.jpg
 mv "$out/web-list" "$out/database-files.txt"
 cp .review/edinburgh/credits.txt "$out/"
 cp .review/edinburgh/city.json "$out/"

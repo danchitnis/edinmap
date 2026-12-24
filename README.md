@@ -4,6 +4,8 @@ Explore Edinburgh in 3D from the airport to Dalkeith. Both apps open looking nor
 
 The [native desktop viewer](docs/desktop.md) runs offline on macOS with extra detail and graphics settings. After installing the matching city pack, run `tools/local-app.sh` once to build it. Double-click **Edinmap.app** in the repository root or run `open Edinmap.app` to launch it.
 
+For source checkouts, restore the [web data](docs/city.md#restore-a-published-release) or the [offline city pack](docs/desktop.md#install-from-matching-source-and-data) from the matching GitHub Release. Maintainers can [prepare, verify, upload and publish a release](docs/releases.md) using separate commands.
+
 ## Move around
 
 - Find a street or place with the magnifying glass next to the title. Choose a result or press Enter. Click the map to centre the ring on the ground.
@@ -81,9 +83,9 @@ To add a city, create a sibling of `cities/edinburgh` with its survey definition
 
 Add movement variants and device mappings under `modes/<mode>`. The browser adapter sends normalized input to walking. The native event loop sends direction and lift to the Rust mode modules. Add tests for releases, focus loss and held inputs during a switch. Cycling and driving are reserved for later development.
 
-With Node 24 or 26 and npm, run `npm ci`. The generated city files are excluded from Git. Choose one setup command before starting the map.
+With Node 24 or 26 and npm, run `npm ci`. Git excludes compiled city files and JPEG previews. For a fresh checkout restore the web release before starting the map.
 
-- Run `npm run city:generate` to build from public data with Python 3.14, curl and about 35 GB of free space.
+- To regenerate geometry, use `npm run city:generate` with Python 3.14, curl and about 35 GB of free space. Keep the three restored previews in `public/views/`.
 - Run `npm run city:download -- /path/to/v1` from an extracted web database or `npm run city:download -- https://your-map-host` to restore a matching release. Replace the example URL with the deployed site's origin.
 
 Run `npm run dev` and open the URL Astro prints. See the [rebuild guide](docs/city.md#rebuild-the-assets) for source refreshes and asset setup.

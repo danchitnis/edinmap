@@ -14,6 +14,7 @@ import {
 } from 'node:fs';
 import { join, resolve } from 'node:path';
 
+import previews from './previews.json' with { type: 'json' };
 import { city } from '../index.ts';
 import { validateWebManifest as validate } from './manifest.ts';
 import type { Manifest } from '../../../shared/manifest.ts';
@@ -31,9 +32,9 @@ function indexAssets(dir: string) {
   );
 }
 
-function missing(files: Manifest) {
+function missing(files: Manifest, folder: string) {
   return Object.keys(files).filter((name) => {
-    const file = join(target, name);
+    const file = join(folder, name);
     return !existsSync(file) || digest(readFileSync(file)) !== files[name];
   });
 }
@@ -97,40 +98,44 @@ function generate(work: string, fresh: boolean, pilot: boolean) {
 
 async function download(work: string, host: string | undefined) {
   const files = validate(JSON.parse(readFileSync(join(target, manifest), 'utf8')));
-  const names = missing(files);
-  if (!names.length) return names;
+  const remote = host && /^https?:\/\//.test(host);
+  // The extracted archive has sibling v1/ and views/ directories.
+  const plan = (hashes: Manifest, folder: string, relative: string) =>
+    missing(hashes, folder).map((name) => ({
+      name,
+      path: join(folder, name),
+      expected: hashes[name],
+      source: remote
+        ? new URL('/' + folder.slice('public/'.length) + '/' + name, host)
+        : join(host ?? '', relative, name),
+    }));
+  const names = [...plan(files, target, '.'), ...plan(previews, 'public/views', '../views')];
+  if (!names.length) return [];
   if (!host)
     throw Error(
       names.length +
-        ' city files missing or stale. Run npm run city:generate or npm run city:download -- https://your-map-host before continuing.',
+        ' city files or previews missing or stale. Extract web-v1.tar and run npm run city:download -- /path/to/v1 or supply a matching site URL.',
     );
   console.log('Restoring ' + names.length + ' city assets.');
-  const base =
-    host.startsWith('https://') || host.startsWith('http://')
-      ? new URL(city.webPath, host)
-      : undefined;
-
-  const dir = join(work, target);
-  mkdirSync(dir, { recursive: true });
+  for (const folder of [target, 'public/views']) mkdirSync(join(work, folder), { recursive: true });
   // Trust the hashes in this checkout, not a manifest returned by the host.
   for (let i = 0; i < names.length; i += 6) {
     const results = await Promise.allSettled(
-      names.slice(i, i + 6).map(async (name) => {
-        const response = base
-          ? await fetch(new URL(name, base), { signal: AbortSignal.timeout(30000) })
-          : undefined;
+      names.slice(i, i + 6).map(async ({ name, path, source, expected }) => {
+        const response =
+          source instanceof URL
+            ? await fetch(source, { signal: AbortSignal.timeout(30000) })
+            : undefined;
         if (response && !response.ok) throw Error(name + ' returned HTTP ' + response.status);
-        const bytes = response
-          ? Buffer.from(await response.arrayBuffer())
-          : readFileSync(join(host, name));
-        if (digest(bytes) !== files[name])
+        const bytes = response ? Buffer.from(await response.arrayBuffer()) : readFileSync(source);
+        if (digest(bytes) !== expected)
           throw Error('Wrong release or corrupt response for ' + name);
-        writeFileSync(join(dir, name), bytes);
+        writeFileSync(join(work, path), bytes);
       }),
     );
     for (const result of results) if (result.status === 'rejected') throw result.reason;
   }
-  return names;
+  return names.map((item) => item.path);
 }
 
 async function main() {
@@ -149,7 +154,9 @@ async function main() {
   try {
     const ready =
       operation === 'generate'
-        ? generate(work, argument === '--fresh', argument === '--pilot')
+        ? generate(work, argument === '--fresh', argument === '--pilot').map((name) =>
+            join(target, name),
+          )
         : await download(work, host);
     if (!ready.length) return;
     if (operation === 'generate') {
@@ -166,7 +173,8 @@ async function main() {
         renameSync(join(work, report), join('.city-cache', report));
     }
     mkdirSync(target, { recursive: true });
-    for (const name of ready) renameSync(join(work, target, name), join(target, name));
+    mkdirSync('public/views', { recursive: true });
+    for (const path of ready) renameSync(join(work, path), path);
     console.log('City assets ready in ' + target);
   } finally {
     rmSync(work, { recursive: true, force: true });
