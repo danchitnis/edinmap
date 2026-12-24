@@ -1,6 +1,6 @@
 # Offline Edinburgh on macOS
 
-This is a local review build. It uses Rust, winit, egui, WGSL and native wgpu with Metal. There is no browser, JavaScript runtime or content service in the viewer. The same wgpu code can support other graphics backends later. A direct Metal renderer would provide finer control of Apple-specific features at the cost of separate rendering work for other platforms. The estimated starting point for an 8 GB M1 is Low, adaptive graphics on and a 30 FPS target. Actual M1 performance and other platforms are untested.
+This is a local review build. It uses Rust, winit, egui, WGSL and native wgpu with Metal. There is no browser, JavaScript runtime or content service in the viewer. The same wgpu code can support other graphics backends later. A direct Metal renderer would provide finer control of Apple-specific features at the cost of separate rendering work for other platforms. The estimated starting point for an 8 GB M1 is Performance, adaptive graphics on and a 30 FPS target. Actual M1 performance and other platforms are untested.
 
 ## Install from matching source and data
 
@@ -48,18 +48,32 @@ Both apps open in **3D buildings** looking north over Edinburgh Castle. Select t
 
 Taking a picture pauses walking. Select **Save** to write a PNG to `~/Pictures/Edinmap`. The photo includes map attribution and excludes the handset, HUD and grid. **Retake** or Escape returns to the viewfinder. The thumbnail reopens the last photo until you take another or quit. **Done** or **C** returns to walking. From the live view, Escape also closes the camera.
 
-Open the sliders at top right for graphics, walking speed, eye height and saved views. Select **Gardens railway** to check rails and sleepers between the castle and Waverley. Select **Holyrood** for the [Royal Mile façade pilot](royal-mile.md), **South Bridge** to walk north above Cowgate, **Castle façade** for the rebuilt north wall or **Forth** for the bridges. F3 shows frame time, FPS, visible data and estimated GPU buffer and texture sizes. These exclude driver overhead, CPU allocations and other applications. Apple silicon uses unified memory.
+Open the sliders at top right for graphics, walking speed, eye height and saved views. Select **Gardens railway** to check rails and sleepers between the castle and Waverley. Select **Holyrood** for the [Royal Mile façade pilot](royal-mile.md), **South Bridge** to walk north above Cowgate, **Castle façade** for the rebuilt north wall or **Forth** for the bridges. Select the Edinburgh clock to hold a moment, drag the day, month, year, hour or minute to edit it, or scrub the day. **▶** advances at 60×, 600× or 3600×. **Live** restores Edinburgh time. Photos lock the sky at the shutter instant. Shared links leave the recipient’s clock and graphics alone.
 
-**View distance** defaults to 12 km in both modes. It can be set between 2 and 30 km. The survey boundary and terrain still limit the actual view. Visibility has no fog fade. **Full detail radius** controls the nearest 48 cells at most. Beyond those cells, and while they stream in, the renderer draws a lighter mesh from the same pack. An existing distance preference carries over as the full detail radius. In the buildings map, window detail depends on the amount of wall visible per pixel. Zoom in to reveal windows, masonry, paving and road markings. The façade distance slider controls walking and drone views only.
+**F3** toggles live statistics. Click FPS to collapse the list, click a row to pin a setting and press Escape to unpin. The bars show rolling milliseconds relative to the display budget. CPU and GPU overlap. The scene includes materials, sky, foliage and lamps. GPU effects includes screen-space reflections, indirect illumination and glow. GPU shadows adds the active cascades. Cached shadow frames contribute zero to the mean. Hover for the last shadow update, or hover over FPS for display wait and approximate GPU allocation. Missing timer data is labelled.
 
-| Preset | Full detail radius | Walk / drone façades | Maximum render scale | Local shadows |
-| ------ | -----------------: | -------------------: | -------------------: | ------------- |
-| Low    |              500 m |                 80 m |                  65% | Off           |
-| Medium |              850 m |                300 m |                  85% | On            |
-| High   |            1,250 m |                500 m |                 100% | On            |
-| Ultra  |            1,900 m |                900 m |                 100% | On            |
+| Profile | Full detail radius | Walk / drone façades | Maximum scale | Lighting |
+| --- | ---: | ---: | ---: | --- |
+| Performance | 650 m | 160 m | 70% | Sky reflections and cached district and city shadows |
+| Ultra | 1,250 m | 500 m | 100% | Level 2 reflections and indirect light |
+| Cinematic | 1,900 m | 900 m | 100% | Fixed high sampling |
+| Custom | Adjustable | Adjustable | Adjustable | Individual sliders from 0 to 3 |
 
-**Adaptive graphics** defaults to **Balanced** with a 60 FPS target. The preset caps detail. Balanced drops glass reflections, then local shadows and contact shading, then distant façade detail in travel views before reducing resolution. Quality tolerates longer frames and keeps at least 85% scale where the preset allows. Performance lowers resolution sooner. Detail recovers gradually. The 24–120 FPS target does not cap refresh rate. The skyline, view distance, movement, collision surfaces and terrain samples remain independent. Turn off adaptation for fixed settings. The three lighting options are individually switchable. Glass uses a sky approximation and contact shading is approximate. F3 reports active scale and frame timing. Preferences live under `~/Library/Application Support/Edinmap/`.
+Ultra and Performance use the chosen adaptive policy while moving. **Automatic** adjusts effects and resolution together. **Resolution first** preserves effects until scale reaches its minimum. **Effects first** reduces effect quality first. Cinematic selects **Fixed quality**, which disables adaptation. Moving a slider preserves the policy, including when the profile becomes Custom. Restoring all preset values restores its name.
+
+For repeatable comparisons, pause the Edinburgh clock and keep the camera still. At rest the renderer restores the selected scale and effect levels after 350 ms. An arrow shows a temporary override, and an ellipsis beside **Detail m** indicates tile loading. That slider changes the radius of full-detail tiles. It can leave a nearby street unchanged when new tiles are behind buildings. Above a map distance of 6.5 km the full-detail radius is 400 m. **Façades m** controls the distance for individual façades during walking and flight. **Stars**, **Lamps** and **Glow** take effect after dark.
+
+Run `build/desktop/target/release/edinmap build/desktop/edinburgh --check-graphics` with a matching light field to check the Marchmont slider transitions. The command checks for an exact return to the same RGB values after changing settings and reloading tiles. It uses in-memory settings and fixed noon and evening views.
+
+Settings live under `~/Library/Application Support/Edinmap/`. View distance covers 2–30 km, with at most 48 full detail cells. Quality does not change collisions, paths or elevation.
+
+On macOS, `tools/local-app.sh` bundles a matching `build/desktop/edinburgh.lit.gz`. On a cache miss, a ray-tracing capable Metal device can generate it from the existing HZN1 terrain and buildings and KIT1 lamp locations. A matching cache from another Mac works as well. The viewer checks the city revision and horizon digest. Without a matching field it reports “Local lights only” and uses lamps from loaded tiles.
+
+The field stores sky occlusion, a directional estimate for diffuse bounce and unobstructed lamp contributions on a 3.125 m grid. The viewer loads it and the surveyed lamp heads before the first draw. Static rays exclude individual trees and street furniture. Four cached shadow maps follow the sun or moon, with detailed foliage in the inner views. **Haze** adjusts atmospheric scattering and **Glow** controls the spread of bright lights. Both range from 0 to 3. Distant windows use average occupancy as individual panes become smaller than a pixel.
+
+For a native lighting check, run `build/desktop/target/release/edinmap build/desktop/edinburgh --lighting-views build/checks/skyline/sample 12`. Set `EDINMAP_HORIZON_ONLY=1` with a separate output directory to repeat a night view after a time change without any detailed tiles. Set `EDINMAP_NO_SHADOWS=1` for matching December noon controls.
+
+For repeatable native captures set `EDINMAP_TIME` to Unix UTC seconds, for example `1782043200` for 21 June 2026 at 13:00 BST, and `EDINMAP_PROFILE` to performance, ultra or cinematic. Use `EDINMAP_FULLSCREEN=1` or `EDINMAP_NO_STATS=1` for the window benchmark. The inspection-only views `Ross Fountain` and `Wooded path` work with `--snapshot` without changing the 42 saved cameras. The standalone `swift tools/metal-light-check.swift build/desktop/edinburgh Holyrood build/checks/rays.ppm` experiment traces the loaded building triangles in nine cells. It excludes terrain, instanced models and the full material pass.
 
 ### Check visibility and performance offline
 
@@ -67,8 +81,8 @@ Open the sliders at top right for graphics, walking speed, eye height and saved 
 mkdir -p build/checks
 viewer=build/desktop/target/release/edinmap
 "$viewer" build/desktop/edinburgh --check-map build/checks/map-check Holyrood
-"$viewer" build/desktop/edinburgh --benchmark 60 20 high Holyrood
-"$viewer" build/desktop/edinburgh --benchmark 30 20 low Holyrood
+"$viewer" build/desktop/edinburgh --benchmark 60 20 ultra Holyrood
+"$viewer" build/desktop/edinburgh --benchmark 30 20 performance Holyrood
 npm run ci:offline -- browser tests/mile.spec.ts --headed
 "$viewer" build/desktop/edinburgh --snapshot build/checks/rail.ppm "Gardens railway" 12
 "$viewer" build/desktop/edinburgh --snapshot build/checks/castle.ppm Castle 12
@@ -80,7 +94,7 @@ npm run ci:offline -- browser tests/mile.spec.ts --headed
 
 The map check opens a native window, exercises pan, Home, terrain layers, measurement, search display and travel transitions, and captures twenty-one PPM files with the controls in a new directory. A saved walking view such as Holyrood adds three more captures showing the map, walking view and settings. It checks that looking around during flight preserves the travel heading, opens the walking camera, clicks the 2× lens and shutter, writes a clean PNG inside the check directory, and retakes and exits. It verifies that mouse and keyboard pans keep the camera level across tile loads. Compare `district.ppm`, `block.ppm` and `close.ppm` at 680, 280 and 100 m with a 230 m travel cutoff. Windows should be visible in all three views. Keep the window untouched during the check. Verify physical trackpad feel separately.
 
-Each snapshot runs the scene through the same egui texture presentation as the window, without the controls. At native scale, the check fails if any output channel differs from the scene by more than two 8-bit levels. The batch writes numbered PPM files in manifest view order to a fresh directory. The profiler changes yaw over 20 warmup and 120 timed frames per view and waits for GPU completion. High uses 1280 × 800. The Low simulation uses 1534 × 988, corresponding to 65% of a 2360 × 1520 window. Loaded-frame timings exclude tile loading, window presentation and the interactive UI. Use the separate window benchmark for interactive checks.
+Each snapshot runs the scene through the same egui texture presentation as the window, without the controls. At native scale, the check fails if any output channel differs from the scene by more than two 8-bit levels. The batch writes numbered PPM files in manifest view order to a fresh directory. The profiler changes yaw over 20 warmup and 120 timed frames per view and waits for GPU completion. By default all profiles use 1280 × 800 for this comparison. The legacy low-resolution simulation uses 1534 × 988, corresponding to 65% of a 2360 × 1520 window. Loaded-frame timings exclude tile loading, window presentation and the interactive UI. Use the separate window benchmark for interactive checks.
 
 ## Build city data
 
@@ -127,7 +141,7 @@ The citywide export records five additional files and their SHA-256 digests. Pre
 - `map.bin` (MAP2) holds the shared opening camera, OSM street and place names, a 12.5 m terrain overview and a 5 m network mask for distant roads and railways. The viewer uses detailed local LiDAR when available. Local slope colours use the web map’s ten-metre sampling span. Distant slopes use coarser mesh normals.
 - `rails.bin` (RLY1) holds compressed per-cell rail geometry compiled with the same track builder as the web app. The index records the source digest of `tracks.dat`, path and segment counts and the search index size.
 
-Run `npm run ci:offline` from the project root with the local data and dependencies prepared. Keep live service checks separate. The route replay compares web and native paths across stairs, slopes, bridge decks and underpasses. The benchmark opens a real window. Its optional arguments select the target FPS (24–120) and duration in seconds (20–90). A quarter of the run is walking and the rest is flight. The default is 60 FPS for 20 seconds. A third argument selects `low`, `medium`, `high` or `ultra`. An optional fourth names a walking view and matches the web visibility limit of 10 km. The benchmark uses a 1280 × 800 viewport. Browser frame callbacks include display pacing and cannot establish a GPU speed advantage. Keep the window focused during measurement. Report hardware assumptions separately from measured results. Watch peak memory, streaming frames and slow frames during sustained use. A short run on faster hardware cannot certify minimum hardware.
+Run `npm run ci:offline` from the project root with the local data and dependencies prepared. Keep live service checks separate. The route replay compares web and native paths across stairs, slopes, bridge decks and underpasses. The benchmark opens a real window. Its optional arguments select the target FPS (24–120) and duration in seconds (20–90). A quarter of the run is walking and the rest is flight. The default is 60 FPS for 20 seconds. A third argument selects `performance`, `ultra` or `cinematic`. An optional fourth names a walking view and selects the 1280 × 800 viewport with the web visibility limit of 10 km. Omit it to test a normal window or full screen. The benchmark prints the actual drawable size when timing starts. Browser frame callbacks include display pacing and cannot establish a GPU speed advantage. Keep the window focused during measurement. Report hardware assumptions separately from measured results. Watch peak memory, streaming frames and slow frames during sustained use. A short run on faster hardware cannot certify minimum hardware.
 
 After review, run `npm run release:prepare` from a clean checkout. See the [release guide](releases.md) for automatic version selection, local verification, manual Git push, draft upload and publication. Keep the derived database available with its [ODbL 1.0 terms](https://opendatacommons.org/licenses/odbl/1-0/), source records, modifications and [attribution](../public/city/credits.txt). Review all source terms before publication. Attach the approved data files to the matching source tag. Keep raw inputs, credentials, executables, caches and local build directories out of the release.
 

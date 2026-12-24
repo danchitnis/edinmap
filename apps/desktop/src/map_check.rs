@@ -384,6 +384,7 @@ impl Check {
             "pilot-walk" => {
                 ensure!(!g.nav.active && !g.camera.fly);
                 g.settings.adaptive = true;
+                g.settings.overlay = true;
                 g.menu = true;
             }
             "preferences" => {

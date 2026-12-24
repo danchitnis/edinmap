@@ -337,13 +337,23 @@ impl City {
             height.push(height_cm(h));
         }
         let mut texture = Vec::with_capacity(n * 4);
-        for c in bytes[meta + n * 2..meta + n * 4].as_chunks::<2>().0 {
+        let land = &bytes[meta + n * 4..end];
+        for (i, c) in bytes[meta + n * 2..meta + n * 4]
+            .as_chunks::<2>()
+            .0
+            .iter()
+            .enumerate()
+        {
             let v = u16::from_le_bytes([c[0], c[1]]);
             texture.extend_from_slice(&[
                 ((v >> 11) * 255 / 31) as u8,
                 (((v >> 5) & 63) * 255 / 63) as u8,
                 ((v & 31) * 255 / 31) as u8,
-                255,
+                if land[i / width / 2 * (width / 2) + (i % width) / 2] & 7 == 1 {
+                    255
+                } else {
+                    0
+                },
             ]);
         }
         let mut vertices = bytes[end..].to_vec();
@@ -578,6 +588,9 @@ pub struct Tile {
     pub vertices: Vec<u8>,
 }
 impl Tile {
+    pub fn footprints(&self) -> &[Vec<Vec<f32>>] {
+        &self.collision.buildings
+    }
     pub fn take_instances(&mut self) -> Vec<[f32; 8]> {
         std::mem::take(&mut self.collision.instances)
     }

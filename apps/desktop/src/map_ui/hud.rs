@@ -53,42 +53,113 @@ pub(super) fn label(ui: &mut Ui, s: &str, size: f32, col: Color32) {
     text(ui.painter(), rect.min, Align2::LEFT_TOP, s, font, col);
 }
 impl Game {
-    pub fn performance_hud(&self, ctx: &Context) {
-        let p = ctx.layer_painter(egui::LayerId::background());
-        let mib = self.renderer.memory(&self.frame) >> 20;
-        let [w, h] = self.frame.size;
-        let mut rows = vec![
-            format!("{:.0} FPS   {:.1} ms", 1000. / self.ms, self.ms),
-            format!("GPU ≈ {mib} MiB   {w} × {h}"),
-            format!("{} loaded   {} distant", self.tiles.len(), self.distant),
-            format!(
-                "{}% · {} · {} FPS target",
-                (self.scale * 100.).round(),
-                if self.settings.adaptive {
-                    format!("{:?}", self.settings.priority)
-                } else {
-                    "Manual".into()
-                },
-                self.settings.target
-            ),
-            self.renderer.gpu.clone(),
-        ];
-        if self.settings.adaptive
-            && self.scale <= self.settings.priority.minimum(self.settings.scale) + 0.01
-            && self.ms * self.settings.target as f32 > 1120.
-        {
-            rows.push("Below target at minimum resolution".into());
+    pub fn performance_hud(&mut self, ctx: &Context) {
+        let gpu = self.renderer.timings.ms;
+        let mut rows = vec![("CPU update", self.cpu[0], 1), ("CPU draw", self.cpu[1], 0)];
+        if let Some([shadow, scene, bounce, ui]) = gpu {
+            rows.extend([
+                ("GPU scene", scene, 2),
+                ("GPU shadows", shadow, 4),
+                ("GPU effects", bounce, 8),
+                ("GPU display", ui, 0),
+            ]);
         }
-        for (i, row) in rows.iter().enumerate() {
-            text(
-                &p,
-                ctx.screen_rect().right_top() + vec2(-24., 80. + i as f32 * 17.),
-                Align2::RIGHT_TOP,
-                row,
-                FontId::monospace(12.),
-                if i == 0 { ACCENT } else { Color32::WHITE },
-            );
-        }
+        rows.sort_by(|a, b| b.1.total_cmp(&a.1));
+        area("performance", Align2::RIGHT_TOP, -16., 78.).show(ctx, |ui| {
+            crate::graphics::overlay().show(ui, |ui| {
+                ui.set_width(177.);
+                ui.spacing_mut().item_spacing.y = 1.;
+                ui.spacing_mut().slider_width = 62.;
+                if ui
+                    .button(
+                        egui::RichText::new(format!(
+                            "{:.0} FPS  {:.1} ms  {:.0}%",
+                            1000. / self.ms,
+                            self.ms,
+                            self.scale * 100.
+                        ))
+                        .color(ACCENT)
+                        .monospace(),
+                    )
+                    .on_hover_text(format!(
+                        "{} Hz · display wait {:.2} ms · {} MiB",
+                        self.settings.target,
+                        self.display_wait,
+                        self.renderer.memory(&self.frame) >> 20
+                    ))
+                    .clicked()
+                {
+                    self.collapsed = !self.collapsed;
+                    self.selected = None;
+                }
+                if self.collapsed {
+                    return;
+                }
+                if gpu.is_none() {
+                    ui.small("GPU timing unavailable");
+                }
+                for (name, ms, index) in rows {
+                    let fraction = ms * self.settings.target as f32 / 1000.;
+                    let color = if fraction > 0.53 {
+                        Color32::from_rgb(255, 106, 92)
+                    } else if fraction > 0.21 {
+                        Color32::from_rgb(255, 184, 77)
+                    } else {
+                        Color32::from_rgb(112, 231, 177)
+                    };
+                    let (rect, response) = ui.allocate_exact_size(vec2(177., 17.), Sense::click());
+                    let p = ui.painter();
+                    if response.hovered() {
+                        p.rect_filled(rect, 3., Color32::from_white_alpha(22));
+                    }
+                    p.text(
+                        rect.left_center(),
+                        Align2::LEFT_CENTER,
+                        name,
+                        FontId::proportional(11.),
+                        Color32::WHITE,
+                    );
+                    p.rect_filled(
+                        egui::Rect::from_center_size(rect.center() + vec2(8., 0.), vec2(35., 3.)),
+                        1.,
+                        Color32::from_white_alpha(35),
+                    );
+                    p.rect_filled(
+                        egui::Rect::from_min_size(
+                            rect.center() - vec2(9.5, 1.5),
+                            vec2(35. * fraction.clamp(0.04, 1.), 3.),
+                        ),
+                        1.,
+                        color,
+                    );
+                    p.text(
+                        rect.right_center(),
+                        Align2::RIGHT_CENTER,
+                        format!("{ms:.2} ms"),
+                        FontId::monospace(11.),
+                        color,
+                    );
+                    if response.clicked() {
+                        self.selected = if self.selected == Some(index) {
+                            None
+                        } else {
+                            Some(index)
+                        };
+                    }
+                    if index == 8 {
+                        response.on_hover_text("Reflections and indirect light");
+                    } else if index == 4 {
+                        response.on_hover_text(format!(
+                            "Last update {:.2} ms",
+                            self.renderer.timings.last_shadow
+                        ));
+                    }
+                }
+                if let Some(i) = self.selected {
+                    ui.push_id("pinned", |ui| self.slider(ui, i));
+                }
+            });
+        });
     }
 }
 fn metric(p: &Painter, at: Pos2, name: &str, value: &str) {

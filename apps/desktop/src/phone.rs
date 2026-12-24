@@ -13,7 +13,7 @@ pub struct Phone {
     pub zoom: f32,
     grid: bool,
     review: bool,
-    shutter: Option<Instant>,
+    pub(crate) shutter: Option<Instant>,
     last: Option<Photo>,
     message: String,
 }

@@ -7,41 +7,100 @@ struct Scene {
   sun_matrix: mat4x4<f32>,
   map: vec4<f32>,
   area: vec4<f32>,
-  effects: vec4<f32>
+  effects: vec4<f32>,
+  solar: vec4<f32>, lunar: vec4<f32>, night: vec4<f32>, quality: vec4<f32>,
+  inverse_view:mat4x4<f32>, screen:vec4<f32>, spare:vec4<f32>,
+  lights: array<vec4<f32>,192>,
+  district:mat4x4<f32>, city:mat4x4<f32>, region:mat4x4<f32>, grid:vec4<f32>
 }
 @group(0) @binding(0) var<uniform> scene: Scene;
 @group(0) @binding(1) var network:texture_2d<f32>;
 @group(1) @binding(0) var streets: texture_2d<f32>;
 @group(1) @binding(1) var streetSampler: sampler;
 @group(2) @binding(0) var plan: texture_2d<f32>;
-@group(2) @binding(1) var shadow: texture_depth_2d;
-@group(2) @binding(2) var shade_sampler: sampler_comparison;
+@group(0) @binding(2) var transport:texture_2d<f32>;
+@group(0) @binding(3) var filtering:sampler;
+@group(0) @binding(4) var shade_sampler:sampler_comparison;
+@group(0) @binding(5) var shadow:texture_depth_2d;
+@group(0) @binding(6) var shadow1:texture_depth_2d;
+@group(0) @binding(7) var shadow2:texture_depth_2d;
+@group(0) @binding(8) var shadow3:texture_depth_2d;
 // Identical placement in both passes, including non-uniformly scaled crowns.
 fn placed(p:vec3<f32>,a:vec4<f32>,b:vec4<f32>)->vec3<f32>{
  let q=p*b.xyz;
  return a.xyz+vec3(q.x*a.w-q.z*b.w,q.y,q.z*a.w+q.x*b.w);
 }
-@vertex fn sun_vertex(@location(0) point:vec3<f32>,@location(3) a:vec4<f32>,@location(4) b:vec4<f32>)->@builtin(position) vec4<f32>{
- let pos=placed(point,a,b);
- return scene.sun_matrix*vec4(pos,1.);
+
+fn leafNoise(p:vec3<f32>)->f32{
+ let cell=floor(p);
+ return noise(cell.xz+cell.y*vec2(7.23,2.65));
 }
-fn shade(pos:vec3<f32>,normal:vec3<f32>)->f32{
- if scene.paint.w==0. || dot(normal,scene.sun.xyz)<=0. {return 0.;}
- let q=scene.sun_matrix*vec4(pos+normal*.09,1.);
- let falloff=1.-smoothstep(.68,.97,max(abs(q.x),abs(q.y)));
- if falloff==0. || q.z<0. || q.z>1. {return 0.;}
+fn canopy(p:vec3<f32>)->bool{
+ if scene.quality.x<.5{return false;}
+ return leafNoise(p*3.5)+.58*leafNoise(p*12.)+.28*leafNoise(p*1.4)<.55+.055*scene.quality.x;
+}
+struct Caster{
+ @builtin(position) clip:vec4<f32>,
+ @location(0) world:vec3<f32>, @location(1) @interpolate(flat) kind:i32
+}
+@vertex fn sun_vertex(@location(0) point:vec3<f32>,@location(1) packed:u32,@location(3) a:vec4<f32>,@location(4) b:vec4<f32>)->Caster{
+ let pos=placed(point,a,b);
+ return Caster(scene.sun_matrix*vec4(pos,1.),pos,bitcast<i32>(packed)>>24u);
+}
+@fragment fn sun_fragment(v:Caster){if v.kind == -1 && canopy(v.world){discard;}}
+@vertex fn sun_horizon(@location(0) p:vec3<f32>)->@builtin(position) vec4<f32>{
+ return scene.sun_matrix*vec4(p,1.);
+}
+fn cascade(depth:texture_depth_2d,q:vec4<f32>,blur:f32)->f32{
  let uv=q.xy*vec2(.5,-.5)+.5;
- let depth=q.z-.00004;
- var lit=textureSampleCompareLevel(shadow,shade_sampler,uv,depth);
- if scene.effects.z>0. && distance(scene.eye.xyz,pos)<140. {
-   let step=vec2(.72)/vec2<f32>(textureDimensions(shadow));
-   let diagonal=vec2(step.x,-step.y);
-   lit=(lit*2.+textureSampleCompareLevel(shadow,shade_sampler,uv+step,depth)
-       +textureSampleCompareLevel(shadow,shade_sampler,uv-step,depth)
-       +textureSampleCompareLevel(shadow,shade_sampler,uv+diagonal,depth)
-       +textureSampleCompareLevel(shadow,shade_sampler,uv-diagonal,depth))/6.;
+ let z=q.z-0.0000018;
+ let centre=textureSampleCompareLevel(depth,shade_sampler,uv,z);
+ if blur==0.{return 1.-centre;}
+ let d0=vec2(.87,.34)*blur/vec2<f32>(textureDimensions(depth));
+ let d1=vec2(-d0.y,d0.x);
+ return 1.-(2.*centre+textureSampleCompareLevel(depth,shade_sampler,uv+d0,z)
+         +textureSampleCompareLevel(depth,shade_sampler,uv-d0,z)
+         +textureSampleCompareLevel(depth,shade_sampler,uv+d1,z)
+         +textureSampleCompareLevel(depth,shade_sampler,uv-d1,z))/6.;
+}
+fn coverage(q:vec4<f32>)->f32{
+ if q.w<.5||q.z<=0.||q.z>=1.{return 0.;}
+ return 1.-smoothstep(.73,.975,max(abs(q.x),abs(q.y)));
+}
+fn shade(pos:vec3<f32>,n:vec3<f32>)->f32{
+ if scene.paint.w==0. || dot(n,scene.sun.xyz)<=0. {return 0.;}
+ var amount=0.;
+ var weight=1.;
+ let q=scene.sun_matrix*vec4(pos+n*.052,1.);
+ let a=coverage(q)*(1.-smoothstep(1050.,2200.,scene.spare.w));
+ if a>0.{
+   let soft=select(.72,1.27,scene.effects.z>2.);
+   amount=a*cascade(shadow,q,soft);
+   weight-=a;
  }
- return (1.-lit)*falloff;
+ if weight>0.001{
+   let v=scene.district*vec4(pos+n*.24,1.);
+   let b=coverage(v)*(1.-smoothstep(6200.,10500.,scene.spare.w));
+   if b>0.{
+     amount+=weight*b*cascade(shadow1,v,select(0.,.63,scene.effects.z>=2.));
+     weight*=1.-b;
+   }
+ }
+ if weight>0.001{
+   let v=scene.city*vec4(pos+n*.52,1.);
+   let s=coverage(v);
+   if s>0.{
+     amount+=weight*s*cascade(shadow2,v,select(0.,.54,scene.effects.z>2.));
+     weight*=1.-s;
+   }
+ }
+ if weight>0.001{
+   let v=scene.region*vec4(pos+n*1.75,1.);
+   if v.w>.5&&v.z>0.&&v.z<1.&&max(abs(v.x),abs(v.y))<1.{
+      amount+=weight*cascade(shadow3,v,0.);
+   }
+ }
+ return amount;
 }
 struct Output {
  @builtin(position) clip:vec4<f32>,
@@ -62,6 +121,10 @@ fn project(pos:vec3<f32>)->vec4<f32>{
  v.color=unpack4x8unorm(packed).bgr;
  v.uv=uv;
  v.kind=bitcast<i32>(packed)>>24u;
+ if v.kind == -1 && b.y>1. {
+   // Local radial vector survives rotation and non-uniform crown scale.
+   v.uv=(pos.xz-a.xz)/max(.1,.5*(b.x+b.z));
+ }
  if v.kind==102 {
    v.clip=vec4(pos.xy,1.e-9,1.);
    v.uv.y=pos.y*0.586+scene.projection[1].w;
@@ -81,9 +144,108 @@ fn crag_noise(p:vec2<f32>)->f32{
 }
 // Close and distant meshes use the same sun and sky light. Visibility
 // controls culling only, so crossing a cell boundary never changes haze.
+fn day()->f32{return smoothstep(-.13,.1,scene.solar.y);}
+fn moonStrength()->f32{
+ return smoothstep(0.,.22,scene.lunar.y)*scene.lunar.w*scene.lunar.w*(1.-day());
+}
+// Solar elevation and colour temperature are independent. The long path
+// through air warms the beam only very close to the astronomical horizon.
+fn warmth()->f32{
+ return 1.-smoothstep(.002,.096,abs(scene.solar.y));
+}
+fn twilight()->f32{
+ let h=scene.solar.y;
+ return (1.-smoothstep(.0,.103,h))*smoothstep(-.18,-.022,h);
+}
+fn horizon(dir:vec3<f32>)->vec3<f32>{
+ let h=clamp(dir.y,0.,1.);
+ if scene.map.x>=2.{return mix(vec3(.64,.814,.925),vec3(.22,.51,.79),smoothstep(-.04,.88,h));}
+ let s=scene.solar.xyz;
+ let forward=max(0.,dot(s,dir));
+ let glow=pow(forward,9.);
+ let dusk=twilight();
+ let low=mix(vec3(.055,.075,.134),vec3(.817,.88,.956),day());
+ let high=mix(vec3(.009,.015,.041),vec3(.156,.413,.719),day());
+ let air=exp(-h*5.6);
+ var c=mix(low,high,pow(h,.51));
+ // Fill the opposite sky with cooler scattered light as the Sun sets.
+ let rose=vec3(.61,.44,.52)+vec3(.47,.18,-.17)*forward;
+ c=mix(c,rose,dusk*air*(.39+.48*forward));
+ return c + vec3(1.,.61,.255)*(.36*dusk*glow*air) + vec3(.065,.077,.113)*moonStrength();
+}
+fn airlight(c:vec3<f32>,dir:vec3<f32>,d:f32,height:f32)->vec3<f32>{
+ // Integral of a decaying density along the sightline. Above the lower
+ // atmosphere a downward view should not turn into a flat opaque blanket.
+ let a=max(0.,scene.eye.y-25.);
+ let b=max(0.,height-25.);
+ let delta=abs(a-b)/1200.;
+ let air=exp(-min(a,b)/1200.)*(1.-exp(-max(.001,delta)))/max(.001,delta);
+ let forward=max(0.,dot(dir,scene.solar.xyz));
+ let sunward=forward*forward*forward*forward;
+ let mist=twilight()*(.41+1.35*sunward);
+ let optical=d*air*(.000044+mist*.00009)*scene.spare.x;
+ let veil=(1.-exp(-optical))*(.68+.25*day());
+ let fog=mix(horizon(dir),vec3(1.,.78,.58),mist*.21);
+ let lit=mix(c,fog,veil);
+ // The last strip of surveyed coastline and water must share the same
+ // extinction or islands appear to float above the sea. Keep map extents exact.
+ if scene.map.x>0. || scene.grid.z==0. || d<=850. {return lit;}
+ let uv=scene.eye.xz+dir.xz*d-scene.grid.xy;
+ let edge=min(uv,scene.grid.zw-uv);
+ let rim=min(min(edge.x,edge.y),scene.eye.w-length(dir.xz)*d);
+ let fringe=(1.-smoothstep(0.,min(1450.,scene.eye.w*.16),rim))*smoothstep(850.,3000.,d);
+ return mix(lit,horizon(dir),fringe*min(1.,scene.spare.x));
+}
+fn skyColor(dir:vec3<f32>)->vec3<f32>{
+ var c=horizon(dir);
+ if scene.map.x>=2.{return c;}
+ let s=scene.solar.xyz;
+ let m=scene.lunar.xyz;
+ let r=distance(dir,s);
+ let warm=mix(vec3(1.,.985,.942),vec3(1.,.51,.22),warmth());
+ c+=warm*smoothstep(-.01,.01,s.y)*(.65*(1.-smoothstep(.004,.006,r))+.32*exp(-r*14.)+.16*exp(-r*3.));
+ let night=(1.-smoothstep(-.22,-.055,s.y))*smoothstep(.01,.3,dir.y);
+ if night>0.&&scene.quality.y>0. {
+   let pole=normalize(vec3(.010,.828,-.56));
+   let x=normalize(cross(pole,vec3(0.,1.,0.)));
+   let y=cross(pole,x);
+   let angle=scene.night.y;
+   let a=vec3(dot(dir,x),dot(dir,y),dot(dir,pole));
+   let sphere=vec3(a.x*cos(angle)-a.y*sin(angle),a.x*sin(angle)+a.y*cos(angle),a.z);
+   let p=sphere.xy/(1.+sphere.z)*184.;
+   let id=noise(floor(p));
+   let star=1.-smoothstep(.012,.19,length(fract(p)-.5));
+   c+=vec3(.78,.88,1.)*star*night*smoothstep(.986-.024*scene.quality.y,.999,id)*(.83-.43*moonStrength());
+ }
+ let q=(dir-m)/.00465;
+ let ring=dot(q,q);
+ if ring<1. && m.y>0.{
+   let normal=q-m*sqrt(max(0.,1.-ring));
+   let tangent=s-dot(m,s)*m;
+   let phase=1.-2.*scene.lunar.w;
+   let sunward=tangent/max(.0001,length(tangent))*sqrt(max(0.,1.-phase*phase))+phase*m;
+   let lit=smoothstep(-.03,.04,dot(normal,sunward));
+   c=mix(c,vec3(.96,.949,.862)*lit+.029,(1.-smoothstep(.88,1.,ring))*(1.-.72*day()));
+ }
+ return c+vec3(.14,.17,.23)*moonStrength()*exp(-distance(dir,m)*33.);
+}
+fn beam()->vec3<f32>{
+ let h=scene.solar.y;
+ if h<=0.{return vec3(.061,.091,.16)*moonStrength();}
+ return mix(vec3(1.04,.997,.937),vec3(1.31,.511,.196),warmth())*smoothstep(-.001,.042,h)*(.86+.14*smoothstep(.02,.31,h));
+}
+fn ambient(n:vec3<f32>)->vec3<f32>{
+ let night=vec3(.003,.006,.016)+moonStrength()*vec3(.008,.017,.042);
+ let sky=mix(night,vec3(.298,.365,.47),day());
+ return sky*(.77+.23*n.y)+scene.effects.y*day()*vec3(.028,.02,.013)*(1.-n.y);
+}
+fn display(linear:vec3<f32>)->vec3<f32>{
+ let c=max(linear,vec3(0.));
+ return sqrt(c*(1.+.31*c)/(1.+.47*c));
+}
 fn lighting(n:vec3<f32>)->vec3<f32>{
- let diffuse=max(dot(n,scene.sun.xyz),0.);
- return vec3(.645,.682,.732)+.115*n.y+vec3(.46,.404,.323)*diffuse;
+ if scene.map.x>=2.{return vec3(.645,.682,.732)+.115*n.y+vec3(.46,.404,.323)*max(dot(n,vec3(-.48,.76,.44)),0.); }
+ return sqrt(ambient(n)+beam()*max(0.,dot(n,scene.sun.xyz)));
 }
 fn surfaceNormal(pos:vec3<f32>)->vec3<f32>{
  let side=cross(dpdy(pos),dpdx(pos));
@@ -132,15 +294,77 @@ fn mapGround(pos:vec3<f32>,n:vec3<f32>,base:vec3<f32>,far:bool)->vec3<f32>{
  }
  let band=abs(fract(h/interval+.5)-.5)*interval;
  let contour=(1.-smoothstep(0.,width*.82,band))*(1.-smoothstep(.4,1.,width/interval));
- return mix(c*(1.-.22*contour)*(.73+.34*max(0.,dot(n,scene.sun.xyz))),vec3(.15,.23,.29),.58*max(road,railway));
+ return mix(c*(1.-.22*contour)*(.73+.34*max(0.,dot(n,vec3(-.48,.76,.44)))),vec3(.15,.23,.29),.58*max(road,railway));
+}
+fn field(pos:vec3<f32>,n:vec3<f32>,d:f32)->vec4<f32>{
+ if scene.grid.z==0. {return vec4(0.);}
+ // Look just outside a facade to avoid projecting its roof onto the wall.
+ let uv=(pos.xz+1.7*n.xz-scene.grid.xy)/scene.grid.zw;
+ if any(uv<=vec2(0.))||any(uv>=vec2(1.)){return vec4(0.);}
+ let pixel=d*scene.effects.w;
+ let mip=clamp(log2(max(.25,pixel*.32)),0.,6.);
+ let v=textureSampleLevel(transport,filtering,uv,mip);
+ return vec4(v.r,v.g,v.ba-vec2(128./255.));
+}
+fn skyFill(n:vec3<f32>,f:vec4<f32>)->vec3<f32>{
+ let amount=min(1.,scene.effects.y);
+ // Change the incoming sky irradiance and approximate the first diffuse
+ // bounce from the visible side of a canyon as the sun rotates.
+ let bounce=max(0.,-dot(f.zw,scene.sun.xz));
+ return ambient(n)*(1.-.78*f.y*amount)
+       +beam()*vec3(.21,.173,.138)*bounce*amount;
+}
+fn pools(f:vec4<f32>,n:vec3<f32>,d:f32)->vec3<f32>{
+ let lamps=scene.solar.w*min(1.,scene.quality.z);
+ let far=smoothstep(70.,185.,d);
+ let incident=f.x*(.24+.76*max(0.,n.y));
+ let glow=lamps*scene.spare.y*.006*f.y*far;
+ let spill=scene.night.x*f.y*(.009+.016*far)+glow;
+ return vec3(1.,.546,.22)*(incident*lamps*far*(.174+.113*smoothstep(230.,2400.,d))+spill);
+}
+fn distantRooms(v:Output,n:vec3<f32>,d:f32)->vec3<f32>{
+ if scene.night.x<.001||abs(n.y)>.28||v.kind==100||v.kind==101 {return vec3(0.);}
+ let p=v.world;
+ let face=select(p.z,p.x,abs(n.z)>abs(n.x));
+ let uv=vec2(face/3.05,p.y/3.17);
+ let q=abs(fract(uv)-.5);
+ let id=noise(floor(uv));
+ let activeRoom=smoothstep(id-.03,id+.03,scene.night.x);
+ let pixel=d*scene.effects.w;
+ let width=clamp(.13*pixel,.025,.48);
+ let frame=1.-smoothstep(-width,width,max(q.x-.185,q.y-.265));
+ let coarse=smoothstep(.47,2.9,pixel);
+ let scatter=mix(.63,1.26,crag_noise(p.xz*.061));
+ let energy=mix(activeRoom*frame,.15*scene.night.x*scatter,coarse);
+ return vec3(1.,.54,.197)*energy*(.68-.46*coarse);
+}
+fn seaLight(pos:vec3<f32>,n:vec3<f32>,dir:vec3<f32>,d:f32)->vec3<f32>{
+ let reflected=reflect(dir,n);
+ let grazing=pow(1.-clamp(-dir.y,0.,1.),3.);
+ let sky=horizon(reflected);
+ let base=mix(vec3(.034,.072,.123),vec3(.20,.36,.47),day());
+ let sun=pow(max(dot(reflected,scene.sun.xyz),0.),140.)*beam()*.54;
+ let ripple=.017*day()*cos(.31*pos.x+.51*pos.z)*sin(.44*pos.z+sin(.33*pos.x))*(1.-smoothstep(170.,510.,d));
+ let c=mix(base,sky,.21+.57*grazing)+sun+ripple;
+ return airlight(c,dir,d,pos.y);
 }
 @fragment fn distant_fragment(v:Output)->@location(0) vec4<f32>{
  let n=surfaceNormal(v.world);
  if scene.map.x>=2. && scene.map.x<4. && v.kind==0 {discard;}
- if scene.map.x>0. && v.kind==100 {return vec4(mapGround(v.world,n,v.color*lighting(n),true),1.);}
- return vec4(select(v.color*lighting(n),v.color,v.kind==101),1.);
+ if scene.map.x>=2. {
+    if v.kind==100{return vec4(mapGround(v.world,n,v.color*lighting(n),true),1.);}
+    return vec4(v.color*lighting(n),1.);
+ }
+ let d=distance(scene.eye.xyz,v.world);
+ let dir=normalize(v.world-scene.eye.xyz);
+ let f=field(v.world,n,d);
+ var base=v.color;
+ if v.kind==100 {base=mapGround(v.world,n,base,true);}
+ let direct=beam()*max(dot(n,scene.sun.xyz),0.)*(1.-shade(v.world,n));
+ var c=base*base*(skyFill(n,f)+direct)+pools(f,n,d)+distantRooms(v,n,d);
+ if v.kind==101{return vec4(seaLight(v.world,n,dir,d),1.);}
+ return vec4(airlight(display(c*scene.screen.w),dir,d,v.world.y),1.);
 }
-
 // Offset alternating courses. Suppress subpixel joints at grazing angles.
 fn courses(coord:vec2<f32>,pixel:vec2<f32>,variation:f32,depth:f32)->f32{
  let xy=coord+vec2(fract(floor(coord.y)*.5),0.);
@@ -149,17 +373,15 @@ fn courses(coord:vec2<f32>,pixel:vec2<f32>,variation:f32,depth:f32)->f32{
  let fade=1.-smoothstep(.15,.87,max(pixel.x,pixel.y));
  return 1.+fade*((noise(floor(xy))-.5)*variation-max(joint.x,joint.y)*depth);
 }
-// Schlick Fresnel and a roughness-dependent GGX specular lobe.
-// The reflection source is a procedural sky, with no image dependency.
-fn glazing(albedo:vec3<f32>,normal:vec3<f32>,view:vec3<f32>)->vec3<f32>{
- if scene.effects.x==0. {return albedo;}
- let r=reflect(-view,normal);
- let sky=mix(vec3(.19,.22,.23),vec3(.52,.74,.93),smoothstep(-.14,.5,r.y));
- let f=.045+.955*pow(clamp(1.-dot(view,normal),0.,1.),5.);
- return mix(albedo,sky,.14+.76*f);
+var<private> pane:f32;
+var<private> room:f32;
+// Window IDs must be constant over a whole bay. Reconstructed face normals
+// vary per pixel at city coordinates and must never seed the schedule.
+fn window(seed:f32){
+ pane=1.;
+ room=smoothstep(seed-.024,seed+.024,scene.night.x)*scene.solar.w*(.48+.67*fract(seed*43.));
 }
-fn highlight(n:vec3<f32>,v:vec3<f32>,rough:f32)->f32{
- let l=normalize(scene.sun.xyz);
+fn highlight(n:vec3<f32>,v:vec3<f32>,l:vec3<f32>,rough:f32)->f32{
  let nl=max(dot(n,l),0.);
  let nv=max(dot(n,v),.001);
  let halfVec=(v+l)/max(length(v+l),.0001);
@@ -180,7 +402,7 @@ fn district(v:Output,normal:vec3<f32>,view:vec3<f32>,pixel:vec2<f32>)->vec3<f32>
  let f=fract(grid);
  let q=abs(f-.5);
  let fine=1.-smoothstep(.016,.084,max(pixel.x,pixel.y));
- let s=noise(ij+floor(v.color.rb*180.));
+ let s=noise(ij+round(v.color.rb*255.));
  let ashlar=family==11;
  let brick=family==14;
  let render=family==13 || family==15;
@@ -217,8 +439,8 @@ fn district(v:Output,normal:vec3<f32>,view:vec3<f32>,pixel:vec2<f32>)->vec3<f32>
  let width=select(select(select(.205,.19,ashlar),.246,family==15||family==18),.358,modern);
  let cap=select(.265,.329,modern);
  let surround=select(select(vec3(.79,.73,.62),vec3(.62,.41,.32),family==12),frame,render||modern);
- var glass=glazing(mix(vec3(.093,.14,.18),vec3(.31,.41,.46),s*.5+f.y*.36),normal,view);
- if s>.95{glass=vec3(.83,.62,.36);}
+ let glass=mix(vec3(.093,.14,.18),vec3(.31,.41,.46),s*.5+f.y*.36);
+
  if shop{
   let fascia=select(vec3(.12,.26,.23),vec3(.36,.15,.12),v.color.r>.7);
   if f.y<.13 || f.y>.74 || q.x>.464 {return fascia;}
@@ -237,9 +459,10 @@ fn district(v:Output,normal:vec3<f32>,view:vec3<f32>,pixel:vec2<f32>)->vec3<f32>
    if q.x<width&&q.y<cap {
     let rim=q.x>width-.022||q.y>cap-.02;
     let bar=q.x<.009 || (q.y<.011 && !modern);
-    let pane=sash && fine>.25 && (abs(q.x-width*.37)<.006 || abs(q.y-.123)<.005);
+    let divider=sash && fine>.25 && (abs(q.x-width*.37)<.006 || abs(q.y-.123)<.005);
     let transom=!sash && abs(f.y-.64)<.012;
-    return select(glass,frame,rim||bar||pane||transom);
+    if !(rim||bar||divider||transom){window(s);}
+    return select(glass,frame,rim||bar||divider||transom);
    }
  }
  if f.y>.965 && !modern && !render{wall*=.88;}
@@ -257,7 +480,7 @@ fn facade(v:Output,normal:vec3<f32>,view:vec3<f32>,footprint:vec2<f32>)->vec3<f3
  let grid=v.uv/size;
  let cell=floor(grid);
  let local=fract(grid);
- let seed=noise(cell+floor(v.color.r*100.));
+ let seed=noise(cell+round(v.color.rb*255.));
  let door=v.kind<20 && cell.y==0. && i32(cell.x)%5==1;
  let width=select(select(.19,.308,arch),.412,modern);
  let scale=vec2(1.13,2.6);
@@ -274,9 +497,9 @@ fn facade(v:Output,normal:vec3<f32>,view:vec3<f32>,footprint:vec2<f32>)->vec3<f3
    if q.x<width && q.y<.243 {
 
      var glass=mix(vec3(.115,.166,.198),vec3(.52,.65,.72),seed*.45+local.y*.44);
-     if seed>.94 {glass=vec3(.92,.75,.48);}
+
      if shop {glass=mix(vec3(.08,.136,.15),vec3(.35,.47,.55),local.y);}
-     glass=glazing(glass,normal,view);
+
      if local.y>.68 {glass*=.76;}
      if door {
        glass=mix(vec3(.09,.21,.19),vec3(.32,.14,.11),seed);
@@ -284,7 +507,7 @@ fn facade(v:Output,normal:vec3<f32>,view:vec3<f32>,footprint:vec2<f32>)->vec3<f3
        else if abs(q.x-.092)<.068 && abs(fract(local.y*3.4)-.5)<.38 {glass*=.67;}
      }else{
        let frame=select(vec3(.83,.8,.72),vec3(.15,.2,.21),shop);
-       if q.x<.009 || q.y<.011 {glass=frame;}
+       if q.x<.009 || q.y<.011 {glass=frame;}else if !shop || (v.uv.y>=.8&&local.y<=.82){window(seed);}
        // Fine sash bars disappear before they alias.
        if !modern && max(footprint.x,footprint.y)<.045 &&
           (abs(q.x-width*.5)<.004 || abs(q.y-.122)<.004) {glass=mix(glass,frame,.7);}
@@ -297,13 +520,98 @@ fn facade(v:Output,normal:vec3<f32>,view:vec3<f32>,footprint:vec2<f32>)->vec3<f3
  if v.uv.y>0. && local.y>.93 {wall*=.84;}
  return wall*(.73+.27*smoothstep(-1.,4.,v.uv.y));
 }
+// Scope metal to existing gilded survey details, using position AND the
+// original palette. None of the underlying vertex colours are rewritten.
+fn gilded(p:vec3<f32>,t:vec3<f32>)->bool{
+ let rgb=pack4x8unorm(vec4(t.bgr,0.));
+ if rgb==0xe8b752u{return distance(p.xz,vec2(2470.8,-1156.6))<12.;}
+ if rgb==0xb19148u{return distance(p.xz,vec2(3225.,-1642.))<32.||distance(p.xz,vec2(2092.,-1325.))<60.;}
+ if rgb==0xe3b95bu{return distance(p.xz,vec2(4388.9,-1415.))<65.||distance(p.xz,vec2(3272.,-1110.))<40.;}
+ return false;
+}
+fn brdf(n:vec3<f32>,v:vec3<f32>,l:vec3<f32>,albedo:vec3<f32>,rough:f32,metal:bool,leaf:f32)->vec3<f32>{
+ let cosine=dot(n,l);
+ let scatter=leaf*(.27*max(0.,-cosine)+.14*pow(max(0.,dot(v,-l)),3.));
+ let diffuse=albedo*(max(cosine,0.)+scatter)*select(1.,.16,metal);
+ if scene.effects.x<.5||cosine<=0.{return diffuse;}
+ let spec=highlight(n,v,l,rough);
+ return diffuse+select(vec3(spec),albedo*spec*9.,metal);
+}
+fn lampVisibility(mask:vec4<f32>,sector:i32,r:f32)->f32{
+ let bin=sector&15;
+ let bits=u32(mask[bin/4]);
+ let stop=f32((bits>>u32(6*(bin%4)))&63u)*.25;
+ return 1.-smoothstep(stop+.2,stop+.82,r);
+}
+fn illuminate(v:Output,n:vec3<f32>,view:vec3<f32>,base:vec3<f32>,leaf:f32,d:f32)->vec4<f32>{
+ if scene.map.x>=2.{return vec4(base*lighting(n),1.);}
+ let metal=v.kind==0&&gilded(v.world,v.color);
+ let polished=v.kind%20==11||v.kind == -5;
+ var rough=select(.87,.54,polished);
+ if v.kind == -13||v.kind == -12{rough=.98;}
+ if v.kind == -2||v.kind == -4{rough=.64;}
+ if metal{rough=.285;}
+ if pane>0.{rough=.16;}
+ let albedo=base*base;
+ let f=field(v.world,n,d);
+ var indirect=skyFill(n,f);
+ if scene.effects.y>0.&&v.kind>0&&v.kind<=65&&abs(n.y)<.35{
+   indirect*=1.-.18*(1.-smoothstep(-.12,.68,v.uv.y))*(1.-smoothstep(18.,90.,d));
+ }
+ var c=albedo*indirect;
+ let sun=scene.sun.xyz;
+ let occlusion=shade(v.world,n);
+ c+=brdf(n,view,sun,albedo,rough,metal,leaf)*beam()*(1.-occlusion);
+ let fresnel=pow(1.-clamp(dot(n,view),0.,1.),5.);
+ var reflectivity=0.;
+ if scene.effects.x>0.&&(pane>0.||metal){
+   let sky=horizon(reflect(-view,n));
+   reflectivity=select(pane*(.2+.64*fresnel),.48,metal);
+   c=mix(c,sky*sky*select(vec3(1.),albedo,metal),reflectivity);
+ }
+ c+=vec3(1.16,.58,.19)*room*(1.-.72*fresnel);
+ if d<scene.night.w&&scene.night.z>0. {
+   for(var i=0;i<i32(scene.night.z);i++){
+     let light=scene.lights[i*2];
+     let delta=light.xyz-v.world;
+     let r2=dot(delta,delta);
+     if r2>225.{continue;}
+     let r=sqrt(r2);
+     let l=delta/max(.01,r);
+     let sector=atan2(-delta.z,-delta.x)*2.546479;
+     let bin=i32(floor(sector));
+     let mask=scene.lights[i*2+1];
+     let radial=length(delta.xz);
+     var visibility=lampVisibility(mask,bin,radial);
+     // Filter the edge between angular mask samples. Blend visibility,
+     // never blocker distances, to preserve the shadow of a close wall.
+     if scene.quality.z>=2. {
+        let offset=fract(sector)-.5;
+        let neighbour=bin+select(-1,1,offset>0.);
+        let w=.5*smoothstep(.28,.5,abs(offset));
+        visibility=mix(visibility,lampVisibility(mask,neighbour,radial),w);
+     }
+     let power=scene.solar.w*light.w*visibility*(1.-smoothstep(70.,185.,d))*(1.-smoothstep(8.,15.,r));
+     let pool=46.*(.27+.73*max(0.,l.y))/(2.+r2);
+     let glow=2.8*(1.-smoothstep(.13,.43,r));
+     c+=vec3(1.,.643,.329)*power*(glow+pool*brdf(n,view,l,albedo,rough,metal,leaf));
+   }
+ }
+ c+=pools(f,n,d);
+ if v.kind>=0&&v.kind<=65 {
+    let fade=select(smoothstep(scene.sun.w*.59,scene.sun.w,d),smoothstep(.19,.87,d*scene.effects.w),scene.map.x==1.);
+    c+=fade*distantRooms(v,n,d);
+ }
+ let alpha=select(1.,1.-reflectivity,scene.screen.z>.5);
+ return vec4(airlight(display(c*scene.screen.w),-view,d,v.world.y),alpha);
+}
 @fragment fn fragment(v:Output)->@location(0) vec4<f32>{
  if v.kind==102 {
-   return vec4(mix(vec3(.64,.814,.925),vec3(.22,.51,.79),smoothstep(-.04,.88,v.uv.y)),1.);
+   return vec4(skyColor(normalize((scene.inverse_view*vec4(v.world.xy,1.,1.)).xyz)),1.);
  }
  let d=distance(v.world,scene.eye.xyz);
  let view=normalize(scene.eye.xyz-v.world);
- let normal=surfaceNormal(v.world);
+ var normal=surfaceNormal(v.world);
  let pixel=fwidth(v.world);
  let footprint=fwidth(v.uv);
  // A metre of wall can cover many pixels in an overhead map even when
@@ -313,12 +621,11 @@ fn facade(v:Output,normal:vec3<f32>,view:vec3<f32>,footprint:vec2<f32>)->vec3<f3
  let floorPixel=length(vec2(dpdx(v.uv.y),dpdy(v.uv.y)));
  let buildingMap=scene.map.x==1.;
  var base=v.color;
+ var leaf=0.;
  let ground=v.kind==100;
  if scene.map.x>=2. && ground {return vec4(mapGround(v.world,normal,base,false),1.);}
  if v.kind==101 {
-   let p=v.world.xz;
-   let wave=.027*cos(.31*p.x+.51*p.y)*sin(.44*p.y+sin(.33*p.x));
-   return vec4(vec3(.19,.42,.53)+wave*(1.-smoothstep(180.,600.,d)),1.);
+   return vec4(seaLight(v.world,normal,-view,d),1.);
  }
  // Legacy arch meshes use an untagged deck. Only drape paint on the
  // upper carriageway, keeping the intersecting lower street separate.
@@ -333,13 +640,14 @@ fn facade(v:Output,normal:vec3<f32>,view:vec3<f32>,footprint:vec2<f32>)->vec3<f3
    }
  }
  if ground || deck {
-   if ground {base=textureSampleLevel(streets,streetSampler,v.uv,0.).rgb;}
+   if ground {let terrain=textureSampleLevel(streets,streetSampler,v.uv,0.);base=terrain.rgb;leaf=terrain.a;}
    let offset=v.world.xz-scene.paint.xy;
    let extent=max(abs(offset.x),abs(offset.y));
    let paintRange=select(46.,145.,buildingMap);
    if scene.paint.z>0. && extent<scene.paint.z*.5 && d<paintRange {
      let paint=textureSampleLevel(plan,streetSampler,.5+offset/scene.paint.z,0.);
      let weight=(1.-smoothstep(.36,.5,extent/scene.paint.z))*(1.-smoothstep(paintRange*.54,paintRange,d));
+     leaf=mix(leaf,1.-smoothstep(.02,.072,distance(paint.rgb,vec3(.451,.553,.282))),weight*paint.a);
      base=mix(base,base*(1.-paint.a)+paint.rgb,weight);
      let sett=1.-smoothstep(.013,.045,distance(paint.rgb,vec3(.533,.471,.416)));
      let paving=1.-smoothstep(.013,.045,distance(paint.rgb,vec3(.714,.678,.620)));
@@ -356,14 +664,25 @@ fn facade(v:Output,normal:vec3<f32>,view:vec3<f32>,footprint:vec2<f32>)->vec3<f3
   }
   base*=1.+(.08*(noise(floor(v.world.xz*8.))-.5)+.09*(noise(floor(v.world.xz*51.))-.5))*(1.-smoothstep(4.,48.,d));
  }else if v.kind == -11 {
-  base=glazing(base,normal,view);
+  window(noise(floor(v.world.xz*.38)+floor(v.world.y/3.2)));
   if scene.effects.y>0. {
     // Jamb and lintel shade in the recessed pane.
     base*=.76+.24*smoothstep(0.,.095,min(abs(v.uv.x),abs(v.uv.y)));
   }
  }else if v.kind == -1 {
-  let grain=noise(floor(v.world.xz*9.+v.world.y*4.));
-  base*=1.+.32*(grain-.5)*(1.-smoothstep(10.,65.,d));
+  if canopy(v.world){discard;}
+  leaf=1.;
+  let grain=leafNoise(v.world*9.);
+  let cluster=leafNoise(v.world*2.4);
+  if scene.quality.x>0.&&d<150. {
+    let crown=vec3(v.uv.x,normal.y*.76+.12,v.uv.y);
+    let variation=vec3(grain-.5,cluster-.5,leafNoise(v.world*6.)-.5);
+    let blend=1.-smoothstep(35.,150.,d);
+    if length(v.uv)>.01&&length(v.uv)<1.5{
+       normal=normalize(mix(normal,normalize(crown),.55*blend)+variation*.42*blend);
+    }
+    base*=1.+(.35*(grain-.5)+.31*(cluster-.5))*blend;
+  }
   base*=.85+.21*normal.y;
  }else if v.kind==65 {
   // Upper openings are solid geometry. Keep the ground floor independent
@@ -375,7 +694,7 @@ fn facade(v:Output,normal:vec3<f32>,view:vec3<f32>,footprint:vec2<f32>)->vec3<f3
   if v.uv.y>0. && v.uv.y<.45 { base*=.77; }
  }else if v.kind>0 && v.kind<64 && (buildingMap || d<scene.sun.w) {
   let travelFade=max(smoothstep(.6*scene.sun.w,scene.sun.w,d),smoothstep(.38,1.5,max(footprint.x,footprint.y)));
-  let mapFade=smoothstep(.32,1.05,max(wallPixel,floorPixel));
+  let mapFade=max(smoothstep(.19,.87,d*scene.effects.w),smoothstep(.32,1.05,max(wallPixel,floorPixel)));
   let fade=select(travelFade,mapFade,buildingMap);
   if fade<1. {base=mix(facade(v,normal,view,footprint),base,fade);}
  }else if v.kind==0 && abs(normal.y)<.25 && d<scene.sun.w {
@@ -440,21 +759,48 @@ fn facade(v:Output,normal:vec3<f32>,view:vec3<f32>,footprint:vec2<f32>)->vec3<f3
  }else if deck {
   base*=1.+.115*(noise(floor(v.world.xz*26.))-.5)*(1.-smoothstep(4.,22.,d));
  }
- let occlusion=shade(v.world,normal);
- let direct=vec3(.46,.404,.323)*max(dot(normal,scene.sun.xyz),0.);
- var ambient=lighting(normal)-occlusion*direct;
- // Local contact darkening at the foot of walls and under projecting trim.
- if scene.effects.y>0. && v.kind>0 && v.kind<=65 && abs(normal.y)<.35 {
-    let nearFloor=1.-smoothstep(-.12,.68,v.uv.y);
-    ambient*=1.-.18*nearFloor*(1.-smoothstep(18.,90.,d));
+ let micro=(noise(floor(v.world.xz*37.+v.world.y*43.))-.5)*(1.-smoothstep(4.,31.,d));
+ if pane==0. {base*=1.+micro*scene.quality.w*select(.042,.093,leaf>.5);}
+ return illuminate(v,normal,view,base,leaf,d);
+}
+
+// Cover the solid angle of subpixel sources even after their fixture meshes
+// leave the full-detail radius. The normal opaque depth buffer hides occluded
+// lamps. RGB-only blending preserves glass reflectivity in the alpha channel.
+struct Flare {
+ @builtin(position) pos:vec4<f32>,
+ @location(0) uv:vec2<f32>,
+ @location(1) colour:vec3<f32>,
+}
+@vertex fn lamp_vertex(@builtin(vertex_index) i:u32,@location(0) p:vec3<f32>)->Flare{
+ let corners=array<vec2<f32>,6>(vec2(-1.,-1.),vec2(1.,-1.),vec2(-1.,1.),vec2(-1.,1.),vec2(1.,-1.),vec2(1.,1.));
+ let corner=corners[i];
+ let delta=p-scene.eye.xyz;
+ let d=length(delta);
+ let h=normalize(delta);
+ let offset=clamp(d*.00038,.32,.82);
+ let projected=project(p-h*offset);
+ let focus=length(vec3(scene.projection[0].y,scene.projection[1].y,scene.projection[2].y));
+ let pixels=.5*scene.screen.y*focus/max(.25,projected.w);
+ let diameter=clamp(.73*pixels,2.6,11.)*clamp(scene.screen.y/850.,.84,1.7);
+ let limit=1.-smoothstep(scene.eye.w*.84,scene.eye.w,length(delta.xz));
+ let variation=.7+.56*noise(floor(p.xz));
+ let intensity=scene.solar.w*limit*variation*mix(.84,.192,smoothstep(1300.,17500.,d));
+ let tint=mix(vec3(1.,.563,.214),vec3(.925,.924,1.),smoothstep(.39,.95,noise(floor(p.xz/96.))));
+ let clip=projected+vec4(corner*diameter*2./scene.screen.xy*projected.w,0.,0.);
+ return Flare(clip,corner,tint*intensity*smoothstep(3.,25.,d));
+}
+fn lampCore(uv:vec2<f32>)->f32{
+ let r=dot(uv,uv);
+ return 1.14*exp(-r*18.)+.24*exp(-r*4.3);
+}
+@fragment fn lamp_fragment(v:Flare)->@location(0) vec4<f32>{
+ var glow=lampCore(v.uv);
+ if scene.quality.z>=3. {
+   // Integrate over the pixel to reduce shimmer as distant lamps move.
+   let d=fwidth(v.uv)*.25;
+   let t=vec2(d.x,-d.y);
+   glow=.25*(lampCore(v.uv+d)+lampCore(v.uv-d)+lampCore(v.uv+t)+lampCore(v.uv-t));
  }
- var radiance=base*ambient;
- if scene.effects.x>0. && d<200. {
-    var roughness=.88;
-    if v.kind == -2 || v.kind == -4 {roughness=.58;}
-    if v.kind == -11 {roughness=.24;}
-    let spec=highlight(normal,view,roughness)*(1.-occlusion)*(1.-smoothstep(110.,200.,d));
-    radiance+=vec3(1.,.94,.81)*spec;
- }
- return vec4(radiance,1.);
+ return vec4(v.colour*glow,0.);
 }

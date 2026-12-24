@@ -1,0 +1,110 @@
+// Current-frame screen-space effects. No temporal history to invalidate on
+// a tile change, lens change, time jump or camera cut.
+@group(0) @binding(0) var<uniform> data: array<vec4<f32>,40>;
+@group(0) @binding(1) var image:texture_2d<f32>;
+@group(0) @binding(2) var depth:texture_depth_2d;
+@group(0) @binding(3) var highlights:texture_2d<f32>;
+@group(0) @binding(4) var bilinear:sampler;
+// Filter only visible samples after depth testing. A bright window behind
+// another building must not produce a ghost halo on the foreground wall.
+@fragment fn extract(@builtin(position) coord:vec4<f32>)->@location(0) vec4<f32>{
+ let p=vec2<i32>(coord.xy)*4;
+ var sum=vec3(0.);
+ var peak=vec3(0.);
+ for(var i=0;i<16;i++){
+   let colour=textureLoad(image,min(p+vec2(i%4,i/4),vec2<i32>(textureDimensions(image))-1),0).rgb;
+   let v=colour*smoothstep(.38,.91,max(colour.r,colour.g));
+   sum+=v;
+   peak=max(peak,v);
+ }
+ return vec4(sum/16.+.16*peak,1.);
+}
+fn glow(uv:vec2<f32>)->vec3<f32>{
+ let radius=vec2(.0048)*vec2(data[38].y/data[38].x,1.);
+ let a=radius*vec2(.39,.91);
+ let b=radius*vec2(-.91,.39);
+ var c=textureSampleLevel(highlights,bilinear,uv,0.).rgb*4.;
+ for(var i=0;i<2;i++){
+    let r=select(.89,2.65,i==1);
+    c+=textureSampleLevel(highlights,bilinear,uv+a*r,0.).rgb;
+    c+=textureSampleLevel(highlights,bilinear,uv-a*r,0.).rgb;
+    c+=textureSampleLevel(highlights,bilinear,uv+b*r,0.).rgb;
+    c+=textureSampleLevel(highlights,bilinear,uv-b*r,0.).rgb;
+ }
+ return c*(.036*data[39].y);
+}
+@vertex fn screen(@builtin(vertex_index) i:u32)->@builtin(position) vec4<f32>{
+ return vec4(vec2<f32>(f32((i<<1u)&2u),f32(i&2u))*2.-1.,0.,1.);
+}
+fn unproject(p:vec2<i32>)->vec3<f32>{
+ let ndc=((vec2<f32>(p)+.5)/data[38].xy-.5)*vec2(2.,-2.);
+ let v=mat4x4(data[34],data[35],data[36],data[37])*vec4(ndc,textureLoad(depth,p,0),1.);
+ return v.xyz/v.w;
+}
+@fragment fn resolve(@builtin(position) coord:vec4<f32>)->@location(0) vec4<f32>{
+ let p=vec2<i32>(coord.xy);
+ let base=textureLoad(image,p,0);
+ var c=base.rgb;
+ if data[39].y>0. {c+=glow(coord.xy/data[38].xy)*(1.-.65*c);}
+ let pos=unproject(p);
+ let dist=length(pos);
+ if dist>175.||dist<.01||any(p+1>=vec2<i32>(data[38].xy)){return vec4(c,1.);}
+ let right=unproject(p+vec2(1,0))-pos;
+ let down=unproject(p+vec2(0,1))-pos;
+ let n=normalize(cross(down,right));
+ let fade=(1.-smoothstep(90.,175.,dist))*(1.-smoothstep(.15,.6,max(length(right),length(down))));
+ // Short rays recover contacts below one shadow texel. Reject depth
+ // discontinuities and fade to the geometric cascades at screen edges.
+ if data[29].z>=3. && fade>0. && dot(n,data[5].xyz)>.08 && data[30].y>0.{
+   let project=mat4x4(data[0],data[1],data[2],data[3]);
+   let start=pos+n*(.015+.44*length(right));
+   for(var k=1;k<=8;k++){
+     let at=start+data[5].xyz*(.029*f32(k*k));
+     let clip=project*vec4(at,1.);
+     let uv=clip.xy/clip.w*vec2(.5,-.5)+.5;
+     if clip.w<.1||any(uv<=vec2(0.))||any(uv>=vec2(1.)){break;}
+     let gap=length(at)-length(unproject(vec2<i32>(uv*data[38].xy)));
+     if gap>.024+length(right)&&gap<.19{
+       c*=1.-.16*fade*(1.-f32(k)/9.);
+       break;
+     }
+   }
+ }
+ if data[29].y>=2.&&fade>0.{
+   var sum=vec3(0.);
+   var occlusion=0.;
+   let count=select(4,8,data[29].y>=3.);
+   for(var i=0;i<count;i++){
+     let a=f32(i)*2.39996;
+     let offset=vec2(cos(a),sin(a))*clamp(1./max(.001,length(right)),3.,28.)*(.3+.1*f32(i));
+     let at=p+vec2<i32>(round(offset));
+     if any(at<vec2(0))||any(at>=vec2<i32>(data[38].xy)){continue;}
+     let delta=unproject(at)-pos;
+     let weight=max(0.,dot(n,delta)-.032)/(.2+dot(delta,delta));
+     let sample=textureLoad(image,at,0).rgb;
+     sum+=sample*sample*weight;
+     occlusion+=weight;
+   }
+   c+=fade*(.32*sum-.23*occlusion*c)/f32(count);
+ }
+ if base.a<.99&&data[29].x>=2.&&fade>0.{
+   let r=reflect(normalize(pos),n);
+   let count=select(12,26,data[29].x>=3.);
+   var t=.28;
+   for(var i=0;i<count;i++){
+      let sample=pos+r*t;
+      let q=mat4x4(data[0],data[1],data[2],data[3])*vec4(sample,1.);
+      let uv=q.xy/q.w*vec2(.5,-.5)+.5;
+      if q.w<=0.||any(uv<vec2(0.))||any(uv>=vec2(1.)){break;}
+      let at=vec2<i32>(uv*data[38].xy);
+      let gap=length(sample)-length(unproject(at));
+      if gap>0.&&gap<.25+.16*t&&t>.5{
+         let edge=max(abs(uv.x-.5),abs(uv.y-.5));
+         c=mix(c,textureLoad(image,at,0).rgb,(1.-base.a)*fade*(1.-smoothstep(.36,.5,edge)));
+         break;
+      }
+      t=t*select(1.37,1.16,count>12)+.17;
+   }
+ }
+ return vec4(c,1.);
+}

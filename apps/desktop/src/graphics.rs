@@ -1,18 +1,17 @@
-// Preference governs the degradation order, independently of the quality ceiling.
-use super::Settings;
-#[derive(Debug, Copy, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+use super::{Game, Settings};
+use serde::{Deserialize, Serialize};
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Priority {
-    Quality,
-    Balanced,
-    Performance,
+    #[serde(alias = "Performance")]
+    Resolution,
+    #[serde(alias = "Quality")]
+    Effects,
+    #[serde(alias = "Balanced")]
+    Automatic,
 }
 impl Priority {
     pub fn minimum(self, ceiling: f32) -> f32 {
-        if self == Self::Quality {
-            ceiling.min(0.85)
-        } else {
-            0.45
-        }
+        ceiling.min(0.45)
     }
 }
 #[derive(Default)]
@@ -26,35 +25,262 @@ impl Effects {
             return s.scale;
         }
         let ratio = ms * s.target as f32 / 1000.;
-        let (threshold, stride) = match s.priority {
-            Priority::Quality => (1.28, 0.035),
-            Priority::Balanced => (1.12, 0.08),
-            Priority::Performance => (1.06, 0.12),
-        };
+        let min = s.priority.minimum(s.scale);
         let mut next = current;
-        if ratio > threshold {
-            if self.level < 3 {
+        if ratio > 1.09 {
+            if self.level < 3 && (s.priority != Priority::Resolution || current <= min) {
                 self.level += 1;
-            } else {
-                next -= stride;
             }
-            if s.priority == Priority::Performance && self.level < 3 {
-                next -= stride;
+            if s.priority != Priority::Effects || self.level == 3 {
+                next -= 0.085;
             }
-        } else if ratio < 1.045 {
-            if current < s.scale {
-                next += 0.025;
+        } else if ratio < 1.025 {
+            if self.level > 0 && (s.priority == Priority::Resolution || current >= s.scale) {
+                self.level -= 1;
             } else {
-                self.level = self.level.saturating_sub(1);
+                next += 0.035;
             }
         }
-        next.clamp(s.priority.minimum(s.scale), s.scale)
+        next.clamp(min, s.scale)
+    }
+    // Frame timings can include shader compilation, slider drags and tile
+    // uploads. A stationary comparison always uses the requested values.
+    pub fn settle(&mut self, s: &Settings, scale: &mut f32, still: bool) {
+        if still || !s.adaptive {
+            self.level = 0;
+            *scale = s.scale;
+        }
     }
     pub fn distance(&self, s: &Settings) -> f32 {
-        if self.level < 3 {
-            s.detail
+        if s.adaptive && self.level == 3 {
+            s.detail * 0.6
         } else {
-            (s.detail * 0.55).max(100.).min(s.detail)
+            s.detail
+        }
+    }
+}
+#[derive(Default, Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Preset {
+    Performance,
+    #[default]
+    Ultra,
+    Cinematic,
+    Custom,
+}
+impl Preset {
+    pub const ALL: [Self; 3] = [Self::Performance, Self::Ultra, Self::Cinematic];
+    pub fn parse(s: &str) -> Option<Self> {
+        match s.to_ascii_lowercase().as_str() {
+            "performance" | "low" | "medium" => Some(Self::Performance),
+            "high" | "ultra" => Some(Self::Ultra),
+            "cinematic" => Some(Self::Cinematic),
+            _ => None,
+        }
+    }
+    pub fn apply(self, s: &mut Settings) {
+        (s.range, s.detail, s.scale, s.levels) = match self {
+            Self::Performance => (650., 160., 0.7, [1, 1, 1, 1, 1, 1, 0]),
+            Self::Ultra => (1250., 500., 1., [2; 7]),
+            Self::Cinematic => (1900., 900., 1., [3; 7]),
+            Self::Custom => return,
+        };
+        s.atmosphere = match self {
+            Self::Performance => [2, 0],
+            Self::Cinematic => [2, 3],
+            _ => [2, 2],
+        };
+        s.profile = self;
+        s.adaptive = self != Self::Cinematic;
+    }
+}
+pub fn overlay() -> egui::Frame {
+    crate::map_ui::panel().fill(egui::Color32::from_rgba_unmultiplied(6, 16, 28, 194))
+}
+pub const LABELS: [&str; 12] = [
+    "Scale",
+    "Detail m",
+    "Materials",
+    "Reflections",
+    "Shadows",
+    "Foliage",
+    "Stars",
+    "Lamps",
+    "Indirect",
+    "Façades m",
+    "Haze",
+    "Glow",
+];
+impl Settings {
+    pub fn active(&self, cost: u8) -> [u8; 7] {
+        let mut v = self.levels;
+        for (i, q) in v.iter_mut().enumerate() {
+            if self.adaptive && cost > 0 {
+                *q = q
+                    .saturating_sub(cost.saturating_sub(u8::from(!matches!(i, 1 | 6))))
+                    .max(u8::from(*q > 0 && matches!(i, 0 | 2 | 3 | 4 | 5)));
+            }
+        }
+        v
+    }
+    // Presets are templates. Editing a slider never changes the frame-rate
+    // policy, and returning to a template restores its name.
+    pub fn identify_profile(&mut self) {
+        self.profile = Preset::ALL
+            .into_iter()
+            .find(|p| {
+                let mut template = Settings::default();
+                p.apply(&mut template);
+                self.range == template.range
+                    && self.detail == template.detail
+                    && self.scale == template.scale
+                    && self.levels == template.levels
+                    && self.atmosphere == template.atmosphere
+                    && (*p != Preset::Cinematic || !self.adaptive)
+            })
+            .unwrap_or(Preset::Custom);
+    }
+    pub fn migrate(&mut self) {
+        // Older saves only enforced the Cinematic lock while its name matched.
+        if self.profile == Preset::Cinematic {
+            self.adaptive = false;
+        }
+        self.target = self.target.clamp(24, 120);
+        self.eye_height = self.eye_height.clamp(0.8, 2.5);
+        self.walk_speed = self.walk_speed.clamp(0.5, 8.);
+        self.scale = self.scale.clamp(0.5, 1.);
+        self.visibility_km = self.visibility_km.clamp(2., 30.);
+        self.range = self.range.clamp(400., 2000.);
+        self.detail = self.detail.clamp(60., 1000.);
+        for q in self.levels.iter_mut().chain(&mut self.atmosphere) {
+            *q = (*q).min(3);
+        }
+        for (i, b) in [
+            (1, self.reflections.take()),
+            (2, self.shadows.take()),
+            (6, self.contact.take()),
+        ] {
+            if b == Some(false) {
+                self.levels[i] = 0;
+            }
+        }
+        self.identify_profile();
+    }
+    fn graphics_slider(
+        &mut self,
+        ui: &mut egui::Ui,
+        index: usize,
+        actual: String,
+    ) -> egui::Response {
+        let response = match index {
+            0 => ui.add(
+                egui::Slider::new(&mut self.scale, 0.5..=1.)
+                    .text(actual)
+                    .fixed_decimals(2),
+            ),
+            1 => ui.add(
+                egui::Slider::new(&mut self.range, 400.0..=2000.)
+                    .text(actual)
+                    .fixed_decimals(0),
+            ),
+            9 => ui.add(
+                egui::Slider::new(&mut self.detail, 60.0..=1000.)
+                    .text(actual)
+                    .fixed_decimals(0),
+            ),
+            10 | 11 => {
+                ui.add(egui::Slider::new(&mut self.atmosphere[index - 10], 0..=3).text(actual))
+            }
+            i => ui.add(egui::Slider::new(&mut self.levels[i - 2], 0..=3).text(actual)),
+        };
+        if response.changed() {
+            self.identify_profile();
+        }
+        response
+    }
+}
+impl Game {
+    pub fn slider(&mut self, ui: &mut egui::Ui, index: usize) {
+        let effective = self.settings.active(self.effects.level);
+        let s = &mut self.settings;
+        let label = LABELS[index];
+        let actual = match index {
+            1 if self.nav.active && self.nav.orbit.distance > 6500. => format!("{label} → 400"),
+            1 if self.pending.is_some() => format!("{label} …"),
+            2..=8 if effective[index - 2] != s.levels[index - 2] => {
+                format!("{label} → {}", effective[index - 2])
+            }
+            9 if self.effects.distance(s) != s.detail => {
+                format!("{label} → {:.0}", self.effects.distance(s))
+            }
+            _ => label.to_string(),
+        };
+        let response = s.graphics_slider(ui, index, actual);
+        if response.changed() {
+            self.effects.level = 0;
+            self.scale = s.scale;
+        }
+        let hint = match index {
+            1 => "Full-detail tile radius · up to 48 tiles · 400 m on the regional map",
+            2 => "Surface grain on nearby materials",
+            3 => "Off · sky and highlights · screen-space · fine screen-space",
+            6 => "Visible stars after dark",
+            7 => "Street lamps · higher levels filter shadows and distant lights",
+            9 => "Façade distance when walking or flying",
+            11 => "Glow around visible lights after dark",
+            _ => return,
+        };
+        response.on_hover_text(hint);
+    }
+    pub fn graphics_controls(&mut self, ui: &mut egui::Ui) {
+        ui.spacing_mut().slider_width = 96.;
+        ui.horizontal(|ui| {
+            egui::ComboBox::from_id_salt("profile")
+                .selected_text(format!("{:?}", self.settings.profile))
+                .show_ui(ui, |ui| {
+                    for p in Preset::ALL {
+                        if ui
+                            .selectable_label(self.settings.profile == p, format!("{p:?}"))
+                            .clicked()
+                        {
+                            p.apply(&mut self.settings);
+                            self.scale = self.settings.scale;
+                            self.effects.level = 0;
+                        }
+                    }
+                });
+            ui.checkbox(&mut self.settings.overlay, "Stats · F3");
+        });
+        let s = &mut self.settings;
+        let mut choice = if s.adaptive { Some(s.priority) } else { None };
+        let options = [
+            (Some(Priority::Automatic), "Automatic"),
+            (Some(Priority::Resolution), "Resolution first"),
+            (Some(Priority::Effects), "Effects first"),
+            (None, "Fixed quality"),
+        ];
+        ui.horizontal(|ui| {
+            egui::ComboBox::from_id_salt("fallback")
+                .selected_text(options.iter().find(|a| a.0 == choice).unwrap().1)
+                .show_ui(ui, |ui| {
+                    for (p, label) in options {
+                        if ui.selectable_value(&mut choice, p, label).clicked() {
+                            if let Some(p) = choice {
+                                s.priority = p;
+                            }
+                            s.adaptive = choice.is_some();
+                            s.identify_profile();
+                            self.scale = s.scale;
+                            self.effects.level = 0;
+                        }
+                    }
+                });
+            ui.small(format!("{} Hz · {:.0}%", s.target, self.scale * 100.));
+        });
+        for i in 0..LABELS.len() {
+            self.slider(ui, i);
+        }
+        if self.city.horizon.is_some() {
+            ui.add(egui::Slider::new(&mut self.settings.visibility_km, 2.0..=30.).text("View km"));
         }
     }
 }
@@ -62,88 +288,148 @@ impl Effects {
 mod tests {
     use super::*;
     #[test]
-    fn presets_preserve_player_preferences() {
-        for preset in Preset::ALL {
-            let mut s = Settings {
-                target: 45,
-                visibility_km: 19.,
-                priority: Priority::Quality,
-                ..Default::default()
-            };
-            preset.apply(&mut s);
-            assert_eq!(
-                (s.target, s.priority, s.visibility_km),
-                (45, Priority::Quality, 19.)
-            );
-            assert_eq!(
-                s.reflections && s.contact && s.shadows,
-                preset != Preset::Low
-            );
-            assert_eq!(
-                s.scale,
-                match preset {
-                    Preset::Low => 0.65,
-                    Preset::Medium => 0.85,
-                    _ => 1.,
-                }
-            );
-        }
-    }
-    #[test]
     fn policy_order_and_recovery() {
-        for priority in [Priority::Balanced, Priority::Quality, Priority::Performance] {
+        for priority in [Priority::Resolution, Priority::Effects, Priority::Automatic] {
             let mut s = Settings {
                 priority,
                 ..Default::default()
             };
             let mut e = Effects::default();
-            let mut scale = e.step(&s, 1., 30.);
-            assert_eq!(e.level, 1);
-            assert_eq!(scale < 1., priority == Priority::Performance);
-            assert_eq!(e.distance(&s), s.detail);
-            for _ in 0..24 {
-                scale = e.step(&s, scale, 36.);
+            let mut scale = e.step(&s, 1., 50.);
+            assert_eq!(scale < 1., priority != Priority::Effects);
+            assert_eq!(e.level > 0, priority != Priority::Resolution);
+            for _ in 0..20 {
+                scale = e.step(&s, scale, 60.);
             }
-            assert_eq!(scale, priority.minimum(s.scale));
-            assert!(e.distance(&s) >= 100.);
+            assert_eq!((scale, e.level), (0.45, 3));
             for _ in 0..40 {
-                scale = e.step(&s, scale, 10.);
+                scale = e.step(&s, scale, 3.);
             }
             assert_eq!((scale, e.level), (1., 0));
             s.adaptive = false;
-            assert_eq!(e.step(&s, 0.55, 80.), 1.);
-            assert_eq!(s.visibility_km, 12.);
+            assert_eq!(e.step(&s, 0.6, 88.), 1.);
         }
     }
-}
+    #[test]
+    fn migration() {
+        let mut s: Settings =
+            serde_json::from_str(r#"{"priority":"Balanced","reflections":false,"walk_speed":4.5}"#)
+                .unwrap();
+        s.migrate();
+        assert_eq!(s.profile, Preset::Custom);
+        assert_eq!(s.levels[1], 0);
+        for preset in Preset::ALL {
+            preset.apply(&mut s);
+            assert_eq!(s.walk_speed, 4.5);
+        }
+    }
 
-#[derive(Default, Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Preset {
-    Low,
-    Medium,
-    #[default]
-    High,
-    Ultra,
-}
-impl Preset {
-    pub const ALL: [Self; 4] = [Self::Low, Self::Medium, Self::High, Self::Ultra];
-    pub fn label(self) -> &'static str {
-        match self {
-            Self::Low => "Low",
-            Self::Medium => "Medium",
-            Self::High => "High",
-            Self::Ultra => "Ultra",
+    // Drive the same egui slider as the floating HUD and the settings panel.
+    fn drag_to_end(s: &mut Settings, index: usize, high: bool) {
+        let ctx = egui::Context::default();
+        let mut pos = egui::Pos2::ZERO;
+        let mut changed = false;
+        for action in [None, Some(true), Some(false)] {
+            let mut input = egui::RawInput::default();
+            if let Some(pressed) = action {
+                input.events.push(egui::Event::PointerMoved(pos));
+                input.events.push(egui::Event::PointerButton {
+                    pos,
+                    pressed,
+                    button: egui::PointerButton::Primary,
+                    modifiers: Default::default(),
+                });
+            }
+            let _ = ctx.run(input, |ctx| {
+                egui::CentralPanel::default().show(ctx, |ui| {
+                    let result = s.graphics_slider(ui, index, LABELS[index].into());
+                    pos = result.rect.left_center()
+                        + egui::vec2(
+                            if high {
+                                ui.spacing().slider_width - 2.
+                            } else {
+                                2.
+                            },
+                            0.,
+                        );
+                    changed |= result.changed();
+                });
+            });
+        }
+        assert!(changed, "slider {} ignored pointer", LABELS[index]);
+    }
+    #[test]
+    fn cinematic_detail_edit_keeps_full_quality_under_load() {
+        let mut s = Settings {
+            target: 120,
+            ..Default::default()
+        };
+        Preset::Cinematic.apply(&mut s);
+        drag_to_end(&mut s, 1, true);
+        assert_eq!(s.range, 2000.);
+        assert_eq!(s.profile, Preset::Custom);
+        assert!(!s.adaptive);
+        let mut e = Effects::default();
+        for _ in 0..5 {
+            assert_eq!(e.step(&s, 1., 16.67), 1.);
+            assert_eq!(s.active(e.level), [3; 7]);
+            assert_eq!(e.distance(&s), 900.);
+        }
+        let mut saved: Settings = serde_json::from_slice(&serde_json::to_vec(&s).unwrap()).unwrap();
+        saved.migrate();
+        assert!(s == saved);
+    }
+    #[test]
+    fn cinematic_reflection_slider_restores_every_value() {
+        let mut s = Settings::default();
+        Preset::Cinematic.apply(&mut s);
+        let original = s.clone();
+        drag_to_end(&mut s, 3, false);
+        assert_eq!(s.levels[1], 0);
+        assert!(!s.adaptive);
+        drag_to_end(&mut s, 3, true);
+        assert!(s == original);
+    }
+    #[test]
+    fn parked_camera_restores_requested_scale_and_levels() {
+        for preset in Preset::ALL {
+            let mut s = Settings::default();
+            preset.apply(&mut s);
+            let mut e = Effects { level: 3 };
+            let mut scale = 0.45;
+            e.settle(&s, &mut scale, true);
+            assert_eq!(scale, s.scale);
+            assert_eq!(s.active(e.level), s.levels);
+            assert_eq!(e.distance(&s), s.detail);
+            let original = s.clone();
+            for level in 0..=3 {
+                s.levels[1] = level;
+                s.identify_profile();
+                let mut expected = original.levels;
+                expected[1] = level;
+                assert_eq!(s.active(0), expected);
+                assert_eq!(s.adaptive, original.adaptive);
+            }
+            s.levels = original.levels;
+            s.identify_profile();
+            assert!(s == original);
         }
     }
-    pub fn apply(self, s: &mut Settings) {
-        (s.range, s.detail, s.scale) = match self {
-            Self::Low => (500., 80., 0.65),
-            Self::Medium => (850., 300., 0.85),
-            Self::High => (1250., 500., 1.),
-            Self::Ultra => (1900., 900., 1.),
-        };
-        s.shadows = self != Self::Low;
-        s.reflections = s.shadows;
-        s.contact = s.shadows;
+    #[test]
+    fn legacy_cinematic_and_explicit_adaptation_survive_edits() {
+        let mut s = Settings::default();
+        Preset::Cinematic.apply(&mut s);
+        s.adaptive = true; // old file whose lock was implicit
+        s.migrate();
+        assert!(!s.adaptive);
+        s.adaptive = true;
+        s.priority = Priority::Effects;
+        s.identify_profile();
+        assert_eq!(s.profile, Preset::Custom);
+        let mut restored: Settings =
+            serde_json::from_slice(&serde_json::to_vec(&s).unwrap()).unwrap();
+        restored.migrate();
+        assert!(s == restored);
+        assert!(s.adaptive);
     }
 }

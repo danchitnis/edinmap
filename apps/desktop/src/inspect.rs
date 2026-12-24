@@ -12,7 +12,16 @@ pub fn run(city: &City, mode: &str, mut args: impl Iterator<Item = String>) -> R
                 .context("Pass a .ppm file or new output directory")?,
         )
     };
-    let label = if batch { None } else { args.next() };
+    let survey = mode == "--lighting-views";
+    let cold = survey && std::env::var_os("EDINMAP_HORIZON_ONLY").is_some();
+    let unshadowed = survey && std::env::var_os("EDINMAP_NO_SHADOWS").is_some();
+    let label = if survey {
+        Some("Marchmont".to_string())
+    } else if batch {
+        None
+    } else {
+        args.next()
+    };
     let km = args
         .next()
         .map(|a| a.parse::<f32>())
@@ -20,7 +29,19 @@ pub fn run(city: &City, mode: &str, mut args: impl Iterator<Item = String>) -> R
         .unwrap_or_else(default_visibility_km);
     anyhow::ensure!((2.0..=30.).contains(&km), "View distance must be 2–30 km");
     let low = profile && args.next().as_deref() == Some("low");
-    let settings = Settings::default();
+    let mut settings = Settings::default();
+    let profile_name = std::env::var("EDINMAP_PROFILE").unwrap_or_else(|_| "ultra".into());
+    graphics::Preset::parse(&profile_name)
+        .context("Invalid EDINMAP_PROFILE")?
+        .apply(&mut settings);
+    if unshadowed {
+        settings.levels[2] = 0;
+    }
+    let utc = daylight::Clock::default().utc;
+    println!(
+        "Clock {utc} UTC seconds · {profile_name} · {:?}",
+        settings.levels
+    );
     let (size, radius, detail) = if low {
         ([1534, 988], 500., 80. * 0.65)
     } else {
@@ -29,7 +50,16 @@ pub fn run(city: &City, mode: &str, mut args: impl Iterator<Item = String>) -> R
     let instance = wgpu::Instance::default();
     let adapter = adapter(&instance, None)?;
     let mut renderer = pollster::block_on(Renderer::new(&adapter, city))?;
-    renderer.shadows_on = !low;
+    if cold {
+        anyhow::ensure!(
+            renderer.has_city_lighting(),
+            "Cold flight needs a matching light field"
+        );
+    }
+    renderer.sky = daylight::Sky::at(utc);
+    renderer.atmosphere = settings.atmosphere;
+    renderer.configure(settings.levels);
+    renderer.shadows_on = settings.levels[2] > 0 && !low;
     if low {
         renderer.effects = [0.; 4];
     }
@@ -40,7 +70,22 @@ pub fn run(city: &City, mode: &str, mut args: impl Iterator<Item = String>) -> R
     }
     let mut matched = false;
     let mut loaded = HashMap::new();
-    for (index, view) in city.views.iter().enumerate() {
+    // Fixed review poses. Do not add these to saved views or the batch of
+    // survey cameras. Heights come from the existing half-metre terrain.
+    let review = match label.as_deref() {
+        Some("Ross Fountain") => Some(([2471., 50.13, -1140.], 0., 0.12)),
+        Some("Wooded path") => Some(([2530., 48.75, -1180.], -1.3, 0.07)),
+        _ => None,
+    }
+    .map(|(pos, yaw, pitch)| city::View {
+        label: label.clone().unwrap(),
+        aliases: vec![],
+        pos,
+        yaw,
+        pitch,
+        walk: true,
+    });
+    for (index, view) in city.views.iter().chain(review.iter()).enumerate() {
         if label
             .as_ref()
             .is_some_and(|l| l != "all" && *l != view.label && !(l == "walk" && view.walk))
@@ -49,7 +94,11 @@ pub fn run(city: &City, mode: &str, mut args: impl Iterator<Item = String>) -> R
         }
         matched = true;
         let mut cam = Camera::at(view);
-        let near = nearby(city, cam.pos.xz(), radius, &HashSet::new());
+        let near = if cold {
+            vec![]
+        } else {
+            nearby(city, cam.pos.xz(), radius, &HashSet::new())
+        };
         loaded.retain(|id, _| near.iter().any(|(other, _)| other == id));
         renderer.retain(&loaded);
         for &(id, _) in &near {
@@ -57,8 +106,92 @@ pub fn run(city: &City, mode: &str, mut args: impl Iterator<Item = String>) -> R
                 renderer.add(city, id, entry.insert(city.load(id)?));
             }
         }
-        if streets::available(city) {
+        if !cold && streets::available(city) {
             renderer.paint(streets::raster(city, cam.pos.xz())?);
+        }
+        if survey {
+            let out = file.as_ref().unwrap();
+            std::fs::create_dir_all(out)?;
+            let pivot = cam.pos;
+            let poses = [
+                ("street", 0., 0.),
+                ("block", 120., 0.56),
+                ("district", 650., 0.56),
+                ("map", 2400., 0.56),
+                ("city", 8500., 0.56),
+                ("flight", 1800., 0.96),
+                ("plane", 5600., 0.91),
+                ("region", 24000., 0.12),
+            ];
+            for (name, distance, tilt) in poses {
+                let aerial = matches!(name, "flight" | "plane");
+                if cold && !aerial && name != "region" {
+                    continue;
+                }
+                let map = !aerial && distance > 0.;
+                renderer.map = [f32::from(map), 1., pivot.y, 1.];
+                let dir = if distance == 0. {
+                    cam.direction()
+                } else {
+                    Vec3::new(0., -f32::cos(tilt), -f32::sin(tilt))
+                };
+                let eye = if distance == 0. {
+                    cam.eye()
+                } else if aerial {
+                    pivot + Vec3::Y * distance
+                } else {
+                    pivot - dir * distance
+                };
+                if map && distance > 6500. {
+                    loaded.retain(|id, _| near.iter().any(|(key, r)| id == key && *r < 400.));
+                    renderer.retain(&loaded);
+                }
+                let times = if cold {
+                    // No movement or street tiles. Revisiting the same instant must reproduce frame one.
+                    &[
+                        ("night", 1797883200.),
+                        ("noon", 1797854400.),
+                        ("repeat", 1797883200.),
+                    ][..]
+                } else if unshadowed {
+                    &[("noon", 1797854400.)][..]
+                } else {
+                    &[
+                        ("noon", 1797854400.),
+                        ("night", 1797883200.),
+                        ("dusk", 1797867600.),
+                        ("late", 1797908400.),
+                        ("summer", 1782043200.),
+                    ][..]
+                };
+                for &(time, t) in times {
+                    renderer.sky = daylight::Sky::at(t);
+                    let mut encoder = renderer.device.create_command_encoder(&Default::default());
+                    let n = renderer.draw(
+                        &frame,
+                        eye,
+                        dir,
+                        (distance * 2.1).max(km * 1000.),
+                        detail,
+                        &mut encoder,
+                    );
+                    renderer.queue.submit([encoder.finish()]);
+                    println!(
+                        "{name} {time} · eye {eye:.1} · {n} far · Sun {:.2}°",
+                        renderer.sky.sun.y.asin().to_degrees()
+                    );
+                    let path = format!("{out}/{name}-{time}.ppm");
+                    snapshot(&renderer, &frame, &path)?;
+                    if time == "repeat" {
+                        anyhow::ensure!(
+                            std::fs::read(path)?
+                                == std::fs::read(format!("{out}/{name}-night.ppm"))?,
+                            "First frame changed for {name}"
+                        );
+                    }
+                }
+            }
+            return Ok(());
         }
         let mut samples = Vec::new();
         let mut distant = 0;

@@ -36,10 +36,8 @@ impl Run {
             (24..=120).contains(&target) && (20..=90).contains(&duration),
             "Benchmark accepts 24–120 FPS and 20–90 seconds"
         );
-        let preset = graphics::Preset::ALL
-            .into_iter()
-            .find(|p| p.label().eq_ignore_ascii_case(preset))
-            .context("Use low, medium, high or ultra")?;
+        let preset =
+            graphics::Preset::parse(preset).context("Use performance, ultra or cinematic")?;
         Ok(Self {
             preset,
             site,
@@ -53,7 +51,7 @@ impl Run {
     pub fn prepare(&self, g: &mut Game) -> Result<()> {
         g.settings = Settings {
             target: self.target,
-            overlay: true,
+            overlay: std::env::var_os("EDINMAP_NO_STATS").is_none(),
             ..Default::default()
         };
         self.preset.apply(&mut g.settings);
@@ -70,12 +68,18 @@ impl Run {
             g.camera.fly = true;
             g.camera.pos.y += 50.;
         }
+        g.window.focus_window();
+        g.benchmark = true;
         g.scale = g.settings.scale;
         g.nav.active = false;
         g.menu = true;
         println!(
             "Viewport {}x{} · scale {} · shadows {} · view {} km",
-            g.config.width, g.config.height, g.scale, g.settings.shadows, g.settings.visibility_km
+            g.config.width,
+            g.config.height,
+            g.scale,
+            g.settings.levels[2],
+            g.settings.visibility_km
         );
         Ok(())
     }
@@ -88,7 +92,7 @@ impl Run {
         if self.start.is_none() {
             let wait = self.first.get_or_insert(now).elapsed();
             anyhow::ensure!(wait.as_secs() < 60, "Initial tile load timed out");
-            if g.pending.is_none() {
+            if g.pending.is_none() && (g.window.fullscreen().is_none() || wait.as_secs_f32() > 2.) {
                 let view = g
                     .city
                     .views
@@ -126,6 +130,19 @@ impl Run {
             .duration_since(self.last.replace(now).unwrap())
             .as_secs_f32()
             * 1000.;
+        if self.frames.is_empty() {
+            println!(
+                "Drawable {}x{} · fullscreen {} · display {:?} mHz · profile {:?} · UTC {:.0}",
+                g.config.width,
+                g.config.height,
+                g.window.fullscreen().is_some(),
+                g.window
+                    .current_monitor()
+                    .and_then(|m| m.refresh_rate_millihertz()),
+                self.preset,
+                g.clock.utc
+            );
+        }
         self.peak = self.peak.max(g.renderer.memory(&g.frame));
         self.loading += usize::from(g.pending.is_some());
         self.peak_tiles = self.peak_tiles.max(g.tiles.len());
@@ -201,6 +218,13 @@ impl Run {
             n as f32 / elapsed,
             self.frames[95 * n / 100],
             self.frames[n - 1]
+        );
+        println!(
+            "Median {:.2} ms · {:.1}% over budget · effects {:?} · GPU timings {:?}",
+            self.frames[n / 2],
+            100. * slow as f32 / n as f32,
+            g.settings.active(g.effects.level),
+            g.renderer.timings.ms
         );
         println!("{slow}/{n} frames over budget ({:.2} s), {} while streaming ({} total streaming frames), {} at minimum scale",
           self.below_ms/1000.,self.streaming_slow,self.loading,self.at_minimum);

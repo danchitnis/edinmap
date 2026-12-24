@@ -1,10 +1,13 @@
+mod timings;
+mod transport;
+const UNIFORMS: usize = 40 + 2 * 96 + 13;
 mod instances;
 mod shadows;
 use crate::city::{City, Tile};
 use crate::streets;
 use anyhow::{Context, Result};
 use glam::{Mat4, Vec2, Vec3};
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use wgpu::{self as w, util::DeviceExt};
 const COLOR: w::TextureFormat = w::TextureFormat::Rgba8Unorm;
 const DISPLAY: w::TextureFormat = w::TextureFormat::Rgba8UnormSrgb;
@@ -13,6 +16,8 @@ const DEPTH: w::TextureFormat = w::TextureFormat::Depth32Float;
 pub struct Frame {
     pub color: w::Texture,
     view: w::TextureView,
+    intermediate: w::TextureView,
+    highlights: w::TextureView,
     pub display: w::TextureView,
     depth: w::TextureView,
     pub size: [u32; 2],
@@ -40,7 +45,8 @@ impl Frame {
             w::TextureUsages::TEXTURE_BINDING | w::TextureUsages::COPY_SRC,
         );
         let view = color.create_view(&Default::default());
-        let depth = create(DEPTH, w::TextureUsages::empty()).create_view(&Default::default());
+        let depth =
+            create(DEPTH, w::TextureUsages::TEXTURE_BINDING).create_view(&Default::default());
         Self {
             // Scene shaders already output display-encoded RGB, just like the
             // web map. Let the GPU decode it for egui's linear texture input.
@@ -50,6 +56,24 @@ impl Frame {
                 ..Default::default()
             }),
             color,
+            highlights: device
+                .create_texture(&w::TextureDescriptor {
+                    label: Some("Quarter-resolution highlights"),
+                    size: w::Extent3d {
+                        width: size[0].div_ceil(4),
+                        height: size[1].div_ceil(4),
+                        depth_or_array_layers: 1,
+                    },
+                    mip_level_count: 1,
+                    sample_count: 1,
+                    dimension: w::TextureDimension::D2,
+                    format: COLOR,
+                    usage: w::TextureUsages::TEXTURE_BINDING | w::TextureUsages::RENDER_ATTACHMENT,
+                    view_formats: &[],
+                })
+                .create_view(&Default::default()),
+            intermediate: create(COLOR, w::TextureUsages::TEXTURE_BINDING)
+                .create_view(&Default::default()),
             view,
             depth,
             size,
@@ -57,6 +81,7 @@ impl Frame {
     }
 }
 pub(crate) struct Mesh {
+    lamps: Vec<crate::lamps::Lamp>,
     instances: Option<instances::Instances>,
     vertices: w::Buffer,
     count: u32,
@@ -104,6 +129,7 @@ pub(crate) struct Uploader {
     device: w::Device,
     queue: w::Queue,
     layout: w::BindGroupLayout,
+    local_only: bool,
     sampler: w::Sampler,
 }
 impl Uploader {
@@ -164,6 +190,7 @@ impl Uploader {
             .copied()
             .unwrap_or((bytes.len() / 24) as u32);
         Mesh {
+            lamps: vec![],
             instances: None,
             vertices,
             count,
@@ -202,6 +229,9 @@ impl Uploader {
         }
         let mut mesh = self.mesh(verts, &idx, &std::mem::take(&mut t.texture), t.width as u32);
         let items = t.take_instances();
+        if self.local_only {
+            mesh.lamps = crate::lamps::collect(t, &items);
+        }
         mesh.bytes += items.len() * 32;
         mesh.instances = instances::Instances::new(&self.device, items);
         mesh
@@ -225,13 +255,24 @@ pub struct Renderer {
     camera: w::Buffer,
     scene: w::BindGroup,
     pub shadows_on: bool,
+    pub sky: crate::daylight::Sky,
+    exposure: f32,
+    pub adapt_seconds: Option<f32>,
+    pub static_view: bool,
+    pub quality: [f32; 4],
+    pub timings: timings::Timings,
+    post: w::RenderPipeline,
+    bright: w::RenderPipeline,
+    pub atmosphere: [u8; 2],
     pub effects: [f32; 4],
     shadows: shadows::Shadows,
+    transport: transport::Transport,
     paint: w::Texture,
     paint_group: w::BindGroup,
     paint_area: [f32; 4],
     sampler: w::Sampler,
-    meshes: HashMap<i32, Mesh>,
+    // Stable depth ties when a slider unloads and reinstalls tiles.
+    meshes: BTreeMap<i32, Mesh>,
     portals: Vec<[f32; 4]>,
     centres: HashMap<i32, Vec2>,
     span: f32,
@@ -245,11 +286,52 @@ struct Vertex {
 }
 
 impl Renderer {
+    pub fn has_city_lighting(&self) -> bool {
+        self.transport.area[2] > 0.
+    }
+    pub fn configure(&mut self, [material, glass, shadow, leaves, sky, lights, bounce]: [u8; 7]) {
+        self.shadows_on = shadow > 0 && self.map[0] < 2.;
+        self.effects = [glass, bounce, shadow, 0].map(f32::from);
+        self.quality = [leaves, sky, lights, material].map(f32::from);
+    }
     pub async fn new(adapter: &w::Adapter, city: &City) -> Result<Self> {
         let (device, queue) = adapter
-            .request_device(&w::DeviceDescriptor::default(), None)
+            .request_device(
+                &w::DeviceDescriptor {
+                    required_features: adapter.features() & w::Features::TIMESTAMP_QUERY,
+                    ..Default::default()
+                },
+                None,
+            )
             .await?;
         let shader = device.create_shader_module(w::include_wgsl!("scene.wgsl"));
+        let timings = timings::Timings::new(&device, &queue);
+        let bounce = device.create_shader_module(w::include_wgsl!("bounce.wgsl"));
+        let fullscreen = |entry| {
+            device.create_render_pipeline(&w::RenderPipelineDescriptor {
+                label: Some("Indirect light and reflections"),
+                layout: None,
+                vertex: w::VertexState {
+                    module: &bounce,
+                    entry_point: Some("screen"),
+                    compilation_options: Default::default(),
+                    buffers: &[],
+                },
+                primitive: Default::default(),
+                depth_stencil: None,
+                multisample: Default::default(),
+                fragment: Some(w::FragmentState {
+                    module: &bounce,
+                    entry_point: Some(entry),
+                    compilation_options: Default::default(),
+                    targets: &[Some(COLOR.into())],
+                }),
+                multiview: None,
+                cache: None,
+            })
+        };
+        let post = fullscreen("resolve");
+        let bright = fullscreen("extract");
         let near_attrs = w::vertex_attr_array![0=>Float32x3,1=>Uint32,2=>Float32x2];
         let far_attrs = w::vertex_attr_array![0=>Float32x3,1=>Uint32];
         let near_layout = [
@@ -296,7 +378,7 @@ impl Renderer {
         };
         let camera = device.create_buffer(&w::BufferDescriptor {
             label: None,
-            size: 480,
+            size: (16 * UNIFORMS) as u64,
             usage: w::BufferUsages::UNIFORM | w::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
@@ -329,6 +411,8 @@ impl Renderer {
                 pixels,
             )
             .create_view(&Default::default());
+        let shadows = shadows::Shadows::new(&device, &shader);
+        let transport = transport::Transport::new(&device, &queue, city, &shader, &camera);
         let bind_camera = |pipeline: &w::RenderPipeline| {
             device.create_bind_group(&w::BindGroupDescriptor {
                 label: None,
@@ -341,6 +425,34 @@ impl Renderer {
                     w::BindGroupEntry {
                         binding: 1,
                         resource: w::BindingResource::TextureView(&network),
+                    },
+                    w::BindGroupEntry {
+                        binding: 2,
+                        resource: w::BindingResource::TextureView(&transport.view),
+                    },
+                    w::BindGroupEntry {
+                        binding: 3,
+                        resource: w::BindingResource::Sampler(&transport.sampler),
+                    },
+                    w::BindGroupEntry {
+                        binding: 4,
+                        resource: w::BindingResource::Sampler(&shadows.sampler),
+                    },
+                    w::BindGroupEntry {
+                        binding: 5,
+                        resource: w::BindingResource::TextureView(&shadows.layers[0].view),
+                    },
+                    w::BindGroupEntry {
+                        binding: 6,
+                        resource: w::BindingResource::TextureView(&shadows.layers[1].view),
+                    },
+                    w::BindGroupEntry {
+                        binding: 7,
+                        resource: w::BindingResource::TextureView(&shadows.layers[2].view),
+                    },
+                    w::BindGroupEntry {
+                        binding: 8,
+                        resource: w::BindingResource::TextureView(&shadows.layers[3].view),
                     },
                 ],
             })
@@ -361,26 +473,14 @@ impl Renderer {
             usage: w::TextureUsages::TEXTURE_BINDING | w::TextureUsages::COPY_DST,
             view_formats: &[],
         });
-        let shadows = shadows::Shadows::new(&device, &shader, &camera);
+
         let paint_group = device.create_bind_group(&w::BindGroupDescriptor {
             label: None,
             layout: &pipeline.get_bind_group_layout(2),
-            entries: &[
-                w::BindGroupEntry {
-                    binding: 0,
-                    resource: w::BindingResource::TextureView(
-                        &paint.create_view(&Default::default()),
-                    ),
-                },
-                w::BindGroupEntry {
-                    binding: 1,
-                    resource: w::BindingResource::TextureView(&shadows.view),
-                },
-                w::BindGroupEntry {
-                    binding: 2,
-                    resource: w::BindingResource::Sampler(&shadows.sampler),
-                },
-            ],
+            entries: &[w::BindGroupEntry {
+                binding: 0,
+                resource: w::BindingResource::TextureView(&paint.create_view(&Default::default())),
+            }],
         });
         let mut horizon = Vec::new();
         let mut horizon_bytes = 0;
@@ -434,12 +534,22 @@ impl Renderer {
             scene,
             paint,
             shadows,
+            transport,
             shadows_on: true,
-            effects: [1., 1., 1., 0.],
+            adapt_seconds: None,
+            static_view: true,
+            exposure: 1.,
+            sky: crate::daylight::Sky::at(crate::daylight::Clock::default().utc),
+            quality: [2.; 4],
+            timings,
+            post,
+            bright,
+            atmosphere: [2, 2],
+            effects: [2., 2., 2., 2.],
             paint_group,
             paint_area: [0.; 4],
             sampler,
-            meshes: HashMap::new(),
+            meshes: BTreeMap::new(),
             portals: city.cutouts(),
             centres: HashMap::new(),
             span: city.grid.span as f32,
@@ -498,6 +608,7 @@ impl Renderer {
             device: self.device.clone(),
             queue: self.queue.clone(),
             layout: self.pipeline.get_bind_group_layout(1),
+            local_only: self.transport.area[2] == 0.,
             sampler: self.sampler.clone(),
         }
     }
@@ -516,8 +627,14 @@ impl Renderer {
         self.meshes.insert(id, mesh);
     }
     pub fn retain(&mut self, tiles: &HashMap<i32, Tile>) {
-        if self.centres.keys().any(|id| !tiles.contains_key(id)) {
-            self.shadows.cached = None;
+        for id in self
+            .centres
+            .keys()
+            .filter(|id| !tiles.contains_key(id))
+            .copied()
+            .collect::<Vec<_>>()
+        {
+            self.invalidate_shadow(id);
         }
         self.centres.retain(|id, _| tiles.contains_key(id));
         self.meshes
@@ -539,10 +656,12 @@ impl Renderer {
     pub fn memory(&self, frame: &Frame) -> usize {
         (streets::SIDE * streets::SIDE * 4) as usize
             + shadows::BYTES
+            + self.transport.bytes
+            + (frame.size[0].div_ceil(4) * frame.size[1].div_ceil(4) * 4) as usize
             + self.network_bytes
             + self.horizon_bytes
             + self.meshes.values().map(|m| m.bytes).sum::<usize>()
-            + (frame.size[0] * frame.size[1] * 8) as usize
+            + (frame.size[0] * frame.size[1] * 12) as usize
     }
     pub fn draw(
         &mut self,
@@ -564,32 +683,116 @@ impl Renderer {
                 self.travel_fov
             },
             frame.size[0] as f32 / frame.size[1] as f32,
-            range * 1.12,
+            // Visibility is a ground radius. A drone must not clip the city
+            // below it when its altitude exceeds that radius.
+            range.hypot(eye.y) * 1.12,
             0.14,
         ) * Mat4::look_to_rh(Vec3::ZERO, dir, Vec3::Y);
-        let mut values = [[0f32; 4]; 30];
+        let mut values = [[0f32; 4]; UNIFORMS];
         values[27] = self.map;
         values[28] = self.map_area;
         values[29] = self.effects;
         values[22] = self.paint_area;
         values[..4].copy_from_slice(&matrix.to_cols_array_2d());
         values[4] = eye.extend(range).into();
-        values[5] = [-0.48, 0.76, 0.44, detail];
+        let sky = self.sky;
+        let source = if sky.sun.y > 0. { sky.sun } else { sky.moon };
+        values[5] = source.extend(detail).into();
+        values[30] = sky.sun.extend(sky.lamps).into();
+        values[31] = sky.moon.extend(sky.phase).into();
+        values[32] = [sky.homes, sky.sidereal, 0., 0.];
+        values[33] = self.quality;
+        // Metres per pixel at one metre along the view axis.
+        let focal = Vec3::new(matrix.x_axis.y, matrix.y_axis.y, matrix.z_axis.y).length();
+        values[29][3] = 2. / (frame.size[1] as f32 * focal);
+        values[244] = self.transport.area;
+        values[34..38].copy_from_slice(&matrix.inverse().to_cols_array_2d());
+        let glow = sky.lamps * f32::from(self.atmosphere[1]) * 0.5;
+        let post = self.map[0] < 2.
+            && (self.effects[0] >= 2.
+                || self.effects[1] >= 2.
+                || (self.shadows_on && self.effects[2] >= 3. && sky.sun.y > 0.)
+                || glow > 0.);
+        values[38] = [
+            frame.size[0] as f32,
+            frame.size[1] as f32,
+            if post { 1. } else { 0. },
+            0.,
+        ];
         values[6..6 + self.portals.len()].copy_from_slice(&self.portals);
         // Keep the shadow atlas over the buildings being examined as
         // the map zooms, instead of following the camera up into the sky.
         let shadow_centre = if self.map[0] == 1. {
             eye + dir * ((self.map[2] - eye.y) / dir.y)
+        } else if eye.y > 180. && dir.y < -0.12 {
+            eye + dir * ((eye.y - 100.) / -dir.y).min((eye.y - 180.) * 1.85)
         } else {
             eye
         };
+        values[39] = [
+            f32::from(self.atmosphere[0]) * 0.5,
+            glow,
+            0.,
+            eye.distance(shadow_centre),
+        ];
+        if sky.lamps > 0.
+            && self.quality[2] > 0.
+            && self.map[0] < 2.
+            && (eye.distance(shadow_centre) < 400. || self.transport.area[2] == 0.)
+        {
+            let mut nearby = Vec::new();
+            let count = (self.quality[2] as usize * 32).min(96);
+            for lamp in self
+                .transport
+                .nearby(shadow_centre)
+                .chain(self.meshes.values().flat_map(|m| &m.lamps))
+            {
+                let delta = lamp.position - shadow_centre;
+                let d = delta.length_squared();
+                if d < 250. * 250. && (self.map[0] > 0. || delta.dot(dir) > -18.) {
+                    nearby.push((d, lamp));
+                }
+            }
+            nearby.sort_unstable_by(|a, b| {
+                a.0.total_cmp(&b.0)
+                    .then(a.1.position.x.total_cmp(&b.1.position.x))
+            });
+            let limit = nearby.get(count).map_or(250., |q| q.0.sqrt());
+            for (i, (d, lamp)) in nearby.iter().take(count).enumerate() {
+                values[40 + i * 2] = lamp
+                    .position
+                    .extend(((limit - d.sqrt()) / 15.).clamp(0., 1.))
+                    .into();
+                values[41 + i * 2] = lamp.mask;
+            }
+            values[32][2] = nearby.len().min(count) as f32;
+            values[32][3] = limit + 16. + eye.distance(shadow_centre);
+        }
+        // Adapt to local light sources with no extra GPU readback. A still
+        // capture uses the viewfinder exposure even if tiles arrive late.
+        let close = if values[32][2] > 0. {
+            let delta = Vec3::from_slice(&values[40]) - eye;
+            (1. - delta.length() / 24.).clamp(0., 1.)
+        } else {
+            0.
+        };
+        let target = 1. + sky.lamps * (0.28 - 0.57 * close);
+        self.exposure = match self.adapt_seconds {
+            Some(dt) => self.exposure + (target - self.exposure) * (1. - (-dt * 2.5).exp()),
+            None => target,
+        };
+        values[38][3] = self.exposure;
         self.update_shadow(shadow_centre, &mut values, encoder);
         self.queue
             .write_buffer(&self.camera, 0, bytemuck::cast_slice(&values));
         let mut pass = encoder.begin_render_pass(&w::RenderPassDescriptor {
             label: None,
             color_attachments: &[Some(w::RenderPassColorAttachment {
-                view: &frame.view,
+                view: if post {
+                    &frame.intermediate
+                } else {
+                    &frame.view
+                },
                 resolve_target: None,
                 ops: w::Operations {
                     load: w::LoadOp::Clear(w::Color {
@@ -605,11 +808,15 @@ impl Renderer {
                 view: &frame.depth,
                 depth_ops: Some(w::Operations {
                     load: w::LoadOp::Clear(0.),
-                    store: w::StoreOp::Discard,
+                    store: if post {
+                        w::StoreOp::Store
+                    } else {
+                        w::StoreOp::Discard
+                    },
                 }),
                 stencil_ops: None,
             }),
-            timestamp_writes: None,
+            timestamp_writes: self.timings.pass(1),
             occlusion_query_set: None,
         });
         let frustum = Frustum::new(matrix, range);
@@ -663,6 +870,80 @@ impl Renderer {
             pass.set_index_buffer(mesh.indices.slice(..), w::IndexFormat::Uint32);
             pass.draw_indexed(0..mesh.count, 0, 0..1);
             drawn += 1;
+        }
+        if self.map[0] < 2. && sky.lamps > 0. && self.quality[2] > 0. {
+            self.transport.draw(&mut pass, eye, &frustum);
+        }
+        drop(pass);
+        if post {
+            if glow > 0. {
+                let highlights = self.device.create_bind_group(&w::BindGroupDescriptor {
+                    label: None,
+                    layout: &self.bright.get_bind_group_layout(0),
+                    entries: &[w::BindGroupEntry {
+                        binding: 1,
+                        resource: w::BindingResource::TextureView(&frame.intermediate),
+                    }],
+                });
+                let mut pass = encoder.begin_render_pass(&w::RenderPassDescriptor {
+                    label: Some("Visible highlights"),
+                    color_attachments: &[Some(w::RenderPassColorAttachment {
+                        view: &frame.highlights,
+                        resolve_target: None,
+                        ops: w::Operations {
+                            load: w::LoadOp::Clear(w::Color::BLACK),
+                            store: w::StoreOp::Store,
+                        },
+                    })],
+                    timestamp_writes: self.timings.pass(7),
+                    ..Default::default()
+                });
+                pass.set_pipeline(&self.bright);
+                pass.set_bind_group(0, &highlights, &[]);
+                pass.draw(0..3, 0..1);
+            }
+            let group = self.device.create_bind_group(&w::BindGroupDescriptor {
+                label: None,
+                layout: &self.post.get_bind_group_layout(0),
+                entries: &[
+                    w::BindGroupEntry {
+                        binding: 0,
+                        resource: self.camera.as_entire_binding(),
+                    },
+                    w::BindGroupEntry {
+                        binding: 1,
+                        resource: w::BindingResource::TextureView(&frame.intermediate),
+                    },
+                    w::BindGroupEntry {
+                        binding: 2,
+                        resource: w::BindingResource::TextureView(&frame.depth),
+                    },
+                    w::BindGroupEntry {
+                        binding: 3,
+                        resource: w::BindingResource::TextureView(&frame.highlights),
+                    },
+                    w::BindGroupEntry {
+                        binding: 4,
+                        resource: w::BindingResource::Sampler(&self.sampler),
+                    },
+                ],
+            });
+            let mut resolve = encoder.begin_render_pass(&w::RenderPassDescriptor {
+                label: Some("Bounce and reflections"),
+                color_attachments: &[Some(w::RenderPassColorAttachment {
+                    view: &frame.view,
+                    resolve_target: None,
+                    ops: w::Operations {
+                        load: w::LoadOp::Clear(w::Color::BLACK),
+                        store: w::StoreOp::Store,
+                    },
+                })],
+                timestamp_writes: self.timings.pass(2),
+                ..Default::default()
+            });
+            resolve.set_pipeline(&self.post);
+            resolve.set_bind_group(0, &group, &[]);
+            resolve.draw(0..3, 0..1);
         }
         drawn
     }

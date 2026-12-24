@@ -1,5 +1,8 @@
 mod atlas;
+mod daylight;
 mod graphics;
+mod graphics_check;
+mod lamps;
 use graphics::{Effects, Priority};
 mod benchmark;
 mod city;
@@ -42,27 +45,29 @@ fn default_visibility_km() -> f32 {
     12.
 }
 
-#[derive(serde::Deserialize, serde::Serialize)]
+#[derive(Clone, PartialEq, serde::Deserialize, serde::Serialize)]
 #[serde(default)]
 struct Settings {
     walk_speed: f32,
     eye_height: f32,
     adaptive: bool,
     priority: Priority,
-    reflections: bool,
-    contact: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    reflections: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    contact: Option<bool>,
     target: u32,
     scale: f32,
     #[serde(default = "default_visibility_km")]
     visibility_km: f32,
     range: f32,
     detail: f32,
-    #[serde(default = "shadows_default")]
-    shadows: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    shadows: Option<bool>,
     overlay: bool,
-}
-fn shadows_default() -> bool {
-    true
+    levels: [u8; 7],
+    atmosphere: [u8; 2],
+    profile: graphics::Preset,
 }
 impl Default for Settings {
     fn default() -> Self {
@@ -70,16 +75,19 @@ impl Default for Settings {
             walk_speed: 2.6,
             eye_height: 1.68,
             adaptive: true,
-            priority: Priority::Balanced,
-            reflections: true,
-            contact: true,
+            priority: Priority::Automatic,
+            reflections: None,
+            contact: None,
             target: 60,
             scale: 1.,
             visibility_km: default_visibility_km(),
             range: 1250.,
             detail: 500.,
-            shadows: true,
+            shadows: None,
             overlay: false,
+            levels: [2; 7],
+            atmosphere: [2, 2],
+            profile: graphics::Preset::Ultra,
         }
     }
 }
@@ -173,6 +181,7 @@ struct Game {
     speed: f32,
     drag: bool,
     settings: Settings,
+    save_pending: bool,
     menu: bool,
     survey: survey::Browser,
     share: share::Panel,
@@ -184,6 +193,15 @@ struct Game {
     ms: f32,
     scale: f32,
     effects: Effects,
+    clock: daylight::Clock,
+    shutter_time: Option<f64>,
+    benchmark: bool,
+    motion: Instant,
+    last_pose: [Vec3; 2],
+    cpu: [f32; 2],
+    display_wait: f32,
+    collapsed: bool,
+    selected: Option<usize>,
 }
 fn nearby(city: &City, pos: Vec2, range: f32, failed: &HashSet<i32>) -> Vec<(i32, f32)> {
     let grid = &city.grid;
@@ -261,13 +279,7 @@ impl Game {
             .ok()
             .and_then(|v| serde_json::from_slice(&v).ok())
             .unwrap_or_default();
-        settings.target = settings.target.clamp(24, 120);
-        settings.eye_height = settings.eye_height.clamp(0.8, 2.5);
-        settings.walk_speed = settings.walk_speed.clamp(0.5, 8.);
-        settings.scale = settings.scale.clamp(0.5, 1.);
-        settings.visibility_km = settings.visibility_km.clamp(2., 30.);
-        settings.range = settings.range.clamp(400., 2000.);
-        settings.detail = settings.detail.clamp(60., 1000.);
+        settings.migrate();
         let scale = settings.scale;
         let camera = Camera::at(&city.views[0]);
         Ok(Self {
@@ -296,6 +308,7 @@ impl Game {
             speed: 0.,
             drag: false,
             settings,
+            save_pending: false,
             menu: false,
             survey: survey::Browser::default(),
             share: share::Panel::default(),
@@ -306,6 +319,15 @@ impl Game {
             distant: 0,
             ms: 16.7,
             effects: Effects::default(),
+            clock: daylight::Clock::default(),
+            shutter_time: None,
+            benchmark: false,
+            motion: Instant::now(),
+            last_pose: [Vec3::ZERO; 2],
+            cpu: [0.; 2],
+            display_wait: 0.,
+            collapsed: false,
+            selected: None,
             scale,
         })
     }
@@ -476,69 +498,52 @@ impl Game {
             return;
         }
         self.map_ui(ctx);
+        self.clock.ui(ctx);
         if self.settings.overlay {
             self.performance_hud(ctx);
         }
         if self.menu {
-            egui::Window::new("Graphics & navigation")
-                .frame(map_ui::panel().inner_margin(16.))
+            egui::Window::new("Graphics")
+                .frame(graphics::overlay().inner_margin(10.))
                 .collapsible(false)
                 .resizable(false)
                 .vscroll(true)
-                .max_height((ctx.screen_rect().height()-100.).max(160.))
-                .default_width(342.)
-                .anchor(egui::Align2::CENTER_CENTER, [0., 0.])
+                .max_height((ctx.screen_rect().height() - 110.).max(160.))
+                .default_height(330.)
+                .default_width(246.)
+                .anchor(egui::Align2::LEFT_TOP, [16., 78.])
                 .show(ctx, |ui| {
+                    self.graphics_controls(ui);
                     let s = &mut self.settings;
-                    ui.checkbox(&mut s.adaptive, "Adaptive resolution and detail");
-                    ui.add_enabled_ui(s.adaptive,|ui|{
-                        ui.horizontal(|ui|{
-                            for (label,p) in [("Quality",Priority::Quality),("Balanced",Priority::Balanced),("Performance",Priority::Performance)]{
-                                if ui.selectable_value(&mut s.priority,p,label).changed(){self.effects=Effects::default();self.scale=s.scale;}
+                    ui.collapsing("Navigation", |ui| {
+                        ui.add(
+                            egui::Slider::new(&mut s.walk_speed, 0.5..=8.)
+                                .step_by(0.1)
+                                .text("Walking speed (m/s)"),
+                        );
+                        ui.add(
+                            egui::Slider::new(
+                                self.nav.shared_eye.as_mut().unwrap_or(&mut s.eye_height),
+                                0.8..=2.5,
+                            )
+                            .step_by(0.01)
+                            .text("Eye height (m)"),
+                        );
+                        ui.separator();
+                    });
+                    ui.collapsing("Views", |ui| {
+                        ui.horizontal_wrapped(|ui| {
+                            for view in &self.city.views {
+                                if ui.button(&view.label).clicked() {
+                                    self.nav.dismiss();
+                                    self.nav.active = false;
+                                    self.camera = Camera::at(view);
+                                    self.menu = false;
+                                    self.keys.clear();
+                                    self.notice.clear();
+                                }
                             }
                         });
-                    });
-                    ui.add(egui::Slider::new(&mut s.target, 24..=120).text("Target FPS"));
-                    ui.add(egui::Slider::new(&mut s.scale, 0.5..=1.).text("Render scale"));
-                    if self.city.horizon.is_some(){
-                        ui.add(egui::Slider::new(&mut s.visibility_km,2.0..=30.).text("View distance (km)"));
-                    }else{
-                        ui.label("Near view only. Install a city pack with horizon data for longer views.");
-                    }
-                    ui.add(
-                        egui::Slider::new(&mut s.range, 400.0..=2000.).text("Full detail radius (m)"),
-                    );
-                    ui.add(egui::Slider::new(&mut s.detail, 60.0..=1000.).text("Walk / drone façades (m)"));
-                    ui.checkbox(&mut s.shadows,"Local building shadows");
-                    ui.horizontal(|ui|{
-                        ui.checkbox(&mut s.reflections,"Glass reflections");
-                        ui.checkbox(&mut s.contact,"Contact shading");
-                    });
-                    ui.checkbox(&mut s.overlay, "Show performance");
-                    ui.horizontal(|ui| {
-                        for preset in graphics::Preset::ALL {
-                            if ui.button(preset.label()).clicked() {
-                                preset.apply(s);
-                                self.effects=Effects::default();
-                                self.scale = s.scale;
-                            }
-                        }
-                    });
-                    ui.separator();
-                    ui.add(egui::Slider::new(&mut s.walk_speed,0.5..=8.).step_by(0.1).text("Walking speed (m/s)"));
-                    ui.add(egui::Slider::new(self.nav.shared_eye.as_mut().unwrap_or(&mut s.eye_height),0.8..=2.5).step_by(0.01).text("Eye height (m)"));
-                    ui.separator();
-                    ui.label("Jump to a view");
-                    ui.horizontal_wrapped(|ui| {
-                        for view in &self.city.views {
-                            if ui.button(&view.label).clicked() {
-                                self.nav.dismiss(); self.nav.active=false;
-                                self.camera = Camera::at(view);
-                                self.menu = false;
-                                self.keys.clear();
-                                self.notice.clear();
-                            }
-                        }
                     });
                     ui.collapsing("Data credits", |ui| {
                         egui::ScrollArea::vertical()
@@ -559,13 +564,30 @@ impl Game {
                 });
         }
     }
-    fn draw(&mut self, capture: Option<PathBuf>) -> Result<()> {
+    fn draw(&mut self, capture: Option<PathBuf>, interactive: bool) -> Result<()> {
         let now = Instant::now();
+        self.clock.tick(now.duration_since(self.last).as_secs_f64());
+        if self.phone.active || !self.window.has_focus() {
+            self.stats = now;
+            self.frames = 0;
+        }
         let dt = now.duration_since(self.last).as_secs_f32().min(0.08);
         self.last = now;
         self.frames += 1;
         let elapsed = self.stats.elapsed().as_secs_f32();
         if elapsed >= 0.65 {
+            if !self.benchmark {
+                self.settings.target = self
+                    .window
+                    .current_monitor()
+                    .and_then(|m| {
+                        m.video_modes()
+                            .map(|v| v.refresh_rate_millihertz())
+                            .chain(m.refresh_rate_millihertz())
+                            .max()
+                    })
+                    .map_or(60, |hz| hz.div_ceil(1000).max(24));
+            }
             self.ms = 1000. * elapsed / self.frames as f32;
             self.stats = now;
             self.frames = 0;
@@ -575,12 +597,12 @@ impl Game {
                 self.scale = self.effects.step(&self.settings, self.scale, self.ms);
             }
         }
-        if !self.settings.adaptive {
-            self.effects = Effects::default();
-            self.scale = self.settings.scale;
-        }
+        let still = now.duration_since(self.motion).as_millis() > 350;
+        self.effects.settle(&self.settings, &mut self.scale, still);
         self.stream();
         self.update(dt);
+        let after_update = Instant::now();
+        self.cpu[0] += 0.09 * (now.elapsed().as_secs_f32() * 1000. - self.cpu[0]);
         let pos = self.target();
         let close = streets::available(&self.city)
             && if self.nav.active {
@@ -599,6 +621,21 @@ impl Game {
             Err(e) => self.notice = e.to_string(),
             Ok(None) => {}
         }
+        let previous = self.settings.clone();
+        let input = self.ui.take_egui_input(&self.window);
+        let output = self.ctx.clone().run(input, |ctx| self.controls(ctx));
+        self.ui
+            .handle_platform_output(&self.window, output.platform_output);
+        let jobs = self.ctx.tessellate(output.shapes, output.pixels_per_point);
+        // Sliders in the menu and the pinned HUD share this path. Update
+        // resolution in the same draw as the effect uniforms.
+        self.save_pending |= interactive && previous != self.settings;
+        if self.save_pending && !self.ctx.input(|i| i.pointer.any_down()) {
+            self.save_pending = false;
+            if let Err(error) = self.settings.save() {
+                eprintln!("{error:#}");
+            }
+        }
         let gpu = &self.renderer;
         let dims = if self.phone.active {
             phone::finder_size(self.size(), self.ctx.pixels_per_point())
@@ -614,11 +651,6 @@ impl Game {
                 self.texture,
             );
         }
-        let input = self.ui.take_egui_input(&self.window);
-        let output = self.ctx.clone().run(input, |ctx| self.controls(ctx));
-        self.ui
-            .handle_platform_output(&self.window, output.platform_output);
-        let jobs = self.ctx.tessellate(output.shapes, output.pixels_per_point);
         let gpu = &mut self.renderer;
         let (eye, direction, range) = if self.nav.active {
             let o = self.nav.orbit;
@@ -652,13 +684,36 @@ impl Game {
         } else {
             self.effects.level
         };
-        gpu.shadows_on = self.settings.shadows && gpu.map[0] < 2. && cost < 2;
-        gpu.effects = [
-            u8::from(self.settings.reflections && cost < 1) as f32,
-            u8::from(self.settings.contact && cost < 2) as f32,
-            u8::from(cost == 0) as f32,
-            0.,
-        ];
+        let moved = self.last_pose != [eye, direction];
+        if moved {
+            self.last_pose = [eye, direction];
+            self.motion = now;
+        }
+        let utc = if self.phone.shutter.is_some() {
+            *self.shutter_time.get_or_insert_with(|| {
+                self.clock.utc
+                    - self.phone.shutter.map_or(0., |press| {
+                        now.saturating_duration_since(press).as_secs_f64()
+                    }) * f64::from(self.clock.rate)
+            })
+        } else {
+            self.shutter_time = None;
+            self.clock.utc
+        };
+        gpu.sky = daylight::Sky::at(utc);
+        // A paused clock and a settled pose must be independent of the
+        // previous frame's exposure, shadow cache and adaptive load.
+        gpu.static_view = still && !moved && self.clock.rate == 0;
+        gpu.adapt_seconds = if self.phone.shutter.is_some() {
+            Some(0.)
+        } else if gpu.static_view {
+            None
+        } else {
+            Some(dt)
+        };
+        gpu.atmosphere = self.settings.atmosphere;
+        gpu.configure(self.settings.active(cost));
+        let before_wait = Instant::now();
         let image = match self.surface.get_current_texture() {
             Ok(v) => v,
             Err(wgpu::SurfaceError::Lost | wgpu::SurfaceError::Outdated) => {
@@ -668,6 +723,13 @@ impl Game {
             Err(wgpu::SurfaceError::Timeout) => return Ok(()),
             Err(e) => return Err(e.into()),
         };
+        let after_wait = Instant::now();
+        self.display_wait += 0.09
+            * (after_wait.duration_since(before_wait).as_secs_f32() * 1000. - self.display_wait);
+        gpu.timings.begin(
+            &gpu.device,
+            self.settings.overlay && !self.phone.active && self.window.has_focus(),
+        );
         let view = image.texture.create_view(&Default::default());
         let screen = egui_wgpu::ScreenDescriptor {
             size_in_pixels: [self.config.width, self.config.height],
@@ -708,9 +770,10 @@ impl Game {
             })
         });
         let copy_view = copy.as_ref().map(|t| t.create_view(&Default::default()));
-        for target in std::iter::once(&view).chain(copy_view.as_ref()) {
+        for (i, target) in std::iter::once(&view).chain(copy_view.as_ref()).enumerate() {
             let pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                 label: None,
+                timestamp_writes: if i == 0 { gpu.timings.pass(3) } else { None },
                 color_attachments: &[Some(wgpu::RenderPassColorAttachment {
                     view: target,
                     resolve_target: None,
@@ -724,8 +787,14 @@ impl Game {
             self.paint
                 .render(&mut pass.forget_lifetime(), &jobs, &screen);
         }
+        gpu.timings.resolve(&mut encoder);
         gpu.queue
             .submit(commands.into_iter().chain([encoder.finish()]));
+        gpu.timings.submitted();
+        self.cpu[1] += 0.09
+            * ((before_wait.duration_since(after_update) + after_wait.elapsed()).as_secs_f32()
+                * 1000.
+                - self.cpu[1]);
         self.window.pre_present_notify();
         image.present();
         if self.phone.ready(self.pending.is_none()) {
@@ -772,6 +841,10 @@ impl ApplicationHandler for App {
             .unwrap();
         let mut game =
             Game::new(Arc::new(window), self.city.clone()).expect("Desktop initialization");
+        if self.benchmark.is_some() && std::env::var_os("EDINMAP_FULLSCREEN").is_some() {
+            game.window
+                .set_fullscreen(Some(winit::window::Fullscreen::Borderless(None)));
+        }
         if let Some(run) = &self.benchmark {
             if let Err(e) = run.prepare(&mut game) {
                 self.error = Some(e);
@@ -904,7 +977,10 @@ impl ApplicationHandler for App {
                 if event.exiting() {
                     return;
                 }
-                if let Err(e) = g.draw(self.check.as_ref().and_then(map_check::Check::capture)) {
+                if let Err(e) = g.draw(
+                    self.check.as_ref().and_then(map_check::Check::capture),
+                    self.check.is_none() && self.benchmark.is_none(),
+                ) {
                     self.error = Some(e);
                     event.exit();
                     return;
@@ -934,6 +1010,7 @@ impl ApplicationHandler for App {
                     } else if !k.repeat {
                         let map = g.nav.active;
                         match code {
+                            Key::Escape if g.selected.take().is_some() => {}
                             Key::Escape => {
                                 g.keys.clear();
                                 g.drag = false;
@@ -948,7 +1025,10 @@ impl ApplicationHandler for App {
                                     }
                                 }
                             }
-                            Key::F3 => g.settings.overlay = !g.settings.overlay,
+                            Key::F3 => {
+                                g.selected = None;
+                                g.settings.overlay = !g.settings.overlay;
+                            }
                             _ if g.menu || g.ctx.wants_keyboard_input() => {}
                             Key::KeyP if g.city.survey.is_some() => g.open_survey(),
                             Key::KeyC if !map && !g.camera.fly => g.open_phone(),
@@ -1057,9 +1137,11 @@ fn main() -> Result<()> {
     println!("Edinmap · {} · {}", city.city, city.revision);
     match args.next().as_deref() {
         Some("--verify") => city.verify(),
+        Some("--check-graphics") => graphics_check::run(&city),
+Some("--export-lights")=>lamps::export(&city,std::path::Path::new(&args.next().context("Output file required")?)),
         Some("--walk-route") => replay::walk_route(&city, &args.next().context("Pass a route file")?),
         Some("--replay") => replay::compare(&city, &args.next().context("Pass a route file")?),
-        Some(mode @ ("--snapshot" | "--profile" | "--snapshots")) => inspect::run(&city, mode, args),
+        Some(mode @ ("--snapshot" | "--profile" | "--snapshots" | "--lighting-views")) => inspect::run(&city, mode, args),
         action @ (None | Some("--benchmark"|"--check-map")) => {
             let events = EventLoop::new()?;
             let mut app = App {
@@ -1085,7 +1167,7 @@ fn main() -> Result<()> {
             Ok(())
         }
         _ => anyhow::bail!(
-            "Expected a pack directory and optionally --verify, --replay FILE, --walk-route FILE, --benchmark, --check-map DIRECTORY or --snapshot OUTPUT.ppm [view] [km], --snapshots DIRECTORY [km] or --profile [view] [km] [low]"
+            "Expected a pack directory and optionally --verify, --check-graphics, --replay FILE, --walk-route FILE, --benchmark, --check-map DIRECTORY or --lighting-views DIRECTORY [km], --snapshot OUTPUT.ppm [view] [km], --snapshots DIRECTORY [km] or --profile [view] [km] [low]"
         ),
     }
 }
