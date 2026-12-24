@@ -1,8 +1,17 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createHash } from 'node:crypto';
-import { mkdtempSync, rmSync, writeFileSync, renameSync, symlinkSync } from 'node:fs';
+import {
+  mkdirSync,
+  readdirSync,
+  mkdtempSync,
+  rmSync,
+  writeFileSync,
+  renameSync,
+  symlinkSync,
+} from 'node:fs';
 import { join } from 'node:path';
+import { publishWithBackup, verifyBackup } from '../tools/release-backup.ts';
 import { githubRelease, inspect, nextTag, project, releaseTag } from '../tools/release-plan.ts';
 
 await test('stable releases start with the package version and increment numerically', () => {
@@ -31,9 +40,7 @@ await test('release destination follows the GitHub origin', () => {
     assert.throws(() => project(bad));
 });
 
-await test('preflight checks the exact files, source, tag, checksums and part sequence', async (t) => {
-  const dir = mkdtempSync('.release-test-');
-  t.after(() => rmSync(dir, { recursive: true, force: true }));
+function packageFixture(dir: string, commit: string, tag: string) {
   const files = [
     'edinburgh-v1.tar.aaa',
     'edinburgh-v1.tar.aab',
@@ -45,11 +52,17 @@ await test('preflight checks the exact files, source, tag, checksums and part se
     'source.txt',
   ];
   const checks = files.map((name) => {
-    const value = name === 'source.txt' ? 'git revision\nrelease v0.1.0\n' : name;
+    const value = name === 'source.txt' ? 'git ' + commit + '\nrelease ' + tag + '\n' : name;
     writeFileSync(join(dir, name), value);
     return createHash('sha256').update(value).digest('hex') + '  ' + name;
   });
   writeFileSync(join(dir, 'SHA256SUMS'), checks.join('\n') + '\n');
+}
+
+await test('preflight checks the exact files, source, tag, checksums and part sequence', async (t) => {
+  const dir = mkdtempSync('.release-test-');
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  packageFixture(dir, 'revision', 'v0.1.0');
   const check = () => inspect(dir, 'revision', 'v0.1.0');
   assert.equal((await check()).length, 9);
   await assert.rejects(inspect(dir, 'other', 'v0.1.0'), /checkout/);
@@ -132,4 +145,69 @@ await test('mismatched files and published releases cannot be overwritten', () =
   state.draft = false;
   assert.throws(() => run('draft'), /unpublished/);
   assert.deepEqual(state.commands, []);
+});
+
+await test('publication keeps a single verified source and data snapshot', async (t) => {
+  const root = mkdtempSync('.release-test-');
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const folder = join(root, 'latest-release');
+  const dir = join(root, 'candidate');
+  const archive = (path: string, commit: string) => writeFileSync(path, commit);
+  const first = { commit: 'a'.repeat(40), tag: 'v1.0.9' };
+  const second = { commit: 'b'.repeat(40), tag: 'v1.0.10' };
+  function prepare({ commit, tag }: typeof first) {
+    mkdirSync(dir);
+    packageFixture(dir, commit, tag);
+  }
+  const publish = ({ commit, tag }: typeof first, callback: () => void = () => {}, from = dir) =>
+    publishWithBackup(from, commit, tag, callback, folder, archive);
+  prepare(first);
+  await publish(first);
+  assert.deepEqual(readdirSync(root), ['latest-release']);
+  writeFileSync(join(folder, '.DS_Store'), 'metadata');
+  writeFileSync(join(folder, 'assets', '.DS_Store'), 'metadata');
+  assert.deepEqual(await verifyBackup(folder), first);
+  let calls = 0;
+  await publish(
+    first,
+    () => {
+      calls++;
+    },
+    join(folder, 'assets'),
+  );
+  assert.equal(calls, 1);
+  prepare(second);
+  assert.deepEqual(await verifyBackup(folder), first);
+  await assert.rejects(
+    publish(second, () => {
+      throw Error('publish failed');
+    }),
+    /publish failed/,
+  );
+  assert.deepEqual(await verifyBackup(folder), first);
+  await assert.rejects(
+    publish(second, () => writeFileSync(join(dir, 'web-v1.tar'), 'damaged')),
+    /Checksum/,
+  );
+  assert.deepEqual(await verifyBackup(folder), first);
+  assert.deepEqual(readdirSync(root).sort(), ['candidate', 'latest-release']);
+  await assert.rejects(
+    publish(second, () => {
+      calls++;
+    }),
+    /Checksum/,
+  );
+  assert.equal(calls, 1);
+  packageFixture(dir, second.commit, second.tag);
+  const publishing = publish(second);
+  await assert.rejects(publish(second), /Interrupted/);
+  await publishing;
+  assert.deepEqual(await verifyBackup(folder), second);
+  assert.deepEqual(readdirSync(root), ['latest-release']);
+  prepare(first);
+  await assert.rejects(publish(first), /older/);
+  assert.deepEqual(await verifyBackup(folder), second);
+  writeFileSync(join(folder, 'source.tar.gz'), 'damaged');
+  await assert.rejects(verifyBackup(folder), /mismatch/);
+  await assert.rejects(publish(first), /mismatch/);
 });

@@ -1,7 +1,7 @@
 #!/bin/bash
 # Local candidate only. Run from the repo root against a fresh output path.
 set -euo pipefail
-out=${1:?Pass a new directory under .review}
+out=${1:?Pass a new directory under build/releases}
 case "$out" in /*) ;; *) out="$PWD/$out" ;; esac
 # Identify a clean revision or a separately prepared local source snapshot.
 # Never label uncommitted changes with the parent commit.
@@ -22,21 +22,21 @@ unset CITY_ASSET_HOST
 tools/cargo.sh build --release --locked --offline
 npm run city:ensure
 node --input-type=module -e 'import {checkPublic} from "./tools/web-deploy.ts"; checkPublic()'
-npm run city:verify -- .review/edinburgh
+npm run city:verify -- build/desktop/edinburgh
 for layer in horizon.bin streets.bin map.bin rails.bin kit.bin; do
-  test -s ".review/edinburgh/$layer" || { echo "Rebuild the full city pack with $layer" >&2; exit 1; }
+  test -s "build/desktop/edinburgh/$layer" || { echo "Rebuild the full city pack with $layer" >&2; exit 1; }
 done
-apps/desktop/target/release/edinmap .review/edinburgh --verify
+build/desktop/target/release/edinmap build/desktop/edinburgh --verify
 # Exclude local account names and extended attributes from archive headers.
 owner=(--uid 0 --gid 0 --uname root --gname wheel --no-xattrs --no-acls)
-tar -cf - "${owner[@]}" -C .review edinburgh | split -b 1900m -a 3 - "$out/edinburgh-v1.tar."
+tar -cf - "${owner[@]}" -C build/desktop edinburgh | split -b 1900m -a 3 - "$out/edinburgh-v1.tar."
 # Explicit manifest allowlist keeps cache files and unrelated local data out.
 node --input-type=module -e 'import {readFileSync} from "node:fs"; for(const file of Object.keys(JSON.parse(readFileSync("public/city/v1/manifest.json"))))console.log("v1/"+file)' > "$out/web-list"
 (cd public/city && tar -cf "$out/web-v1.tar" "${owner[@]}" -T "$out/web-list" credits.txt v1/{manifest,coverage,estates,sources}.json)
 tar -rf "$out/web-v1.tar" "${owner[@]}" -C public views/buildings.jpg views/slope.jpg views/terrain.jpg
 mv "$out/web-list" "$out/database-files.txt"
-cp .review/edinburgh/credits.txt "$out/"
-cp .review/edinburgh/city.json "$out/"
+cp build/desktop/edinburgh/credits.txt "$out/"
+cp build/desktop/edinburgh/city.json "$out/"
 (
  cd "$out"
  files=(*)

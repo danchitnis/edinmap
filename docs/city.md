@@ -173,7 +173,7 @@ npm run city:generate
 
 The command creates a virtual environment, installs pinned dependencies, downloads missing inputs, extracts OpenStreetMap features and builds all 15 survey tiles. It adds streets, roof details and landmarks, validates the geometry, then installs the files and updates the coverage report and checksums. Failed downloads or validation leave the existing map in place.
 
-Run `npm run city:generate -- --fresh` to download all inputs again. Without `--fresh`, the generator rebuilds from cached inputs in `.city-cache/`. Set `CITY_CACHE` to relocate the input cache and virtual environment, or `PYTHON` to select the interpreter when creating the environment.
+Run `npm run city:generate -- --fresh` to download all inputs again. Without `--fresh`, the generator rebuilds from inputs in `data/edinburgh/inputs/`. Set `CITY_CACHE` to relocate the input cache and virtual environment, or `PYTHON` to select the interpreter when creating the environment.
 
 Keep a copy of the raw inputs for repeatable builds. Council records can change and Geofabrik rotates dated extracts. If the Scottish extract in `cities/edinburgh/pipeline/fetch.py` expires, set `CITY_OSM_URL` to a replacement Scotland PBF URL and run with `--fresh`. For a new release, check landmark area IDs in `build.py`, review the coverage and checksum changes, and update the source credits.
 
@@ -184,10 +184,10 @@ Download `web-v1.tar` and `SHA256SUMS` from the matching GitHub Release into `do
 ```sh
 set -e
 (cd downloads && grep '  web-v1\.tar$' SHA256SUMS | shasum -a 256 -c -)
-mkdir -p .review
-mkdir .review/web-restore
-tar xf downloads/web-v1.tar -C .review/web-restore
-npm run city:download -- .review/web-restore/v1
+mkdir -p build/staging
+mkdir build/staging/web-restore
+tar xf downloads/web-v1.tar -C build/staging/web-restore
+npm run city:download -- build/staging/web-restore/v1
 npm run city:ensure
 ```
 
@@ -203,7 +203,7 @@ Only missing or mismatched files are requested. Each download must match the che
 
 ### Deploy the web app to Cloudflare
 
-From the repository root, run `npm run deploy:check` for a production build and a Cloudflare dry run. Inspect `.cloudflare/output/v1/workers/default/assets/` for the full file list. When ready, `npm run deploy` builds once, checks that build and passes it to [Cloudflare with `--prebuilt`](https://developers.cloudflare.com/cf/projects/#deploy-a-prebuilt-build). The default Worker serves static assets. The prerender Worker runs at build time.
+From the repository root, run `npm run deploy:check` for a production build and a Cloudflare dry run. Inspect `build/web/` for the complete static site. It matches the checked assets in `.cloudflare/output/v1/workers/default/assets/`. When ready, `npm run deploy` builds once, checks that build and passes it to [Cloudflare with `--prebuilt`](https://developers.cloudflare.com/cf/projects/#deploy-a-prebuilt-build). The default Worker serves static assets. The prerender Worker runs at build time.
 
 Git exclusions do not control deployment. Astro copies `public/` into the site. The [web checks](../tools/web-deploy.ts) run during Astro builds, including builds started by `cf deploy`. They allow the web city manifest and its verified data, credits, metadata, icons and view previews. The build adds the page, camera survey credits, hashed scripts, styles and fonts, and cache headers. Update the allowlist and tests when adding public files. Keep native packages, release archives, survey inputs and review files outside `public/`. Avoid running `cf deploy --prebuilt` by itself because that skips the build checks.
 
@@ -211,12 +211,12 @@ Use local deployment if Cloudflare must never read desktop source. A connected G
 
 ### Stage a comparison
 
-Run `npm run city:generate -- --pilot` to build the original city and refine 25 cells around [five fixed views](../cities/edinburgh/pipeline/pilots.json). It fetches only the pilot subset of LAZ files. Use `--stage` for a full rehearsal. Both commands keep the current release in place and print a unique folder under `.city-cache`. Set `CITY_PREVIEW` to the last component of that folder when testing. Example commands for a Unix shell follow.
+Run `npm run city:generate -- --pilot` to build the original city and refine 25 cells around [five fixed views](../cities/edinburgh/pipeline/pilots.json). It fetches only the pilot subset of LAZ files. Use `--stage` for a full rehearsal. Both commands keep the current release in place and print a unique folder under `build/staging/web`. Set `CITY_PREVIEW` to the last component of that folder when testing. Example commands for a Unix shell follow.
 
 ```sh
 PUBLIC_CITY_PILOT=1 CITY_PREVIEW=pilot-XXXXXX CITY_TRIALS=3 npm run test:e2e -- tests/pilot.spec.ts
 .city-cache/venv/bin/python cities/edinburgh/pipeline/test_reconstruction.py
-.city-cache/venv/bin/python cities/edinburgh/pipeline/compare.py public/city/v1 .city-cache/stage-XXXXXX/public/city/v1 --repeat .city-cache/stage-YYYYYY/public/city/v1
+.city-cache/venv/bin/python cities/edinburgh/pipeline/compare.py public/city/v1 build/staging/web/stage-XXXXXX/public/city/v1 --repeat build/staging/web/stage-YYYYYY/public/city/v1
 ```
 
 The comparison expects the same base inputs. It fails if any original walking field, parent building or custom mesh changes. The optional repeat checks every compressed file byte for byte. Keep the previous client and `public/city` together before installing a new build. The preview hash is enabled only in builds with `PUBLIC_CITY_PILOT=1`.

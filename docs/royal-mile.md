@@ -42,7 +42,7 @@ Across two rows with eight labelled openings, the manual model matched six with 
 ## Reproduce or extend the pilot
 
 1. Follow the [desktop setup](desktop.md). Full detailed builds include the pilot and [citywide detail](districts.md). Use `--no-districts` to isolate the pilot, `--no-mile` to omit both layers or `--base` to omit all extra façades.
-2. Keep original reference files in an ignored local cache. Use the exact reviewed JPEG bytes named by the survey under `.city-cache/mile/`. A thumbnail and the original may have different hashes. The geometry build reads the reviewed observations only. If the originals are available, `node tools/audit-inputs.ts --mile --castle-photo` checks all source hashes. The ordinary offline suite needs no photographs.
+2. Keep original reference files in an ignored local cache. Use the exact reviewed JPEG bytes named by the survey under `data/edinburgh/inputs/mile/`. A thumbnail and the original may have different hashes. The geometry build reads the reviewed observations only. If the originals are available, `node tools/audit-inputs.ts --mile --castle-photo` checks all source hashes. The ordinary offline suite needs no photographs.
 3. For an additional street, survey a separate route, choose representative street-facing photographs with documented permissions, and record only architectural observations. Check the direction of each footprint edge from its first point to its second. Validate an independent view when possible. Separate direct observations, uncertain features and estimates. Retain source notices and exclude image files from the release.
 4. Register affected cells, provide an accessible walking route and views, then compare a detailed and a base build. Check that ground openings stay clear, neighbourhood statistics are local and the web manifest is unchanged. Review the output before widening coverage.
 
@@ -50,9 +50,9 @@ Run these checks from the repository root after building the Rust viewer.
 
 ```sh
 node --test tests/contracts.test.ts tests/mile.test.ts tests/corridor.test.ts
-npm run city:verify -- .review/edinburgh
-apps/desktop/target/release/edinmap .review/edinburgh --walk-route cities/edinburgh/mile/route.json
-apps/desktop/target/release/edinmap .review/edinburgh --snapshot .review/lawnmarket.ppm Lawnmarket
+npm run city:verify
+build/desktop/target/release/edinmap build/desktop/edinburgh --walk-route cities/edinburgh/mile/route.json
+build/desktop/target/release/edinmap build/desktop/edinburgh --snapshot build/checks/lawnmarket.ppm Lawnmarket
 ```
 
 The walking replay runs the native collision and pace code continuously. A blocked leg stops the test. A pass does not guarantee that every side street, doorway or roof is accurate.

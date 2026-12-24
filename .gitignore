@@ -42,3 +42,7 @@ __pycache__/
 *.tile
 *.mesh
 *.dat
+
+# Local reconstruction inputs and recovery copies never ship with source.
+/data/
+/backups/

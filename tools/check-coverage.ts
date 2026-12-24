@@ -1,5 +1,6 @@
 // Measure the compiled public survey against the complete city grid.
 // Output is aggregate only. Camera proximity does not imply a façade match.
+import { desktopPack } from './paths.ts';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { gunzipSync } from 'node:zlib';
@@ -71,8 +72,7 @@ function summary(distances: number[]) {
     furthest: Math.ceil(distances.reduce((a, b) => Math.max(a, b), 0)),
   };
 }
-const packs = process.argv.slice(2).map(load);
-if (!packs.length) throw Error('Supply one or more full city package directories');
+const packs = (process.argv.length > 2 ? process.argv.slice(2) : [desktopPack]).map(load);
 for (let cell = 0; cell < city.grid.count; cell++) {
   const data = await decode(
     new Response(readFileSync(join('public', city.webPath, cell + '.bin'))),

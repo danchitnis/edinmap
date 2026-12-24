@@ -13,21 +13,21 @@ If you have already built the app, double-click **Edinmap.app** in the repositor
 ```sh
 set -e
 (cd downloads && grep '  edinburgh-v1\.tar\.' SHA256SUMS | shasum -a 256 -c -)
-mkdir -p .review
-test ! -e .review/edinburgh && test ! -L .review/edinburgh || { echo 'Existing pack found. Use a fresh checkout.' >&2; exit 1; }
-cat downloads/edinburgh-v1.tar.* | tar xf - -C .review
+mkdir -p build/desktop
+test ! -e build/desktop/edinburgh && test ! -L build/desktop/edinburgh || { echo 'Existing pack found. Use a fresh checkout.' >&2; exit 1; }
+cat downloads/edinburgh-v1.tar.* | tar xf - -C build/desktop
 tools/local-app.sh
-apps/desktop/target/release/edinmap .review/edinburgh --verify
+build/desktop/target/release/edinmap build/desktop/edinburgh --verify
 open Edinmap.app
 ```
 
-Run `tools/local-app.sh` again after native source changes. It builds and signs `build/Edinmap.app` locally, creates the root shortcut and links `build/edinburgh` to the installed pack in `.review/edinburgh`. These relative links let you move the checkout as a unit. The app and links are generated locally and excluded from Git. The ad hoc signature is only for local use.
+Run `tools/local-app.sh` again after native source changes. It builds and signs `build/desktop/Edinmap.app` locally and creates a relative shortcut at the repository root. The viewer finds `build/desktop/edinburgh` beside the app, so the pair can move together. Git ignores the app, city pack and shortcut. The ad hoc signature is only for local use.
 
 The Finder and Dock icon comes from [Edinmap.svg](../apps/desktop/Edinmap.svg). After an artwork change, the build uses AppKit and `iconutil` from the macOS developer tools to regenerate the icon before signing. Only the editable source and build scripts belong in Git.
 
-For individual Rust commands, use `tools/cargo.sh` from the repository root, for example `tools/cargo.sh test --release --locked --offline`. The build and offline CI use this same wrapper. It runs in `apps/desktop`, keeps compiled files in `apps/desktop/target/`, uses `.city-cache/cargo/` for dependencies and `.local-build/rust-tmp/` for temporary files, and prefers a local toolchain in `.city-cache/rustup/` when installed. All these directories are ignored by Git. Keep `apps/desktop/Cargo.lock` in source control.
+For individual Rust commands, use `tools/cargo.sh` from the repository root, for example `tools/cargo.sh test --release --locked --offline`. The build and offline CI use this same wrapper. It runs in `apps/desktop`, keeps compiled files in `build/desktop/target/`, uses `.city-cache/cargo/` for dependencies and `build/desktop/work/rust-tmp/` for temporary files, and prefers a local toolchain in `.city-cache/rustup/` when installed. All these directories are ignored by Git. Keep `apps/desktop/Cargo.lock` in source control.
 
-To try another pack without changing the shortcut, run `apps/desktop/target/release/edinmap /absolute/path/to/edinburgh`. A missing file, invalid checksum or incompatible pack requires a fresh extraction from the matching release. Keep the previous version intact until verification succeeds.
+To try another pack without changing the shortcut, run `build/desktop/target/release/edinmap /absolute/path/to/edinburgh`. A missing file, invalid checksum or incompatible pack requires a fresh extraction from the matching release. Keep the previous version intact until verification succeeds.
 
 ## Explore
 
@@ -64,17 +64,18 @@ Open the sliders at top right for graphics, walking speed, eye height and saved 
 ### Check visibility and performance offline
 
 ```sh
-viewer=apps/desktop/target/release/edinmap
-"$viewer" .review/edinburgh --check-map .review/map-check Holyrood
-"$viewer" .review/edinburgh --benchmark 60 20 high Holyrood
-"$viewer" .review/edinburgh --benchmark 30 20 low Holyrood
+mkdir -p build/checks
+viewer=build/desktop/target/release/edinmap
+"$viewer" build/desktop/edinburgh --check-map build/checks/map-check Holyrood
+"$viewer" build/desktop/edinburgh --benchmark 60 20 high Holyrood
+"$viewer" build/desktop/edinburgh --benchmark 30 20 low Holyrood
 npm run ci:offline -- browser tests/mile.spec.ts --headed
-"$viewer" .review/edinburgh --snapshot .review/rail.ppm "Gardens railway" 12
-"$viewer" .review/edinburgh --snapshot .review/castle.ppm Castle 12
-"$viewer" .review/edinburgh --snapshots .review/new-views 12
-"$viewer" .review/edinburgh --profile all 12
-"$viewer" .review/edinburgh --profile all 12 low
-"$viewer" .review/edinburgh --profile Castle 30
+"$viewer" build/desktop/edinburgh --snapshot build/checks/rail.ppm "Gardens railway" 12
+"$viewer" build/desktop/edinburgh --snapshot build/checks/castle.ppm Castle 12
+"$viewer" build/desktop/edinburgh --snapshots build/checks/new-views 12
+"$viewer" build/desktop/edinburgh --profile all 12
+"$viewer" build/desktop/edinburgh --profile all 12 low
+"$viewer" build/desktop/edinburgh --profile Castle 30
 ```
 
 The map check opens a native window, exercises pan, Home, terrain layers, measurement, search display and travel transitions, and captures twenty-one PPM files with the controls in a new directory. A saved walking view such as Holyrood adds three more captures showing the map, walking view and settings. It checks that looking around during flight preserves the travel heading, opens the walking camera, clicks the 2× lens and shutter, writes a clean PNG inside the check directory, and retakes and exits. It verifies that mouse and keyboard pans keep the camera level across tile loads. Compare `district.ppm`, `block.ppm` and `close.ppm` at 680, 280 and 100 m with a 230 m travel cutoff. Windows should be visible in all three views. Keep the window untouched during the check. Verify physical trackpad feel separately.
@@ -83,36 +84,36 @@ Each snapshot runs the scene through the same egui texture presentation as the w
 
 ## Build city data
 
-This section is for maintainers. Use the [web data setup](city.md#rebuild-the-assets) and matching fifteen Phase 5 ground TIFFs in `.city-cache/` or `CITY_CACHE`. Run from the source root. Output must be a fresh directory. For full packs, the navigation compiler reads the verified Scotland OSM extract from the same cache. It uses the pipeline Python environment under `.city-cache/venv` by default. Set `CITY_PYTHON` to override the interpreter.
+This section is for maintainers. Use the [web data setup](city.md#rebuild-the-assets) and matching fifteen Phase 5 ground TIFFs in `data/edinburgh/inputs/` or `CITY_CACHE`. Run from the source root. Output must be a fresh directory. For full packs, the navigation compiler reads the verified Scotland OSM extract from the same cache. It uses the pipeline Python environment under `.city-cache/venv` by default. Set `CITY_PYTHON` to override the interpreter.
 
 ```sh
 npm ci
 npm run city:ensure
-npm run city:pack -- .review/pilot --pilot --base
-npm run city:pack -- .review/base
+npm run city:pack -- build/staging/desktop/pilot --pilot --base
+npm run city:pack -- build/staging/desktop/base
 ```
 
-To build on a second machine without Python, first make a fresh local folder and run `node tools/navigation.ts .review/nav-input` on the machine with the verified inputs. Prepare the [street furniture extract](districts.md#rebuild-and-verify-offline) as well. Copy both with the build inputs and set `CITY_NAVIGATION=.review/nav-input` and `CITY_FURNITURE=.survey-input/furniture.json` during packing. Use matching source, data and tools on both machines. Compare the completed files with a clean build before installation.
+To build on a second machine without Python, first make a fresh local folder and run `node tools/navigation.ts data/edinburgh/prepared/navigation` on the machine with the verified inputs. Prepare the [street furniture extract](districts.md#rebuild-and-verify-offline) as well. Copy both with the build inputs and set `CITY_NAVIGATION=data/edinburgh/prepared/navigation` and `CITY_FURNITURE=data/edinburgh/prepared/furniture.json` during packing. Use matching source, data and tools on both machines. Compare the completed files with a clean build before installation.
 
 The four-cell `--pilot` omits the Royal Mile upgrades. Use the full export for corridor work. The default full build adds procedural relief on four selected buildings, the Royal Mile pilot and citywide architecture, trees and street furniture. Add `--no-districts` to retain just the earlier detailed pilot. The `--base` option omits all extra relief. The optional photo pass uses [Michael D Beckwith’s CC0 castle exterior](https://commons.wikimedia.org/wiki/File:Edinburgh_Castle_Exterior.jpg). Download the original once and keep it in the ignored input cache. The [recipe](../cities/edinburgh/castle-photo.json) records the file digest, annotated search regions, licence and source. The lockfile pins the decoder. No training, model weights or random seed are involved.
 
 ```sh
-curl -fL https://upload.wikimedia.org/wikipedia/commons/5/5b/Edinburgh_Castle_Exterior.jpg -o .city-cache/Edinburgh_Castle_Exterior.jpg
+curl -fL https://upload.wikimedia.org/wikipedia/commons/5/5b/Edinburgh_Castle_Exterior.jpg -o data/edinburgh/inputs/Edinburgh_Castle_Exterior.jpg
 node tools/audit-inputs.ts --castle-photo
-node tools/relief.ts .review/relief
-CITY_BASE_PACK=.review/base npm run city:pack -- .review/edinburgh --relief=.review/relief
-npm run city:verify -- .review/edinburgh
-node tools/check-heights.ts .review/edinburgh
-apps/desktop/target/release/edinmap .review/edinburgh --verify
-node tools/routes.ts .city-cache/replay.json
-apps/desktop/target/release/edinmap .review/edinburgh --replay .city-cache/replay.json
-apps/desktop/target/release/edinmap .review/edinburgh --benchmark 30 60
-apps/desktop/target/release/edinmap .review/edinburgh --benchmark 60 60
+node tools/relief.ts data/edinburgh/prepared/relief
+CITY_BASE_PACK=build/staging/desktop/base npm run city:pack -- --relief=data/edinburgh/prepared/relief
+npm run city:verify
+node tools/check-heights.ts build/desktop/edinburgh
+build/desktop/target/release/edinmap build/desktop/edinburgh --verify
+node tools/routes.ts
+build/desktop/target/release/edinmap build/desktop/edinburgh --replay build/checks/replay.json
+build/desktop/target/release/edinmap build/desktop/edinburgh --benchmark 30 60
+build/desktop/target/release/edinmap build/desktop/edinburgh --benchmark 60 60
 ```
 
-The audit requires the full cache of 383 raw inputs. It checks inventory counts, file sizes, hashes, source URLs, licence records and credit lines. The optional photo flag checks the extra original too. For a direct build, replace `--relief=.review/relief` with `--castle-photo`. The separate relief step saves the mesh, measured rows, recipe and tool digests. Inspect these before reusing the result. The packer checks the mesh against the measurements without reading any image. For repeatability, run the relief step again with a new folder and compare both mesh files.
+The audit requires the full cache of 383 raw inputs. It checks inventory counts, file sizes, hashes, source URLs, licence records and credit lines. The optional photo flag checks the extra original too. For a direct build, replace `--relief=data/edinburgh/prepared/relief` with `--castle-photo`. The separate relief step saves the mesh, measured rows, recipe and tool digests. Inspect these before reusing the result. The packer checks the mesh against the measurements without reading any image. For repeatability, run the relief step again with a new folder and compare both mesh files.
 
-Use the reuse option only for the same source revision and toolchain. For comparison, `CITY_BASE_PACK=.review/edinburgh npm run city:pack -- .review/plain --base` recompiles all affected cells without relief. Verify both packs using the commands above. Omit it for a full fresh build. The pass checks original tile hashes and rebuilds the six corridor cells, castle, special bridge cells and any cells invalidated by [district changes](districts.md#rebuild-and-verify-offline). Do a clean build if any inputs or code affecting other cells changed. It fits the two vertical edges of each of twelve openings in a single oblique view, then projects the horizontal estimates onto mapped wall segments of building 82599952. The storeys, recess depth, roof and masonry remain estimates. A [second, north-west view by Bill Henderson](https://commons.wikimedia.org/wiki/File:Edinburgh_Castle_from_Princes_Street_Gardens_-_geograph.org.uk_-_222009.jpg) supports the general roof and dormer arrangement. The prominent projecting central gable, lower defensive wall and chimneys remain simplified. The image was used only for visual comparison. Source pixels never become model textures. Review other providers individually for permitted processing, derivation, attribution and redistribution before adding a recipe. A public image URL alone does not establish those rights.
+Use the reuse option only for the same source revision and toolchain. For comparison, `CITY_BASE_PACK=build/desktop/edinburgh npm run city:pack -- build/staging/desktop/plain --base` recompiles all affected cells without relief. Verify both packs using the commands above. Omit it for a full fresh build. The pass checks original tile hashes and rebuilds the six corridor cells, castle, special bridge cells and any cells invalidated by [district changes](districts.md#rebuild-and-verify-offline). Do a clean build if any inputs or code affecting other cells changed. It fits the two vertical edges of each of twelve openings in a single oblique view, then projects the horizontal estimates onto mapped wall segments of building 82599952. The storeys, recess depth, roof and masonry remain estimates. A [second, north-west view by Bill Henderson](https://commons.wikimedia.org/wiki/File:Edinburgh_Castle_from_Princes_Street_Gardens_-_geograph.org.uk_-_222009.jpg) supports the general roof and dormer arrangement. The prominent projecting central gable, lower defensive wall and chimneys remain simplified. The image was used only for visual comparison. Source pixels never become model textures. Review other providers individually for permitted processing, derivation, attribution and redistribution before adding a recipe. A public image URL alone does not establish those rights.
 
 ## Data contract and release checks
 

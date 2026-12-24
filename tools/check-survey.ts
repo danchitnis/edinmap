@@ -1,3 +1,4 @@
+import { cityInputs } from './paths.ts';
 import { streetSources } from '#city/survey/streets.ts';
 import validation from '#city/survey/validation.json' with { type: 'json' };
 // Offline reproduction from locally cached, individually credited originals.
@@ -9,9 +10,7 @@ import { observations } from '#city/survey/index.ts';
 import { wallSample } from '../shared/photometry.ts';
 const measure = process.argv.includes('--measure');
 function checkedBytes(item: { id: number; sha256: string }) {
-  const bytes = readFileSync(
-    join(process.env.CITY_CACHE ?? '.city-cache', 'frontages', item.id + '.jpg'),
-  );
+  const bytes = readFileSync(join(cityInputs, 'frontages', item.id + '.jpg'));
   if (createHash('sha256').update(bytes).digest('hex') !== item.sha256)
     throw Error('Changed source ' + item.id);
   return bytes;

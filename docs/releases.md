@@ -4,15 +4,15 @@ Each GitHub Release pairs an existing Git tag with the web database and one comp
 
 ## Prepare locally
 
-Use a full clone on macOS with a clean working tree on `main`. Install Node 24 or 26 and the dependencies with `npm ci`. Have the [web data and previews](city.md#rebuild-the-assets), [full desktop pack](desktop.md) in `.review/edinburgh` and the repo-local Cargo dependency cache ready. Run `tools/cargo.sh build --locked --release` once if the cache needs populating. Packaging builds the verifier offline and checks the existing city data. Rebuild changed data before packaging.
+Use a full clone on macOS with a clean working tree on `main`. Install Node 24 or 26 and the dependencies with `npm ci`. Have the [web data and previews](city.md#rebuild-the-assets), [full desktop pack](desktop.md) in `build/desktop/edinburgh` and the repo-local Cargo dependency cache ready. Run `tools/cargo.sh build --locked --release` once if the cache needs populating. Packaging builds the verifier offline and checks the existing city data. Rebuild changed data before packaging.
 
 ```sh
 npm run release:prepare
 ```
 
-With no stable local tags the first version comes from `package.json`, currently `v0.1.0`. After that the default is one patch above the highest local `vX.Y.Z` tag. The command works offline, so make sure your local tags are current. Other choices include `npm run release:prepare -- minor`, `-- major` or an explicit unused tag such as `npm run release:prepare -- v1.0.0`. Version selection leaves the npm and Rust package files alone. The `v1` in the archive names describes the data layout independently of the app tag.
+With no stable local tags or local release backup the first version comes from `package.json`, currently `v0.1.0`. After that the default is one patch above the highest version found in local `vX.Y.Z` tags and the latest backup. The command works offline, so make sure your local tags are current. Other choices include `npm run release:prepare -- minor`, `-- major` or an explicit unused tag such as `npm run release:prepare -- v1.0.0`. Version selection leaves the npm and Rust package files alone. The `v1` in the archive names describes the data layout independently of the app tag.
 
-Preparation checks the Git index and history, web manifest, previews, native index and geometry. It writes to `.review/releases/<tag>.partial`, verifies checksums, then renames the directory to `.review/releases/<tag>`. An existing directory is never overwritten. If preparation failed, inspect the partial output and move it aside before retrying.
+Preparation checks the Git index and history, web manifest, previews, native index and geometry. It writes to `build/releases/<tag>.partial`, verifies checksums, then renames the directory to `build/releases/<tag>`. An existing directory is never overwritten. If preparation failed, inspect the partial output and move it aside before retrying.
 
 Use the exact version printed by preparation in place of `v0.1.0` throughout this example.
 
@@ -31,6 +31,31 @@ This local check verifies the commit and tag recorded in `source.txt`, filenames
 | `source.txt`, `sizes.txt`, `SHA256SUMS` | Source identity, sizes and checksums |
 
 Check the credits, redistribution terms and [desktop installation](desktop.md#install-from-matching-source-and-data) before publication. The release excludes raw survey inputs, credentials, local caches and compiled viewer executables.
+
+## Publish locally and keep one backup
+
+When a verified candidate is ready to keep, run the following from the same clean commit. This works offline, creates no Git tag and makes no remote changes.
+
+```sh
+npm run release:local -- v0.1.0
+npm run release:verify -- latest
+```
+
+Open **`backups/latest-release/`** in Finder. Git ignores this visible directory. It contains three items.
+
+| Item | Contents |
+| --- | --- |
+| `release.json` | Version, exact source commit, SHA-256 hashes of the source archive and asset checksum list |
+| `source.tar.gz` | A Git archive of that commit, without local changes or Git history |
+| `assets/` | The complete verified release directory moved from `build/releases/<tag>/`, including both city packages and credits |
+
+The first publication creates the backup. Preparing, verifying or drafting another version leaves it in place. Successful publication replaces it after verification and removes the older snapshot. Keep your own files outside this managed folder. Run `npm run release:verify -- latest` even while working on a different or modified checkout.
+
+To recover locally, unpack `source.tar.gz` into a separate directory and follow the [web](city.md#restore-a-published-release) and [desktop](desktop.md#install-from-matching-source-and-data) instructions using the files in `assets/`. Keep an off-device copy for protection against disk failure.
+
+Local publication is optional for GitHub. If you already published locally, the following steps use the backed-up assets for that version at the matching commit. Otherwise `npm run release:publish` saves the same backup when publication succeeds. Publishing in GitHub's browser interface does not run local scripts. In that case, run `release:local` yourself.
+
+If publication is interrupted, check that no other release command is running. Preserve any `latest-release.next` or `latest-release.previous` directories alongside the backup until you have checked their contents. The script stops when it finds either directory. If GitHub already published the release and the candidate is still in `build/releases/`, use `release:local` at the same commit after resolving any interrupted directories.
 
 ## Tag and push manually
 

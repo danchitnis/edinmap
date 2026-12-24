@@ -1,3 +1,4 @@
+import { cityInputs } from '../../tools/paths.ts';
 import { openSync, readSync, closeSync } from 'node:fs';
 import { join } from 'node:path';
 import { roots, urlFor } from '#city/grid.ts';
@@ -6,10 +7,10 @@ import { imageryUrl } from '../../apps/web/map/imagery.ts';
 const files = new Map(
   [...roots('dtm'), ...roots('dsm')].map((p) => {
     const url = urlFor(p);
-    return [url, join(process.env.CITY_CACHE || '.city-cache', url.split('/').at(-1)!)];
+    return [url, join(cityInputs, url.split('/').at(-1)!)];
   }),
 );
-files.set(imageryUrl, '.city-cache/offline/TCI.tif');
+files.set(imageryUrl, 'build/checks/offline/TCI.tif');
 
 export function rangeResponse(url: string, range: string) {
   const file = files.get(url);

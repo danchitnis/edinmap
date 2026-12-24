@@ -19,7 +19,7 @@ Use **Settings → Jump to a view** and select a district. Each view starts on f
 The 31 [camera positions](../cities/edinburgh/district-views.json) are repeatable. Search by district or street name on the map to explore around each one. For a reproducible screenshot run the following command with the matching package installed.
 
 ```sh
-apps/desktop/target/release/edinmap .review/edinburgh --snapshot .review/marchmont.ppm Marchmont 12
+build/desktop/target/release/edinmap build/desktop/edinburgh --snapshot build/checks/marchmont.ppm Marchmont 12
 ```
 
 ### Photo survey and image credits
@@ -47,7 +47,7 @@ The survey contains 2,036 street photographs, six additional Royal Mile referenc
 3. Annotate an unobstructed patch in thousandths of the original image, measured from the top left. The [sampler](../shared/photometry.ts) takes a channel median in a small square and limits lighting variation against a material prior. Mapped paint remains authoritative. The geometry generator can apply iron guards, projected bays, shopfronts and balconies subject to space, wall orientation and clearance.
 4. For the general neighbourhood model, use only original observations as [local evidence](../cities/edinburgh/survey/index.ts). A compatible single subject may tint its own family within 95 m. To change family, at least two distinct, compatible examples must agree, with a leading score at least 25% above the next family and the strongest contributor within 155 m. The outer cutoff is 260 m. Duplicate views cannot supply both votes. Local estimates never become new samples. Mapped and procedural appearance remains available outside supported streets.
 
-The compiler computes the source and housing matches in memory and exports only a per-cell digest of those assignments. Verification recomputes the matches and checks the digest. The source repository retains the build annotations, including precise locations. This privacy change concerns the survey interfaces and compiled data. Counts are by footprint part and exclude the separate Royal Mile inventory. The `colours` breakdown tracks the winning tint independently. A photo may influence style even when the tint comes from a map. Credits include unused records for traceability. To extend the survey, verify the licence and hash first. Put the exact original at `.city-cache/frontages/<id>.jpg`, add the annotation, then run the following commands.
+The compiler computes the source and housing matches in memory and exports only a per-cell digest of those assignments. Verification recomputes the matches and checks the digest. The source repository retains the build annotations, including precise locations. This privacy change concerns the survey interfaces and compiled data. Counts are by footprint part and exclude the separate Royal Mile inventory. The `colours` breakdown tracks the winning tint independently. A photo may influence style even when the tint comes from a map. Credits include unused records for traceability. To extend the survey, verify the licence and hash first. Put the exact original at `data/edinburgh/inputs/frontages/<id>.jpg`, add the annotation, then run the following commands.
 
 ```sh
 node tools/check-survey.ts --measure
@@ -108,7 +108,7 @@ The fifth pass also samples the West End, Moray Place, Ainslie Place, Stockbridg
 
 The sixth pass follows the main residential corridors out to Kirkliston, Ratho, West Clifton, the Pentlands, Bonnyrigg, Dalkeith and Musselburgh. The 11 new saved walks are **Edinburgh Airport**, **Kirkliston**, **Ratho**, **Clermiston**, **Baberton**, **Bonnyrigg**, **Dalkeith**, **Stoneyhill**, **The Jewel**, **Pilton** and **Inveresk**. The survey also covers the Forth islands, Cramond, the north coast, the Gyle and the eastern bypass.
 
-Run `node tools/check-coverage.ts .review/edinburgh` to audit the installed pack, or pass multiple directories to compare them. The checker validates the survey hash, reads all 960 tiles and measures straight-line grid distances to the closest credited camera. It reports cell centres separately for the whole grid, cells with streets or buildings, and cells with buildings. It also checks the mean outer-ring vertex position of each building part. The results show the distribution of references. Only the smaller matching radii above control where material, roof and streetscape observations apply.
+Run `node tools/check-coverage.ts build/desktop/edinburgh` to audit the installed pack, or pass multiple directories to compare them. The checker validates the survey hash, reads all 960 tiles and measures straight-line grid distances to the closest credited camera. It reports cell centres separately for the whole grid, cells with streets or buildings, and cells with buildings. It also checks the mean outer-ring vertex position of each building part. The results show the distribution of references. Only the smaller matching radii above control where material, roof and streetscape observations apply.
 
 All 707 building-containing cell centres are within 899 m of a camera in this pass. Of 177,924 building parts, 164,025 are within 500 m and 177,861 within 1 km. The furthest is about 1,067 m away. Five of the 804 cells with streets or buildings have centres further than 1 km from a camera. Most of the other 156 cells are over water or open ground.
 
@@ -122,7 +122,7 @@ Of 133 new housing photographs, 94 contributed local estimates to 2,424 compatib
 
 The seventh pass adds 986 credited photographs. It prioritises gaps in built-up areas inside the A720. The [audit boundary](../cities/edinburgh/survey/bypass.json) follows the city-facing carriageway between Gogar and Old Craighall, joins the arms at Sheriffhall and extends the ends north into the Forth. This is a survey area. The city package still covers all 960 cells, including the outlying towns.
 
-Rebuild the boundary from the pinned OpenStreetMap snapshot with `.city-cache/venv/bin/python cities/edinburgh/pipeline/bypass.py`. Run `node tools/check-coverage.ts .review/edinburgh` to reproduce the aggregate figures. The `bypass` section counts distinct positions inside the boundary, then measures distances from the 149,594 building parts inside it to the closest recorded camera anywhere in the package. This avoids a discontinuity along the road.
+Rebuild the boundary from the pinned OpenStreetMap snapshot with `.city-cache/venv/bin/python cities/edinburgh/pipeline/bypass.py`. Run `node tools/check-coverage.ts build/desktop/edinburgh` to reproduce the aggregate figures. The `bypass` section counts distinct positions inside the boundary, then measures distances from the 149,594 building parts inside it to the closest recorded camera anywhere in the package. This avoids a discontinuity along the road.
 
 | Survey measure | Previous | Seventh pass |
 | --- | ---: | ---: |
@@ -160,16 +160,16 @@ After [desktop setup](desktop.md#build-city-data), use matching prepared inputs 
 
 ```sh
 set -e
-mkdir -p .survey-input
-.city-cache/venv/bin/python cities/edinburgh/pipeline/furniture.py > .survey-input/furniture.json
-node tools/navigation.ts .survey-input/navigation
-export CITY_NAVIGATION=.survey-input/navigation
-export CITY_FURNITURE=.survey-input/furniture.json
-node tools/pack.ts .review/clean --relief=.review/relief
-node tools/verify.ts .review/clean
-CITY_BASE_PACK=.review/clean node tools/pack.ts .review/incremental --relief=.review/relief
-diff -qr .review/clean .review/incremental
-CITY_PACK=.review/clean npm run ci:offline
+mkdir -p data/edinburgh/prepared
+.city-cache/venv/bin/python cities/edinburgh/pipeline/furniture.py > data/edinburgh/prepared/furniture.json
+node tools/navigation.ts data/edinburgh/prepared/navigation
+export CITY_NAVIGATION=data/edinburgh/prepared/navigation
+export CITY_FURNITURE=data/edinburgh/prepared/furniture.json
+node tools/pack.ts build/staging/desktop/clean --relief=data/edinburgh/prepared/relief
+node tools/verify.ts build/staging/desktop/clean
+CITY_BASE_PACK=build/staging/desktop/clean node tools/pack.ts build/staging/desktop/incremental --relief=data/edinburgh/prepared/relief
+diff -qr build/staging/desktop/clean build/staging/desktop/incremental
+CITY_PACK=build/staging/desktop/clean npm run ci:offline
 ```
 
 Use fresh output paths. The packer works in batches of 64 cells per survey raster. It checks each reused tile hash, rebuilds the corridor, castle and special bridges, and compares a digest of each cell’s fixture records. Changes to the district generator or model library invalidate every district tile. A new web manifest, including changes to mapped neighbours, requires a clean export. Use a clean build after changing other dependencies or inputs. Use `--no-districts` for a Royal Mile comparison with the same underlying city.

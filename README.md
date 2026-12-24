@@ -6,6 +6,18 @@ The [native desktop viewer](docs/desktop.md) runs offline on macOS with extra de
 
 For source checkouts, restore the [web data](docs/city.md#restore-a-published-release) or the [offline city pack](docs/desktop.md#install-from-matching-source-and-data) from the matching GitHub Release. Maintainers can [prepare, verify, upload and publish a release](docs/releases.md) using separate commands.
 
+## Build folders
+
+| Command | Local output |
+| --- | --- |
+| `npm run build:web` or `npm run build` | Verified static site in `build/web/` |
+| `npm run build:desktop` | Signed Mac app in `build/desktop/Edinmap.app` and a root shortcut |
+| `npm run city:pack` | New offline city pack in `build/desktop/edinburgh/` |
+| `npm run release:prepare` | Verified archives in `build/releases/<tag>/` |
+| `npm run release:local -- <tag>` | [Latest published source and data](docs/releases.md#publish-locally-and-keep-one-backup) in `backups/latest-release/` |
+
+Keep the installed city and prepared releases when cleaning builds. The desktop build uses the installed city and leaves it in place. See the [folder guide](docs/folders.md) for source data, caches, upgrades and cleanup.
+
 ## Move around
 
 - Find a street or place with the magnifying glass next to the title. Choose a result or press Enter. Click the map to centre the ring on the ground.
@@ -91,7 +103,7 @@ With Node 24 or 26 and npm, run `npm ci`. Git excludes compiled city files and J
 Run `npm run dev` and open the URL Astro prints. See the [rebuild guide](docs/city.md#rebuild-the-assets) for source refreshes and asset setup.
 
 - `npm run ci:offline -- fixtures` runs local web and Rust checks on macOS after installing dependencies, including Cargo dependencies, rustfmt and Clippy. It needs no city files.
-- `npm run ci:offline` adds reconstruction, local survey, browser and [desktop pack checks](docs/desktop.md). Prepare the matching web files, Python environment, all 383 cached source files including the local LiDAR survey, Chrome and the desktop pack first. Set `CITY_PACK` to override `.review/edinburgh`.
+- `npm run ci:offline` adds reconstruction, local survey, browser and [desktop pack checks](docs/desktop.md). Prepare the matching web files, Python environment, all 383 cached source files including the local LiDAR survey, Chrome and the desktop pack first. Set `CITY_PACK` to override `build/desktop/edinburgh`.
 - `npm run ci:offline -- browser tests/map.spec.ts` runs selected Chrome checks. Offline CI permits loopback and blocks external connections. Browser tests use local LiDAR, synthetic street and RGB responses and the release cells. Live source checks are separate.
 - `npm run check` checks types, lints, tests and builds the site.
 - `npm run test:survey` checks live LiDAR readings.

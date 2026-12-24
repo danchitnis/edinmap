@@ -1,6 +1,7 @@
+import { cityInputs, checkDir } from './paths.ts';
 // Export web surface samples for replay in the native pack. Run after setup.
 import assert from 'node:assert/strict';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { gunzipSync } from 'node:zlib';
 import { fromFile } from 'geotiff';
@@ -78,9 +79,7 @@ for (const [id, cell] of cells) {
 }
 // Sample the local half-metre survey at Bell's Brae, using the same fitted
 // corrections and interpolation as the walking surface.
-const file = await fromFile(
-  join(process.env.CITY_CACHE || '.city-cache', 'NT27SW_50CM_DTM_PHASE5.tif'),
-);
+const file = await fromFile(join(cityInputs, 'NT27SW_50CM_DTM_PHASE5.tif'));
 const raster = await file.getImage();
 const x0 = 1695.83,
   z0 = -1436.63;
@@ -127,6 +126,7 @@ for (let i = -6; i <= 6; i++) {
   }
 }
 assert.ok(checks.filter((c) => c.step).length >= 10);
-const fileName = process.argv[2] ?? '.review/routes.json';
+if (!process.argv[2]) mkdirSync(checkDir, { recursive: true });
+const fileName = process.argv[2] ?? join(checkDir, 'replay.json');
 writeFileSync(fileName, JSON.stringify(checks));
 console.log('Web surface samples', checks.length);

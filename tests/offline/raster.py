@@ -4,7 +4,7 @@ import numpy as np
 import rasterio
 from rasterio.transform import from_origin
 
-target = Path(".city-cache/offline/TCI.tif")
+target = Path("build/checks/offline/TCI.tif")
 target.parent.mkdir(parents=True, exist_ok=True)
 with rasterio.open(
     target, "w", driver="GTiff", width=10980, height=10980,

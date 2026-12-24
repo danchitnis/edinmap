@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { readFileSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { test, type TestContext } from 'node:test';
-import { checkAssets } from '../tools/web-deploy.ts';
+import { checkAssets, exportSite } from '../tools/web-deploy.ts';
 
 function fixture(t: TestContext) {
   const root = mkdtempSync('.web-test-');
@@ -28,7 +28,7 @@ function fixture(t: TestContext) {
     write(name);
   write('city/v1/0.bin', 'web');
   const manifest = { '0.bin': createHash('sha256').update('web').digest('hex') };
-  return { root, write, check: (built = false) => checkAssets(root, built, manifest) };
+  return { root, write, manifest, check: (built = false) => checkAssets(root, built, manifest) };
 }
 
 await test('public cannot smuggle desktop packs, raw photos or generated-looking scripts into the build', (t) => {
@@ -68,4 +68,24 @@ await test('Worker accepts web tiles and generated assets and rejects stale or e
   rmSync(join(root, '_astro/desktop.12345678.tile'));
   write('city/v1/0.bin', 'desktop');
   assert.throws(() => check(true), /checksum mismatch/);
+});
+
+await test('a web export leaves sibling city packs and releases intact on success and failure', (t) => {
+  const { root, write, manifest } = fixture(t);
+  const build = mkdtempSync('.web-test-');
+  t.after(() => rmSync(build, { recursive: true, force: true }));
+  const destination = join(build, 'web');
+  const others = ['desktop/edinburgh/city.json', 'releases/v0.1.0/source.txt'];
+  for (const name of others) {
+    mkdirSync(dirname(join(build, name)), { recursive: true });
+    writeFileSync(join(build, name), 'retain');
+  }
+  write('index.html', 'first');
+  write('photo-survey.json', '{}');
+  exportSite(root, destination, manifest);
+  write('index.html', 'second');
+  write('unknown.bin', 'extra');
+  assert.throws(() => exportSite(root, destination, manifest), /Unexpected web asset/);
+  assert.equal(readFileSync(join(destination, 'index.html'), 'utf8'), 'first');
+  for (const name of others) assert.equal(readFileSync(join(build, name), 'utf8'), 'retain');
 });

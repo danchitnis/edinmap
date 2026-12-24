@@ -1,3 +1,4 @@
+import { cityInputs, desktopPack } from './paths.ts';
 // Compare a 3 × 3 set of sample centres per cell, including both sides
 // of each shared edge, against the local web survey and its grade overrides.
 import { readFileSync } from 'node:fs';
@@ -11,16 +12,14 @@ import { castleCell, prepareCastle, type Castle } from '#city/castle.ts';
 import { localDecks, prepareDecks, deanCell, type DeanData } from '#city/dean.ts';
 import { fittedHeight } from '#city/grades.ts';
 import { tiles } from '#city/grid.ts';
-const folder = process.argv[2] ?? '.review/edinburgh';
+const folder = process.argv[2] ?? desktopPack;
 const width = span * 2;
 const web = (name: string) => readFileSync(join('public', city.webPath, name));
 const read = <T>(name: string) => JSON.parse(gunzipSync(web(name)).toString()) as T;
 let samples = 0,
   voids = 0;
 for (const [area, name] of tiles.entries()) {
-  const tif = await fromFile(
-    join(process.env.CITY_CACHE ?? '.city-cache', name + '_50CM_DTM_PHASE5.tif'),
-  );
+  const tif = await fromFile(join(cityInputs, name + '_50CM_DTM_PHASE5.tif'));
   const image = await tif.getImage();
   const heights = await image.readRasters({ interleave: true });
   const step = image.getWidth() / width;

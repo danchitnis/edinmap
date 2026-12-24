@@ -1,3 +1,4 @@
+import { cityInputs } from './paths.ts';
 import { createReadStream, readFileSync, statSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { join, basename } from 'node:path';
@@ -6,7 +7,7 @@ import catalog from '#city/sources.json' with { type: 'json' };
 import { city } from '#city/index.ts';
 import survey from '#city/mile/survey.json' with { type: 'json' };
 import recipe from '#city/castle-photo.json' with { type: 'json' };
-const cache = process.env.CITY_CACHE || '.city-cache';
+const cache = cityInputs;
 const root = join('public', city.webPath);
 const { files } = JSON.parse(readFileSync(join(root, 'sources.json'), 'utf8')) as {
   files: Record<string, { url: string; license: string; bytes: number; sha256: string }>;

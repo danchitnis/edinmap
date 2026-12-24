@@ -1,8 +1,9 @@
+import { cityPython } from './paths.ts';
 // Offline overview and street-level railway geometry. The map is independent
 // of the 3D tile streamer so jumping across the city never waits on terrain.
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gunzipSync, gzipSync } from 'node:zlib';
@@ -128,9 +129,7 @@ function inputHashes() {
   };
 }
 function extract() {
-  const python =
-    process.env.CITY_PYTHON ?? join(process.env.CITY_CACHE ?? '.city-cache', 'venv/bin/python');
-  return execFileSync(python, [navigationScript], { maxBuffer: 64 << 20 });
+  return execFileSync(cityPython, [navigationScript], { maxBuffer: 64 << 20 });
 }
 export function navigationSource() {
   const folder = process.env.CITY_NAVIGATION;
@@ -159,6 +158,7 @@ if (import.meta.main) {
   const folder = process.argv[2];
   if (!folder) throw Error('Pass an empty folder for prepared navigation inputs');
   const data = extract();
+  mkdirSync(folder, { recursive: true });
   writeFileSync(join(folder, 'roads.json'), data, { flag: 'wx' });
   writeFileSync(
     join(folder, 'inputs.json'),

@@ -1,3 +1,4 @@
+import { cityInputs } from './paths.ts';
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { join } from 'node:path';
@@ -22,7 +23,7 @@ for (const r of refs) {
     !r.page.startsWith('https://commons.wikimedia.org/wiki/File:')
   )
     throw Error('Invalid independent reference');
-  const bytes = readFileSync(join(process.env.CITY_CACHE || '.city-cache', 'mile', r.file));
+  const bytes = readFileSync(join(cityInputs, 'mile', r.file));
   if (createHash('sha256').update(bytes).digest('hex') !== r.sha256)
     throw Error('Changed reference');
   const img = await loadImage(bytes);

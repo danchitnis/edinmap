@@ -1,3 +1,4 @@
+import { desktopPack } from './paths.ts';
 import { squareObstacles } from '#city/survey/square.ts';
 import { basin } from '#city/survey/gardens.ts';
 import { royalSites } from '#city/survey/studySites.ts';
@@ -32,7 +33,7 @@ import views from '#city/views.json' with { type: 'json' };
 import { enhancements } from '#city/facades.ts';
 import { crossings, regent } from '#city/oldTown.ts';
 
-const folder = process.argv[2] ?? '.review/edinburgh';
+const folder = process.argv[2] ?? desktopPack;
 const web = (name: string) => readFileSync(join('public', city.webPath, name));
 const pack = (name: string) => {
   const path = join(folder, name);

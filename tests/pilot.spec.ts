@@ -1,10 +1,11 @@
 import { newPage, test, expect } from './offline/browser.ts';
 import { readFileSync, existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { webStage } from '../tools/paths.ts';
 import pilots from '../cities/edinburgh/pipeline/pilots.json' with { type: 'json' };
 
 // Preview staged cells without replacing the release or exposing raw data to the page.
-const root = resolve('.city-cache');
+const root = resolve(webStage);
 const stage =
   process.env['CITY_PREVIEW'] || (process.env.EDINMAP_OFFLINE === '1' ? 'release' : 'pilot');
 const staged =

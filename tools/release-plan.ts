@@ -56,7 +56,10 @@ const required = [
 ];
 export async function inspect(dir: string, commit: string, tag: string): Promise<Asset[]> {
   if (!lstatSync(dir).isDirectory()) throw Error('Expected a release directory.');
-  const names = readdirSync(dir).sort();
+  // Finder may write metadata when the maintainer inspects a release.
+  const names = readdirSync(dir)
+    .filter((name) => name !== '.DS_Store' || !lstatSync(join(dir, name)).isFile())
+    .sort();
   const parts = names.filter((name) => /^edinburgh-v1\.tar\.[a-z]{3}$/.test(name));
   if (
     !parts.length ||

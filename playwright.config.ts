@@ -3,6 +3,7 @@ import { defineConfig } from '@playwright/test';
 export default defineConfig({
   testDir: './tests',
   testMatch: '*.spec.ts',
+  outputDir: 'build/checks/browser',
   workers: 1,
   timeout: 90000,
   expect: { timeout: 25000 },

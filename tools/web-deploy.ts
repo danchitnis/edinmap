@@ -1,6 +1,18 @@
 import { createHash } from 'node:crypto';
-import { lstatSync, readFileSync, readdirSync } from 'node:fs';
-import { join } from 'node:path';
+import {
+  constants,
+  cpSync,
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  renameSync,
+  rmSync,
+} from 'node:fs';
+import { dirname, join } from 'node:path';
+import { webBuild } from './paths.ts';
 import { city } from '../cities/edinburgh/index.ts';
 import { validateWebManifest } from '../cities/edinburgh/pipeline/manifest.ts';
 
@@ -15,8 +27,8 @@ const webFiles = [
   ...['manifest', 'sources', 'coverage', 'estates'].map((name) => prefix + name + '.json'),
 ];
 
-function webManifest() {
-  const raw: unknown = JSON.parse(readFileSync(join('public', prefix, 'manifest.json'), 'utf8'));
+function webManifest(root = 'public') {
+  const raw: unknown = JSON.parse(readFileSync(join(root, prefix, 'manifest.json'), 'utf8'));
   return validateWebManifest(raw);
 }
 
@@ -55,6 +67,35 @@ export function checkPublic() {
   checkAssets('public', false);
 }
 
+// Keep a standalone static site beside the desktop build. Cloudflare owns
+// its separate Worker output and can clear that directory on the next run.
+export function exportSite(source: string, destination: string, manifest = webManifest()) {
+  const parent = dirname(destination);
+  mkdirSync(parent, { recursive: true });
+  const stage = mkdtempSync(join(parent, '.web-stage-'));
+  const next = join(stage, 'site'),
+    previous = join(stage, 'previous');
+  try {
+    cpSync(source, next, { recursive: true, mode: constants.COPYFILE_FICLONE });
+    checkAssets(next, true, manifest);
+    if (existsSync(destination)) {
+      // Refuse to remove an unrelated directory or a symlink.
+      if (!lstatSync(destination).isDirectory())
+        throw Error('Unexpected existing web output: ' + destination);
+      checkAssets(destination, true, webManifest(destination));
+      renameSync(destination, previous);
+    }
+    try {
+      renameSync(next, destination);
+    } catch (error) {
+      if (existsSync(previous)) renameSync(previous, destination);
+      throw error;
+    }
+    rmSync(previous, { recursive: true, force: true });
+  } finally {
+    if (!existsSync(previous)) rmSync(stage, { recursive: true, force: true });
+  }
+}
 export function checkWorker() {
   const worker = '.cloudflare/output/v1/workers/default';
   // This app is prerendered. A server bundle needs a separate review before shipping.
@@ -65,5 +106,6 @@ export function checkWorker() {
   )
     throw Error('Unexpected Cloudflare Worker output');
   const { total, bytes } = checkAssets(join(worker, 'assets'), true);
-  console.log('Checked web assets:', total, 'files,', bytes, 'bytes');
+  exportSite(join(worker, 'assets'), webBuild);
+  console.log('Checked web assets:', total, 'files,', bytes, 'bytes in', webBuild);
 }

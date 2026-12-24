@@ -10,7 +10,7 @@ from pathlib import Path
 import requests
 from pyproj import Transformer
 
-cache = Path(os.environ.get("CITY_CACHE", ".city-cache"))
+cache = Path(os.environ.get("CITY_CACHE") or "data/edinburgh/inputs")
 tiles = [
     f"NT{x}{y}{side}"
     for y, half in [(7, "N"), (7, "S"), (6, "N")]

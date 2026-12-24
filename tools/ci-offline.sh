@@ -10,7 +10,7 @@ shift
 unset CITY_ASSET_HOST
 export ASTRO_TELEMETRY_DISABLED=1 WRANGLER_SEND_METRICS=false
 export npm_config_offline=true CARGO_NET_OFFLINE=true EDINMAP_OFFLINE=1 PUBLIC_CITY_PILOT=1
-python="${CITY_CACHE:-.city-cache}/venv/bin/python"
+python="${CITY_PYTHON:-${CITY_CACHE:-.city-cache}/venv/bin/python}"
 case ${1:-full} in
   browser)
     shift
@@ -35,13 +35,13 @@ npm test
 node --test tests/survey.live.ts
 node cities/edinburgh/pipeline/check.ts
 tools/cargo.sh build --release --locked --offline
-pack=${CITY_PACK:-.review/edinburgh}
+pack=${CITY_PACK:-build/desktop/edinburgh}
 node tools/audit-inputs.ts
 npm run city:verify -- "$pack"
-node tools/routes.ts .city-cache/replay.json
-apps/desktop/target/release/edinmap "$pack" --replay .city-cache/replay.json
-apps/desktop/target/release/edinmap "$pack" --verify
-apps/desktop/target/release/edinmap "$pack" --walk-route cities/edinburgh/mile/route.json
+node tools/routes.ts
+build/desktop/target/release/edinmap "$pack" --replay build/checks/replay.json
+build/desktop/target/release/edinmap "$pack" --verify
+build/desktop/target/release/edinmap "$pack" --walk-route cities/edinburgh/mile/route.json
 node tools/check-districts.ts "$pack"
 node tools/check-heights.ts "$pack"
 "$python" tests/offline/raster.py

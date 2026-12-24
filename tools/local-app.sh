@@ -2,7 +2,7 @@
 # Package the native macOS viewer and create a Finder shortcut at the repo root.
 set -eu
 cd "$(dirname "$0")/.."
-test -f .review/edinburgh/city.json || { echo 'Extract the data into .review/edinburgh first.' >&2; exit 1; }
+test -f build/desktop/edinburgh/city.json || { echo 'Extract the data into build/desktop/edinburgh first.' >&2; exit 1; }
 
 # Never overwrite an existing app, data directory or unrelated shortcut.
 ensure_link() {
@@ -17,23 +17,21 @@ ensure_link() {
 }
 
 tools/cargo.sh build --locked --release
-app=build/Edinmap.app
+app=build/desktop/Edinmap.app
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
-# The viewer looks for its city pack next to the resolved bundle.
-ensure_link ../.review/edinburgh build/edinburgh
 
 # Keep generated icon sizes and Swift's module cache inside the checkout.
 icon="$app/Contents/Resources/Edinmap.icns"
 if [ ! -s "$icon" ] || [ apps/desktop/Edinmap.svg -nt "$icon" ] || [ tools/app-icon.swift -nt "$icon" ]; then
-  iconset=.local-build/Edinmap.iconset
-  export TMPDIR="$PWD/.local-build/icon-tmp"
-  export CLANG_MODULE_CACHE_PATH="$PWD/.local-build/swift-modules"
+  iconset=build/desktop/work/Edinmap.iconset
+  export TMPDIR="$PWD/build/desktop/work/icon-tmp"
+  export CLANG_MODULE_CACHE_PATH="$PWD/build/desktop/work/swift-modules"
   mkdir -p "$iconset" "$TMPDIR" "$CLANG_MODULE_CACHE_PATH"
   swift -module-cache-path "$CLANG_MODULE_CACHE_PATH" tools/app-icon.swift apps/desktop/Edinmap.svg "$iconset"
   iconutil -c icns "$iconset" -o "$icon"
 fi
 exe="$app/Contents/MacOS/Edinmap"
-cp apps/desktop/target/release/edinmap "$exe.next"
+cp build/desktop/target/release/edinmap "$exe.next"
 mv "$exe.next" "$exe"
 cat > "$app/Contents/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>

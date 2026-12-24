@@ -1,7 +1,8 @@
+import { cityInputs } from './paths.ts';
 // Isolate image decoding and fitting from packing. Only geometry and numeric
 // measurements can cross the boundary, bound to the source building and recipe.
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
-import { join, basename } from 'node:path';
+import { dirname, join, basename } from 'node:path';
 import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
 import { gunzipSync } from 'node:zlib';
@@ -36,7 +37,7 @@ export async function loadRelief(folder: string) {
   return { mesh, photo: record.photo };
 }
 export async function reconstruct() {
-  const photo = await measure(join(process.env.CITY_CACHE || '.city-cache', basename(recipe.url)));
+  const photo = await measure(join(cityInputs, basename(recipe.url)));
   validatePhoto(photo);
   return fit(photo);
 }
@@ -75,8 +76,9 @@ async function fit(photo: Measurements) {
 }
 if (import.meta.main) {
   const folder = process.argv[2];
-  if (!folder) throw Error('Supply a new directory under .review');
+  if (!folder) throw Error('Supply a new directory under data/edinburgh/prepared');
   const { mesh, record } = await reconstruct();
+  mkdirSync(dirname(folder), { recursive: true });
   mkdirSync(folder);
   writeFileSync(join(folder, 'relief.mesh'), mesh);
   writeFileSync(join(folder, 'record.json'), JSON.stringify(record, null, 2) + '\n');

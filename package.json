@@ -11,6 +11,8 @@
     "dev": "astro dev",
     "prebuild": "npm run city:ensure",
     "build": "astro build",
+    "build:web": "npm run build",
+    "build:desktop": "tools/local-app.sh",
     "preview": "astro preview",
     "typecheck": "astro sync && tsc -p tsconfig.astro.json --noEmit --runExternalCode",
     "lint": "oxlint --type-aware",
@@ -29,6 +31,7 @@
     "git:check": "node tools/check-text.ts",
     "release:prepare": "node tools/release.ts prepare",
     "release:verify": "node tools/release.ts verify",
+    "release:local": "node tools/release.ts local",
     "release:draft": "node tools/release.ts draft",
     "release:publish": "node tools/release.ts publish",
     "ci:offline": "bash tools/ci-offline.sh"

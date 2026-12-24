@@ -1,3 +1,4 @@
+import { cityInputs, desktopPack } from './paths.ts';
 import { airfield } from '#city/survey/airport.ts';
 import { squareObstacles, squareGardens } from '#city/survey/square.ts';
 import { rossFountain, basin } from '#city/survey/gardens.ts';
@@ -75,9 +76,11 @@ import { loadRelief } from './relief.ts';
 import { fittedHeight } from '#city/grades.ts';
 
 const input = join('public', city.webPath),
-  cache = process.env.CITY_CACHE ?? '.city-cache';
-const output = process.argv[2] ?? '.review/edinburgh';
+  cache = cityInputs;
 const pilot = process.argv.includes('--pilot');
+const output =
+  process.argv.slice(2).find((arg) => !arg.startsWith('--')) ??
+  (pilot ? join('build', 'staging', 'desktop', 'pilot') : desktopPack);
 const detail = !process.argv.includes('--base');
 const corridorTiles =
   detail && !pilot && !process.argv.includes('--no-mile') ? await loadCorridor() : undefined;
@@ -140,7 +143,7 @@ if (existsSync(join(output, 'city.json'))) throw Error('Choose a fresh output di
 mkdirSync(output, { recursive: true });
 const district =
   mile && !process.argv.includes('--no-districts')
-    ? await districtInputs(sources.files['scotland.osm.pbf']!.sha256, cache)
+    ? await districtInputs(sources.files['scotland.osm.pbf']!.sha256)
     : undefined;
 const context = district ? new StreetSurvey([...observations, ...streetSources], notes) : undefined;
 const kit = district ? buildKit() : undefined;

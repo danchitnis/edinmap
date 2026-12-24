@@ -1,3 +1,4 @@
+import { cityPython } from './paths.ts';
 import { PhotoIndex } from '#city/survey/index.ts';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -34,12 +35,12 @@ export async function districtColours() {
   survey.housing.fit();
   return colours;
 }
-export async function districtInputs(osm: string, cache: string) {
+export async function districtInputs(osm: string) {
   const path = process.env.CITY_FURNITURE;
   const bytes = path
     ? readFileSync(path)
     : execFileSync(
-        process.env.CITY_PYTHON ?? join(cache, 'venv/bin/python'),
+        cityPython,
         [fileURLToPath(import.meta.resolve('#city/pipeline/furniture.py'))],
         { maxBuffer: 32 << 20 },
       );

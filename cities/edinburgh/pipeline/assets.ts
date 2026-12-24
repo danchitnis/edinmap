@@ -1,3 +1,4 @@
+import { cityInputs, pythonEnv, webStage } from '../../../tools/paths.ts';
 // Run from the project root. A clean checkout needs only Node to restore an
 // existing release. Source regeneration additionally uses Python and curl.
 import { spawnSync } from 'node:child_process';
@@ -19,7 +20,7 @@ import { city } from '../index.ts';
 import { validateWebManifest as validate } from './manifest.ts';
 import type { Manifest } from '../../../shared/manifest.ts';
 const target = 'public' + city.webPath.slice(0, -1);
-const cache = resolve(process.env.CITY_CACHE || '.city-cache');
+const cache = resolve(cityInputs);
 const manifest = 'manifest.json';
 
 const digest = (bytes: Buffer) => createHash('sha256').update(bytes).digest('hex');
@@ -50,7 +51,7 @@ function run(command: string, args: string[], cwd?: string) {
 }
 
 function generate(work: string, fresh: boolean, pilot: boolean) {
-  const venv = join(cache, 'venv');
+  const venv = resolve(pythonEnv);
   const python = join(venv, process.platform === 'win32' ? 'Scripts/python.exe' : 'bin/python');
   if (!existsSync(python)) run(process.env.PYTHON || 'python3', ['-m', 'venv', venv]);
   run(python, [
@@ -149,8 +150,8 @@ async function main() {
     throw Error('Pass the EdinMap site URL or set CITY_ASSET_HOST.');
   // Build apart from both the public directory and the raw input cache. A
   // failed fetch or invalid generation leaves the existing map unchanged.
-  mkdirSync('.city-cache', { recursive: true });
-  const work = mkdtempSync(resolve('.city-cache', 'build-'));
+  mkdirSync(webStage, { recursive: true });
+  const work = mkdtempSync(resolve(webStage, 'build-'));
   try {
     const ready =
       operation === 'generate'
@@ -170,7 +171,7 @@ async function main() {
         return;
       }
       for (const report of ['refinement.json', 'fits.jsonl'])
-        renameSync(join(work, report), join('.city-cache', report));
+        renameSync(join(work, report), join(webStage, report));
     }
     mkdirSync(target, { recursive: true });
     mkdirSync('public/views', { recursive: true });
