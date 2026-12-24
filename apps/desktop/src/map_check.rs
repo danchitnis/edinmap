@@ -12,8 +12,10 @@ pub struct Check {
     pan: LevelPan,
     links: std::collections::HashMap<String, String>,
 }
-const VIEWS: [&str; 27] = [
+const VIEWS: [&str; 29] = [
     "opening",
+    "clock",
+    "clock-closed",
     "share",
     "link-drone",
     "link-walk",
@@ -101,6 +103,15 @@ fn click(g: &mut Game, area: &str, offset_from_bottom: f32) -> Result<()> {
     tap(g, pos);
     Ok(())
 }
+fn toggle_clock(g: &mut Game) -> Result<()> {
+    let rect = g
+        .ctx
+        .memory(|m| m.area_rect("tools"))
+        .context("Missing clock toolbar")?;
+    let slot = crate::interface::UI.button + 8.;
+    tap(g, rect.right_center() - egui::vec2(26. + 2. * slot, 0.));
+    Ok(())
+}
 fn tap(g: &mut Game, pos: egui::Pos2) {
     let events = &mut g.ui.egui_input_mut().events;
     events.push(egui::Event::PointerMoved(pos));
@@ -151,6 +162,17 @@ impl Check {
         match VIEWS[self.step] {
             "opening" => {
                 ensure!(g.nav.active && g.nav.layer == Layer::Buildings && !g.nav.orbit.flat);
+                ensure!(!g.clock.open && g.clock.rate == 0);
+                toggle_clock(g)?;
+            }
+            "clock" => {
+                ensure!(g.clock.open && g.clock.rate == 0);
+                ensure!(g.ctx.memory(|m| m.area_rect("edinburgh time")).is_some());
+                toggle_clock(g)?;
+            }
+            "clock-closed" => {
+                ensure!(!g.clock.open && g.clock.rate == 0);
+                ensure!(g.clock.utc == crate::daylight::Clock::default().utc);
                 let rect = g
                     .ctx
                     .memory(|m| m.area_rect("tools"))

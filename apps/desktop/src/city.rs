@@ -357,6 +357,13 @@ impl City {
             ]);
         }
         let mut vertices = bytes[end..].to_vec();
+        if self.city == "edinburgh" && !vertices.is_empty() {
+            crate::glazing::prepare(
+                bytemuck::try_cast_slice_mut(&mut vertices)
+                    .map_err(|_| anyhow::anyhow!("Misaligned geometry in cell {id}"))?,
+                &collision.buildings,
+            );
+        }
         if let Some(chunk) = self.rails.get(id as usize).filter(|v| !v.is_empty()) {
             let added = GzDecoder::new(chunk.as_slice())
                 .take(64 << 20)
@@ -387,6 +394,7 @@ impl City {
         self.bridges()?;
         self.visit_horizon(|_, _, _| {})?;
         let mut totals = [0; 3];
+        let mut windows = crate::glazing::Audit::default();
         for (&id, e) in &self.tiles {
             let tile = self.load(id)?;
             ensure!(
@@ -399,9 +407,23 @@ impl City {
                         .all(|&i| f32::from_le_bytes(v[i..i + 4].try_into().unwrap()).is_finite())),
                 "Invalid vertex in {id}"
             );
+            if self.city == "edinburgh" {
+                windows.add(
+                    if tile.vertices.is_empty() {
+                        &[]
+                    } else {
+                        bytemuck::cast_slice(&tile.vertices)
+                    },
+                    &tile.collision.instances,
+                    id,
+                )?;
+            }
             totals[0] += e.buildings;
             totals[1] += e.streets;
             totals[2] += e.facades.len();
+        }
+        if self.city == "edinburgh" {
+            windows.report(&self.models)?;
         }
         println!(
             "{} tiles, {} buildings, {} street features, {} enhanced building IDs across cells",

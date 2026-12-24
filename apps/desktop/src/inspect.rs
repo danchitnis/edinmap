@@ -73,6 +73,23 @@ pub fn run(city: &City, mode: &str, mut args: impl Iterator<Item = String>) -> R
     // Fixed review poses. Do not add these to saved views or the batch of
     // survey cameras. Heights come from the existing half-metre terrain.
     let review = match label.as_deref() {
+        Some("Royal Mile windows") => Some(([3320., 83.9, -1126.], 2.51, 0.36)),
+        Some("Royal Mile west") => Some(([3331., 83.25, -1127.], 2.95, 0.35)),
+        Some("Royal Mile north") => Some(([3357., 82., -1133.], -0.14, 0.43)),
+        Some("Castle north") => Some(([2580., 80., -1290.], 3.03, 0.14)),
+        Some("Castle south") => Some(([2598., 110., -703.], 0.14, 0.07)),
+        Some("Parliament lights") => Some(([4313., 42., -1370.], -1.8, 0.01)),
+        Some("Crossing lights") => Some(([-10200., 55., -7330.], -1.05, 0.14)),
+        Some("Forth reflection") => Some(([-9538., 27., -6830.], 1.16, -0.028)),
+        Some("Usher lights") => Some(([2286., 72., -872.], 2.08, 0.19)),
+        Some("Mound lights") => Some(([3080., 76., -1295.], 3., 0.125)),
+        Some("Hub lights") => Some(([2845., 116., -990.], 1.42, 0.06)),
+        Some("Castle gate") => Some(([2815., 113., -993.], -1.705, 0.09)),
+        Some("Castle air") => Some(([2670., 1340., -87.], -0.06, -0.94)),
+        Some("Monument lights") => Some(([3066., 74., -1320.], 0.245, 0.19)),
+        Some("Cathedral lights") => Some(([3145., 103., -1075.], 1.52, 0.12)),
+        Some("Clock lights") => Some(([3220., 87., -1490.], 1.94, 0.12)),
+        Some("Academy lights") => Some(([2872., 68., -1408.], 2.86, 0.06)),
         Some("Ross Fountain") => Some(([2471., 50.13, -1140.], 0., 0.12)),
         Some("Wooded path") => Some(([2530., 48.75, -1180.], -1.3, 0.07)),
         _ => None,

@@ -1,0 +1,181 @@
+#render-ui {
+  position: absolute;
+  z-index: 4;
+  inset: 0;
+  pointer-events: none;
+  color: #fff;
+  font: 12px var(--mono);
+  letter-spacing: 0;
+}
+#render-ui [hidden] {
+  display: none !important;
+}
+#clock-panel,
+#render-settings,
+#frame-times {
+  background: rgba(6, 18, 30, 0.76);
+  backdrop-filter: blur(9px);
+  border: 1px solid #c6e7ff40;
+  box-shadow: 0 2px 12px #0512222b;
+  border-radius: 12px;
+}
+#render-ui .render-line {
+  display: flex;
+  gap: 3px;
+  align-items: center;
+  justify-content: space-between;
+}
+#render-ui button,
+#render-ui input,
+#render-ui select {
+  min-width: 0;
+  min-height: 0;
+  width: auto;
+  height: 24px;
+  padding: 2px 4px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  color: inherit;
+  border-radius: 5px;
+  font: inherit;
+  box-shadow: none;
+  cursor: pointer;
+  white-space: nowrap;
+}
+#render-ui button:hover,
+#render-ui select,
+#render-ui input:not([type='range']) {
+  background: #deefff1c;
+}
+#render-ui button[aria-pressed='true'],
+#render-ui #frame-summary {
+  color: var(--accent);
+}
+#render-ui input[type='range'] {
+  padding: 0;
+  accent-color: var(--accent);
+  margin: 0;
+  flex: 1;
+  width: 100%;
+  touch-action: none;
+}
+#render-ui > * {
+  pointer-events: auto;
+  position: absolute;
+  top: calc(var(--pad) + var(--diameter) + 15px);
+  right: var(--pad);
+  padding: 8px;
+}
+#render-ui #clock-panel {
+  width: min(284px, calc(100% - 2 * var(--pad)));
+}
+#clock-editor {
+  margin-bottom: 4px;
+}
+#render-ui #clock-editor input {
+  flex: 1 1 auto;
+}
+#render-ui #clock-panel button {
+  min-width: 28px;
+}
+#render-ui #render-settings {
+  width: 229px;
+  max-height: calc(100% - 110px);
+  overflow: auto;
+}
+#render-ui #render-settings > select {
+  width: 100%;
+  margin: 5px 0 7px;
+}
+#render-ui label {
+  display: grid;
+  grid-template-columns: 75px 1fr 25px;
+  align-items: center;
+  gap: 4px;
+}
+#render-ui output {
+  text-align: right;
+  font-size: 11px;
+  color: var(--accent);
+}
+#render-ui #frame-times {
+  width: 184px;
+  z-index: 1;
+  font-size: 11px;
+}
+#render-ui #frame-summary {
+  width: 100%;
+  justify-content: space-between;
+  font-size: 12px;
+}
+#render-ui #frame-rows button {
+  display: grid;
+  grid-template-columns: 76px 1fr 50px;
+  gap: 4px;
+  width: 100%;
+  text-align: left;
+  height: 20px;
+  padding: 0;
+  font-size: 11px;
+}
+#frame-rows i {
+  height: 3px;
+  border-radius: 3px;
+  background: linear-gradient(to right, var(--cost) var(--width), #ffffff25 var(--width));
+}
+#frame-rows span {
+  color: var(--cost);
+  text-align: right;
+}
+@media (min-width: 891px) {
+  #render-ui:has(#frame-times:not([hidden])) .popover {
+    right: calc(var(--pad) + 196px);
+  }
+}
+@media (max-width: 890px) {
+  #render-ui:has(#clock-panel:not([hidden])) #frame-times {
+    top: calc(var(--pad) + var(--diameter) + 110px);
+  }
+  main[data-drone] #render-ui {
+    top: 104px;
+  }
+}
+@media (pointer: coarse) {
+  #render-ui button,
+  #render-ui select,
+  #render-ui input,
+  #render-ui #frame-rows button {
+    height: 31px;
+  }
+}
+main:has(:is(#preferences, #search-panel, #share-panel):not([hidden])) #render-ui {
+  z-index: 1;
+}
+main[inert] #render-ui {
+  display: none;
+}
+
+@media (max-width: 890px) {
+  main:has(:is(#preferences, #search-panel, #share-panel, #layer-panel):not([hidden])) #render-ui {
+    display: none;
+  }
+  #render-ui:has(#render-settings:not([hidden])) #frame-times {
+    display: none;
+  }
+}
+
+/* Keep data outage controls reachable in the same view as the clock. */
+main #status.partial:not([hidden]):has(#retry:not([hidden])) {
+  z-index: 6;
+  top: 60px;
+}
+@media (max-width: 890px) {
+  main #status.partial:not([hidden]):has(#retry:not([hidden])) {
+    top: 118px;
+  }
+  main[data-drone] #status.partial:not([hidden]):has(#retry:not([hidden])) {
+    top: 226px;
+  }
+}

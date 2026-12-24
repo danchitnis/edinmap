@@ -1,9 +1,11 @@
+pub(crate) mod floodlights;
 mod timings;
 mod transport;
 const UNIFORMS: usize = 40 + 2 * 96 + 13;
 mod instances;
 mod shadows;
 use crate::city::{City, Tile};
+use crate::glazing::Vertex;
 use crate::streets;
 use anyhow::{Context, Result};
 use glam::{Mat4, Vec2, Vec3};
@@ -247,6 +249,8 @@ pub struct Renderer {
     pub travel_fov: f32,
     map_area: [f32; 4],
     network_bytes: usize,
+    flood_bytes: usize,
+    pub has_flood_atlas: bool,
     pipeline: w::RenderPipeline,
     distant_pipeline: w::RenderPipeline,
     distant_scene: w::BindGroup,
@@ -277,14 +281,6 @@ pub struct Renderer {
     centres: HashMap<i32, Vec2>,
     span: f32,
 }
-#[repr(C)]
-#[derive(Copy, Clone, bytemuck::Pod, bytemuck::Zeroable)]
-struct Vertex {
-    xyz: [f32; 3],
-    color: u32,
-    uv: [f32; 2],
-}
-
 impl Renderer {
     pub fn has_city_lighting(&self) -> bool {
         self.transport.area[2] > 0.
@@ -293,6 +289,12 @@ impl Renderer {
         self.shadows_on = shadow > 0 && self.map[0] < 2.;
         self.effects = [glass, bounce, shadow, 0].map(f32::from);
         self.quality = [leaves, sky, lights, material].map(f32::from);
+    }
+    pub fn configure_motion(&mut self, s: &crate::Settings, cost: u8, dt: f32, idle: f32) {
+        let previous = self.effects[0];
+        let levels = s.active(cost);
+        self.configure(levels);
+        self.effects[0] = s.reflection_level(levels[1], previous, dt, idle);
     }
     pub async fn new(adapter: &w::Adapter, city: &City) -> Result<Self> {
         let (device, queue) = adapter
@@ -413,6 +415,7 @@ impl Renderer {
             .create_view(&Default::default());
         let shadows = shadows::Shadows::new(&device, &shader);
         let transport = transport::Transport::new(&device, &queue, city, &shader, &camera);
+        let floods = floodlights::upload(&device, &queue, city);
         let bind_camera = |pipeline: &w::RenderPipeline| {
             device.create_bind_group(&w::BindGroupDescriptor {
                 label: None,
@@ -453,6 +456,18 @@ impl Renderer {
                     w::BindGroupEntry {
                         binding: 8,
                         resource: w::BindingResource::TextureView(&shadows.layers[3].view),
+                    },
+                    w::BindGroupEntry {
+                        binding: 9,
+                        resource: floods.data.as_entire_binding(),
+                    },
+                    w::BindGroupEntry {
+                        binding: 10,
+                        resource: w::BindingResource::TextureView(&floods.atlas),
+                    },
+                    w::BindGroupEntry {
+                        binding: 11,
+                        resource: w::BindingResource::TextureView(&floods.river),
                     },
                 ],
             })
@@ -535,6 +550,8 @@ impl Renderer {
             paint,
             shadows,
             transport,
+            flood_bytes: floods.bytes,
+            has_flood_atlas: floods.baked,
             shadows_on: true,
             adapt_seconds: None,
             static_view: true,
@@ -558,7 +575,15 @@ impl Renderer {
             r.portals.len() <= 16,
             "Too many overlapping street cutouts for format 1"
         );
-        r.upload(-1, city.bridges()?, &[], &[255; 4], 1);
+        // Untagged girders have no rooms or masonry courses. Restrict this
+        // distinction to the bridge mesh, including outside the tile grid.
+        let mut bridges = city.bridges()?;
+        for v in bridges.as_chunks_mut::<{ size_of::<Vertex>() }>().0 {
+            if v[15] == 0 {
+                v[15] = (-14_i8) as u8;
+            }
+        }
+        r.upload(-1, bridges, &[], &[255; 4], 1);
         // Sky triangle at far depth. Use the same projection uniform to
         // keep the horizon fixed as the camera changes pitch.
         let sky = [[-1., -1.], [3., -1.], [-1., 3.]].map(|uv| Vertex {
@@ -657,6 +682,7 @@ impl Renderer {
         (streets::SIDE * streets::SIDE * 4) as usize
             + shadows::BYTES
             + self.transport.bytes
+            + self.flood_bytes
             + (frame.size[0].div_ceil(4) * frame.size[1].div_ceil(4) * 4) as usize
             + self.network_bytes
             + self.horizon_bytes
@@ -709,7 +735,7 @@ impl Renderer {
         values[34..38].copy_from_slice(&matrix.inverse().to_cols_array_2d());
         let glow = sky.lamps * f32::from(self.atmosphere[1]) * 0.5;
         let post = self.map[0] < 2.
-            && (self.effects[0] >= 2.
+            && (self.effects[0] > 1.
                 || self.effects[1] >= 2.
                 || (self.shadows_on && self.effects[2] >= 3. && sky.sun.y > 0.)
                 || glow > 0.);
@@ -732,7 +758,7 @@ impl Renderer {
         values[39] = [
             f32::from(self.atmosphere[0]) * 0.5,
             glow,
-            0.,
+            sky.evening,
             eye.distance(shadow_centre),
         ];
         if sky.lamps > 0.

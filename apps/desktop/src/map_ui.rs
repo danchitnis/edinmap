@@ -67,6 +67,7 @@ impl Game {
                             "survey-tool" if self.city.survey.is_some() => {
                                 (Text("P"), self.survey.open)
                             }
+                            "clock-toggle" => (Glyph(&item.icon), self.clock.open),
                             "share" => (Glyph(&item.icon), self.share.open),
                             "about" => (Glyph(&item.icon), self.nav.info),
                             "fullscreen" => (Glyph(&item.icon), self.window.fullscreen().is_some()),
@@ -74,7 +75,15 @@ impl Game {
                             _ => continue,
                         };
                         if button(ui, icon, &item.label, selected) {
+                            self.clock.open = item.id == "clock-toggle" && !selected;
                             match item.id.as_str() {
+                                "clock-toggle" => {
+                                    self.menu = false;
+                                    self.nav.search = false;
+                                    self.nav.info = false;
+                                    self.keys.clear();
+                                    self.drag = false;
+                                }
                                 "survey-tool" => self.open_survey(),
                                 "share" => self.show_share(),
                                 "about" => self.nav.info = !self.nav.info,

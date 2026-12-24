@@ -1,3 +1,4 @@
+import { clock } from '../graphics.ts';
 import { city } from '#city/index.ts';
 import type { PerspectiveCamera } from 'three';
 import { visibility } from './visibility.ts';
@@ -55,6 +56,7 @@ export function phoneCamera(
   const save = document.querySelector<HTMLAnchorElement>('#save-photo')!;
   const last = document.querySelector<HTMLButtonElement>('#last-photo')!;
   const pointers = new Map<number, PointerEvent>();
+  let shutterTime = 0;
   let zoom = 1,
     requested = false,
     session = 0,
@@ -130,6 +132,7 @@ export function phoneCamera(
     if (!live()) return;
     pointers.clear();
     shutter.disabled = true;
+    shutterTime = clock.instant();
     requested = true;
     status.hidden = false;
     status.textContent = 'Capturing…';
@@ -266,6 +269,7 @@ export function phoneCamera(
     close,
     active,
     heading,
+    shutterTime: () => (requested ? shutterTime : undefined),
     captureReady,
     capture,
     frozen: () => !preview.hidden || (shutter.disabled && !requested),

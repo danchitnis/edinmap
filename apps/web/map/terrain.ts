@@ -1,3 +1,4 @@
+import { lighting, lightShader } from './light.ts';
 import { city } from '#city/index.ts';
 import {
   BufferAttribute,
@@ -161,6 +162,7 @@ ${hydroShader}
 uniform bool satellite;
 uniform bool cityMode;
 uniform bool walking;
+${lightShader}
 ${fogShader}
 uniform sampler2D cityMask;
 uniform sampler2D landCover;
@@ -225,6 +227,7 @@ float mottling(vec2 p) {
              mix(gritNoise(p+d.yx),gritNoise(p+1.),f.x),f.y);
 }
 void main() {
+  float turfWeight=0.;
   float water=waterClass(worldXZ);
   if(water>.56 || (raised && water>.27))discard;
   if(raised && texture2D(cityMask,worldXZ/vec2(25000.,15000.)+.5).r>.5)discard;
@@ -262,7 +265,7 @@ void main() {
     color=mix(color,fine.rgb*(.94+.12*light),fine.a*(raised?roof:1.));
   }
   if (cityMode && !walking) {
-    color=(raised?vec3(.58,.54,.47):vec3(.48,.54,.36))*(.78+.32*light);
+    color=raised?vec3(.58,.54,.47):vec3(.48,.54,.36);
   }
   if (side>0.) {
     color = mix(color*.45,vec3(.02,.065,.100),sqrt(side));
@@ -331,12 +334,18 @@ void main() {
     float blade=.29*turf*(1.-smoothstep(.03,.15,footprint));
     material+=vegetation*(vec3(.5,.62,.16)*(.24*stain+blade)+vec3(.08,.06,-.04)*fleck);
     material+=fine.a*clamp(luma-.4,-.18,.18)*(.16+.18*vegetation);
-    material*=1.-vec3(.064,.06,.05)*surface.a;
-    vec3 ground=material*(.84+.23*light+grit*(1.-wet));
+    if(!dynamicLight)material*=1.-vec3(.064,.06,.05)*surface.a;
+    turfWeight=vegetation;
+    vec3 ground=material*((dynamicLight?1.:.84+.23*light)+grit*(1.-wet));
 
     color=mix(color,ground,blend);
   }
   if(water>.27 && wall==0.)color=waterColour(worldXZ,length(cameraPosition.xz-worldXZ));
+  if(dynamicLight){
+    vec3 p=vec3(worldXZ.x,height,worldXZ.y);
+    vec3 normal=normalize(cross(dFdx(p),dFdy(p)));
+    color=illuminate(p,normal,color,100.,turfWeight);
+  }
   if(walking)color=walkFog(color,length(cameraPosition.xz-worldXZ));
   ${phoneDepth}
   gl_FragColor = vec4(color,1.);
@@ -354,6 +363,7 @@ export function surface({ patch, samples }: Raster) {
   let display = samples;
   const material = viewMaterial({
     uniforms: {
+      ...lighting,
       ...mosaicUniforms,
       ...surfaceUniforms,
       raised: { value: patch.layer === 'dsm' },

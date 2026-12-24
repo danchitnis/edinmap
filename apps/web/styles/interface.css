@@ -17,6 +17,10 @@ h1 {
   letter-spacing: -0.6px;
   margin-right: 10px;
 }
+header #render-toggle {
+  margin-left: auto;
+}
+header,
 .tools {
   gap: 8px;
 }
@@ -200,6 +204,7 @@ main:not([data-walking]):not([data-measuring]) #reticle {
     --pad: 12px;
     --bottom: 52px;
   }
+  header,
   .tools {
     gap: 4px;
   }
@@ -214,6 +219,15 @@ main:not([data-walking]):not([data-measuring]) #reticle {
     min-width: auto;
   }
 }
+@media (max-width: 540px) {
+  header h1 {
+    max-width: 84px;
+    font-size: 15px;
+  }
+  #travel-mode {
+    display: none;
+  }
+}
 @media (max-width: 480px) {
   main {
     --pad: 8px;
@@ -224,9 +238,7 @@ main:not([data-walking]):not([data-measuring]) #reticle {
     font-size: 16px;
     letter-spacing: -0.4px;
   }
-  #travel-mode {
-    display: none;
-  }
+  header,
   .tools {
     gap: 2px;
   }
@@ -243,10 +255,18 @@ main:not([data-walking]):not([data-measuring]) #reticle {
     height: 40px;
   }
 }
-@media (max-width: 360px) {
-  h1 {
-    max-width: 85px;
-    font-size: 14px;
+@media (max-width: 415px) {
+  header h1 {
+    max-width: 63px;
+    margin-right: 0;
+    font-size: 13px;
+  }
+}
+@media (max-width: 389px) {
+  header h1 {
+    position: absolute;
+    clip-path: inset(50%);
+    pointer-events: none;
   }
 }
 @media (max-height: 510px) {
@@ -409,11 +429,5 @@ main[data-walking] label:has(#network) {
   header .icon {
     width: 29px;
     height: 32px;
-  }
-  header h1 {
-    max-width: 68px;
-    overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
   }
 }

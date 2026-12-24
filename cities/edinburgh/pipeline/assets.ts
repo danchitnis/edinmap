@@ -15,6 +15,7 @@ import {
 } from 'node:fs';
 import { join, resolve } from 'node:path';
 
+import lamps from './lamps.json' with { type: 'json' };
 import previews from './previews.json' with { type: 'json' };
 import { city } from '../index.ts';
 import { validateWebManifest as validate } from './manifest.ts';
@@ -100,17 +101,37 @@ function generate(work: string, fresh: boolean, pilot: boolean) {
 async function download(work: string, host: string | undefined) {
   const files = validate(JSON.parse(readFileSync(join(target, manifest), 'utf8')));
   const remote = host && /^https?:\/\//.test(host);
-  // The extracted archive has sibling v1/ and views/ directories.
+  // The archive has v1/, views/ and the generated lamp sidecar.
   const plan = (hashes: Manifest, folder: string, relative: string) =>
     missing(hashes, folder).map((name) => ({
       name,
       path: join(folder, name),
       expected: hashes[name],
       source: remote
-        ? new URL('/' + folder.slice('public/'.length) + '/' + name, host)
+        ? new URL(
+            folder === 'public' ? '/' + name : '/' + folder.slice('public/'.length) + '/' + name,
+            host,
+          )
         : join(host ?? '', relative, name),
     }));
   const names = [...plan(files, target, '.'), ...plan(previews, 'public/views', '../views')];
+  // Restore the sidecar from matching releases. A local desktop installation
+  // can also supply it without downloading any survey inputs.
+  if (missing(lamps, 'public').length) {
+    const viewer = join('build', 'desktop', 'target', 'release', 'edinmap');
+    const pack = join('build', 'desktop', 'edinburgh');
+    if (!host && existsSync(viewer) && existsSync(join(pack, 'kit.bin'))) {
+      mkdirSync(join(work, 'public'), { recursive: true });
+      run(viewer, [pack, '--export-lights', join(work, 'public', 'lamps.bin')]);
+      if (missing(lamps, join(work, 'public')).length)
+        throw Error(
+          'Lamp export differs from the approved city pack. Check the pack and lamps.json.',
+        );
+      if (!names.length) return ['public/lamps.bin'];
+    } else if (host) {
+      names.push(...plan(lamps, 'public', '..'));
+    }
+  }
   if (!names.length) return [];
   if (!host)
     throw Error(

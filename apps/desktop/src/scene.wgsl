@@ -25,6 +25,9 @@ struct Scene {
 @group(0) @binding(6) var shadow1:texture_depth_2d;
 @group(0) @binding(7) var shadow2:texture_depth_2d;
 @group(0) @binding(8) var shadow3:texture_depth_2d;
+@group(0) @binding(9) var<storage,read> flood:array<vec4<f32>>;
+@group(0) @binding(10) var floodDepth:texture_2d_array<u32>;
+@group(0) @binding(11) var bridgeLight:texture_2d_array<f32>;
 // Identical placement in both passes, including non-uniformly scaled crowns.
 fn placed(p:vec3<f32>,a:vec4<f32>,b:vec4<f32>)->vec3<f32>{
  let q=p*b.xyz;
@@ -107,7 +110,8 @@ struct Output {
  @location(0) world:vec3<f32>,
  @location(1) color:vec3<f32>,
  @location(2) uv:vec2<f32>,
- @location(3) @interpolate(flat) kind:i32
+ @location(3) @interpolate(flat) kind:i32,
+ @location(4) relative:vec3<f32>
 }
 fn project(pos:vec3<f32>)->vec4<f32>{
  let scaled=pos+vec3(0.,(pos.y-scene.map.z)*(scene.map.y-1.),0.);
@@ -118,6 +122,7 @@ fn project(pos:vec3<f32>)->vec4<f32>{
  var v:Output;
  v.clip=project(pos);
  v.world=pos;
+ v.relative=pos-scene.eye.xyz;
  v.color=unpack4x8unorm(packed).bgr;
  v.uv=uv;
  v.kind=bitcast<i32>(packed)>>24u;
@@ -247,14 +252,17 @@ fn lighting(n:vec3<f32>)->vec3<f32>{
  if scene.map.x>=2.{return vec3(.645,.682,.732)+.115*n.y+vec3(.46,.404,.323)*max(dot(n,vec3(-.48,.76,.44)),0.); }
  return sqrt(ambient(n)+beam()*max(0.,dot(n,scene.sun.xyz)));
 }
-fn surfaceNormal(pos:vec3<f32>)->vec3<f32>{
- let side=cross(dpdy(pos),dpdx(pos));
- return normalize(select(-side,side,dot(side,scene.eye.xyz-pos)>0.));
+// Differentiate in camera space. Millimetre differences across a pane
+// lose precision if the GPU first interpolates kilometre-scale map positions.
+fn surfaceNormal(relative:vec3<f32>)->vec3<f32>{
+ let side=cross(dpdy(relative),dpdx(relative));
+ return normalize(select(-side,side,dot(side,-relative)>0.));
 }
 @vertex fn distant(@location(0) pos:vec3<f32>,@location(1) packed:u32)->Output{
  var v:Output;
  v.clip=project(pos);
  v.world=pos;
+ v.relative=pos-scene.eye.xyz;
  v.color=unpack4x8unorm(packed).bgr;
  v.kind=i32(packed>>24u);
  v.uv=vec2(0.);
@@ -338,6 +346,38 @@ fn distantRooms(v:Output,n:vec3<f32>,d:f32)->vec3<f32>{
  let energy=mix(activeRoom*frame,.15*scene.night.x*scatter,coarse);
  return vec3(1.,.54,.197)*energy*(.68-.46*coarse);
 }
+// A reflection probe covers both faces of the red cantilevers. Intersect
+// the reflected view with the bridge axis in metres. Sample the probe even
+// if the bridge has gone out of frame, without using previous-frame colour.
+fn bridgeReflection(p:vec3<f32>,r:vec3<f32>,grazing:f32)->vec3<f32>{
+ let level=scene.effects.x;
+ if level<.5||scene.quality.z<.5||scene.solar.w<=0.||textureDimensions(bridgeLight).x==1u
+    ||p.x> -7500.||p.x< -10600.||p.z> -5000.||r.y<=.001{return vec3(0.);}
+ let axis=normalize(vec2(-566.5,-2295.));
+ let across=vec2(-axis.y,axis.x);
+ let local=p.xz-vec2(-8699.5,-5750.5);
+ let lateral=dot(local,across);
+ let denom=dot(r.xz,across);
+ if abs(denom)<.12{return vec3(0.);}
+ let t= -lateral/denom;
+ if t<0.||t>1600.{return vec3(0.);}
+ let h=p.y+t*r.y;
+ let station=dot(local+t*r.xz,axis);
+ if h>155.||station<498.||station>2166.{return vec3(0.);}
+ let uv=vec2((station-500.)/1664.,h/128.);
+ let wave=.62*(crag_noise(p.xz*vec2(.7,1.4))-.5)+.38*(noise(floor(p.xz*2.))-.5);
+ let jitter=vec2(.0017,.11)*wave*min(1.,t/200.);
+ let side=select(0,1,lateral>0.);
+ let count=select(1,select(5,9,level>=3.),level>=2.);
+ var energy=vec3(0.);
+ for(var k=0;k<count;k++){
+   let y=(f32(k)+.5)/f32(count)-.5;
+   let at=uv+jitter+vec2(.0008,.23)*y*min(1.,t/320.);
+   energy+=textureSampleLevel(bridgeLight,filtering,at,side,0.).rgb;
+ }
+ let fade=smoothstep(.12,.44,abs(denom))*(1.-smoothstep(880.,1600.,t));
+ return energy*vec3(1.,.905,.78)*(scene.solar.w*fade*(.13+.71*grazing)/f32(count));
+}
 fn seaLight(pos:vec3<f32>,n:vec3<f32>,dir:vec3<f32>,d:f32)->vec3<f32>{
  let reflected=reflect(dir,n);
  let grazing=pow(1.-clamp(-dir.y,0.,1.),3.);
@@ -345,11 +385,11 @@ fn seaLight(pos:vec3<f32>,n:vec3<f32>,dir:vec3<f32>,d:f32)->vec3<f32>{
  let base=mix(vec3(.034,.072,.123),vec3(.20,.36,.47),day());
  let sun=pow(max(dot(reflected,scene.sun.xyz),0.),140.)*beam()*.54;
  let ripple=.017*day()*cos(.31*pos.x+.51*pos.z)*sin(.44*pos.z+sin(.33*pos.x))*(1.-smoothstep(170.,510.,d));
- let c=mix(base,sky,.21+.57*grazing)+sun+ripple;
+ let c=mix(base,sky,.21+.57*grazing)+sun+ripple+bridgeReflection(pos,reflected,grazing);
  return airlight(c,dir,d,pos.y);
 }
 @fragment fn distant_fragment(v:Output)->@location(0) vec4<f32>{
- let n=surfaceNormal(v.world);
+ let n=surfaceNormal(v.relative);
  if scene.map.x>=2. && scene.map.x<4. && v.kind==0 {discard;}
  if scene.map.x>=2. {
     if v.kind==100{return vec4(mapGround(v.world,n,v.color*lighting(n),true),1.);}
@@ -361,8 +401,12 @@ fn seaLight(pos:vec3<f32>,n:vec3<f32>,dir:vec3<f32>,d:f32)->vec3<f32>{
  var base=v.color;
  if v.kind==100 {base=mapGround(v.world,n,base,true);}
  let direct=beam()*max(dot(n,scene.sun.xyz),0.)*(1.-shade(v.world,n));
- var c=base*base*(skyFill(n,f)+direct)+pools(f,n,d)+distantRooms(v,n,d);
+ var c=base*base*(skyFill(n,f)+direct)+pools(f,n,d);
  if v.kind==101{return vec4(seaLight(v.world,n,dir,d),1.);}
+ if v.kind!=100 {
+    let accent=architecture(v.world,n,-dir,base*base,.87,false,true);
+    c+=accent.rgb+accent.w*distantRooms(v,n,d);
+ }
  return vec4(airlight(display(c*scene.screen.w),dir,d,v.world.y),1.);
 }
 // Offset alternating courses. Suppress subpixel joints at grazing angles.
@@ -418,7 +462,7 @@ fn district(v:Output,normal:vec3<f32>,view:vec3<f32>,pixel:vec2<f32>)->vec3<f32>
   if ij.y==0. && i32(ij.x)%4==1 && f.y<.9 {
     wall=vec3(.24,.29,.31)+.045*step(.55,fract(v.uv.y*7.))*fine;
   }
-  if ij.y==1. && f.y>.35 && f.y<.62 && q.x<.46 {wall=vec3(.17,.27,.32);}
+  if ij.y==1. && f.y>.35 && f.y<.62 && q.x<.46 {pane=1.;wall=vec3(.17,.27,.32);}
   return wall;
  }
  if modern {
@@ -444,12 +488,15 @@ fn district(v:Output,normal:vec3<f32>,view:vec3<f32>,pixel:vec2<f32>)->vec3<f32>
  if shop{
   let fascia=select(vec3(.12,.26,.23),vec3(.36,.15,.12),v.color.r>.7);
   if f.y<.13 || f.y>.74 || q.x>.464 {return fascia;}
-  return select(glass*.8,fascia,q.x<.014||abs(f.y-.61)<.014);
+  if q.x<.014||abs(f.y-.61)<.014 {return fascia;}
+  pane=1.;
+  return glass*.8;
  }
  if door{
    let arch=ashlar&&length(vec2((f.y-.59)*.94,q.x))<.204;
    if (q.x<.23 && f.y<.74)||arch{
-    if q.x>.173||f.y>.67 {return select(surround,glass,arch&&f.y>.67);}
+    if arch&&f.y>.67 {pane=1.;return glass;}
+    if q.x>.173||f.y>.67 {return surround;}
     let paint=select(vec3(.13,.24,.22),vec3(.29,.1,.097),s>.56);
     let panel=abs(fract(vec2(f.x*6.,f.y*4.5))-.5);
     return paint*(.74+.26*step(max(panel.x,panel.y),.39));
@@ -471,7 +518,11 @@ fn district(v:Output,normal:vec3<f32>,view:vec3<f32>,pixel:vec2<f32>)->vec3<f32>
 fn facade(v:Output,normal:vec3<f32>,view:vec3<f32>,footprint:vec2<f32>)->vec3<f32>{
  // Match the shared style codes. Buildings with real entrance geometry
  // never get an additional generic door in the wall shader.
- let kind=v.kind%20;
+ // Legacy relief adds 65 to a simple wall style. Its actual upper
+ // windows already have a mesh, including the frames and sills.
+ let relief=v.kind>65;
+ let style=select(v.kind,v.kind-65,relief);
+ let kind=style%20;
  if kind>=11{return district(v,normal,view,footprint);}
  let shop=kind==8 || kind>=10;
  let modern=kind==4 || shop;
@@ -481,14 +532,14 @@ fn facade(v:Output,normal:vec3<f32>,view:vec3<f32>,footprint:vec2<f32>)->vec3<f3
  let cell=floor(grid);
  let local=fract(grid);
  let seed=noise(cell+round(v.color.rb*255.));
- let door=v.kind<20 && cell.y==0. && i32(cell.x)%5==1;
+ let door=style<20 && cell.y==0. && i32(cell.x)%5==1;
  let width=select(select(.19,.308,arch),.412,modern);
  let scale=vec2(1.13,2.6);
  var wall=v.color*courses(v.uv*scale,footprint*scale,.15,.16);
  var q=abs(local-.5);
  if door {q.y=local.y*.34;}
  if arch && local.y>.58 {q.y+=q.x*q.x*1.8;}
- if kind!=5 && v.uv.y > -.03 {
+ if kind!=5 && v.uv.y > -.03 && (!relief || cell.y==0.) {
    if q.x<width+.052 && q.y<.291 {
      wall*=select(.82,1.15,local.y<.5 || local.x<.5);
      if q.y>.26 && local.y<.5 {wall*=1.12;}
@@ -503,7 +554,7 @@ fn facade(v:Output,normal:vec3<f32>,view:vec3<f32>,footprint:vec2<f32>)->vec3<f3
      if local.y>.68 {glass*=.76;}
      if door {
        glass=mix(vec3(.09,.21,.19),vec3(.32,.14,.11),seed);
-       if local.y>.6 {glass=vec3(.23,.31,.35);}
+       if local.y>.6 {pane=1.;glass=vec3(.23,.31,.35);}
        else if abs(q.x-.092)<.068 && abs(fract(local.y*3.4)-.5)<.38 {glass*=.67;}
      }else{
        let frame=select(vec3(.83,.8,.72),vec3(.15,.2,.21),shop);
@@ -537,6 +588,75 @@ fn brdf(n:vec3<f32>,v:vec3<f32>,l:vec3<f32>,albedo:vec3<f32>,rough:f32,metal:boo
  let spec=highlight(n,v,l,rough);
  return diffuse+select(vec3(spec),albedo*spec*9.,metal);
 }
+// Metal traces the first intersection of each projector ray at packaging.
+// Filter depth comparisons, never average depths across a silhouette.
+fn floodVisibility(layer:i32, uv:vec2<f32>, depth:f32, tangent:f32, nl:f32)->f32{
+ let side=f32(textureDimensions(floodDepth).x);
+ if side<=1.||scene.quality.z<1.{return 1.;}
+ let centre=uv*side-.5;
+ let texel=6.*tangent*depth/side;
+ let limit=depth-.021-texel*min(3.,.62/max(.15,nl));
+ let radius=select(0,1,scene.quality.z>=2.);
+ var vis=0.;
+ var total=0.;
+ for(var y= -radius;y<=radius;y++){
+  for(var x= -radius;x<=radius;x++){
+   if scene.quality.z<3.&&x*y!=0{continue;}
+   let at=round(centre)+vec2(f32(x),f32(y));
+   let d=at-centre;
+   let w=1./(1.+2.*dot(d,d));
+   let blocker=f32(textureLoad(floodDepth,vec2<i32>(at),layer,0).x)*.005;
+   vis+=w*smoothstep(limit-max(.02,texel),limit,blocker);
+   total+=w;
+  }
+ }
+ return vis/total;
+}
+fn architecture(p:vec3<f32>,n:vec3<f32>,v:vec3<f32>,albedo:vec3<f32>,rough:f32,metal:bool,proxy:bool)->vec4<f32>{
+ if scene.solar.w<=0.||p.y<8.||p.y>215.{return vec4(0.,0.,0.,1.);}
+ var rooms=1.;
+ var result=vec3(0.);
+ for(var j=0;j<i32(flood[0].x);j++){
+   let site=1+4*j;
+   let lo=flood[site];
+   let hi=flood[site+1];
+   let gap=min(p-lo.xyz,hi.xyz-p);
+   if any(gap<=vec3(0.)){continue;}
+   let event=flood[site+3];
+   let rgb=select(flood[site+2].rgb,event.rgb,event.w>0.&&scene.spare.z==event.w);
+   let edge=smoothstep(0.,1.5,min(gap.x,min(gap.y,gap.z)));
+   // Keep residential window emission subdued on civic façades, even if
+   // the lamp slider is off. Overlapping groups use the darkest limit.
+   rooms=min(rooms,mix(1.,flood[site+2].w,edge));
+   if scene.quality.z<.5{continue;}
+   for(var i=i32(lo.w);i<i32(hi.w);i++){
+     let index=i32(flood[0].y)+3*i;
+     let source=flood[index];
+     let axis=flood[index+1];
+     let delta=p-source.xyz;
+     let z=dot(delta,axis.xyz);
+     if z<=.04||z>axis.w*1.65{continue;}
+     let r2=dot(delta,delta);
+     // Half intensity at half the nominal full beam angle. Roll off the
+     // tails and the range rather than cutting a hard circle in the stone.
+     let q2=max(0.,r2-z*z)/(z*z*source.w*source.w);
+     if q2>=9.{continue;}
+     let l= -delta*inverseSqrt(r2);
+     let nl=dot(n,l);
+     if nl<=0.{continue;}
+     let frame=flood[index+2];
+     let ratio=sqrt(r2)/axis.w;
+     let falloff=exp2(-q2)*(1.-smoothstep(6.25,9.,q2))*(1.-smoothstep(1.22,1.65,ratio));
+     let gain=frame.w*falloff*1.18/(.18+ratio*ratio);
+     let uv=vec2(dot(delta,frame.xyz),dot(delta,cross(frame.xyz,axis.xyz)))/ (6.*z*source.w)+.5;
+     let visible=floodVisibility(i,uv,z,source.w,nl);
+     // A simplified skyline face need not coincide with the detailed wall.
+     let direct=mix(visible,1.,select(0.,.62,proxy));
+     result+=rgb*(edge*gain*direct)*brdf(n,v,l,albedo,rough,metal,0.);
+   }
+ }
+ return vec4(result*scene.solar.w,rooms);
+}
 fn lampVisibility(mask:vec4<f32>,sector:i32,r:f32)->f32{
  let bin=sector&15;
  let bits=u32(mask[bin/4]);
@@ -551,7 +671,7 @@ fn illuminate(v:Output,n:vec3<f32>,view:vec3<f32>,base:vec3<f32>,leaf:f32,d:f32)
  if v.kind == -13||v.kind == -12{rough=.98;}
  if v.kind == -2||v.kind == -4{rough=.64;}
  if metal{rough=.285;}
- if pane>0.{rough=.16;}
+ rough=mix(rough,.16,pane);
  let albedo=base*base;
  let f=field(v.world,n,d);
  var indirect=skyFill(n,f);
@@ -569,7 +689,6 @@ fn illuminate(v:Output,n:vec3<f32>,view:vec3<f32>,base:vec3<f32>,leaf:f32,d:f32)
    reflectivity=select(pane*(.2+.64*fresnel),.48,metal);
    c=mix(c,sky*sky*select(vec3(1.),albedo,metal),reflectivity);
  }
- c+=vec3(1.16,.58,.19)*room*(1.-.72*fresnel);
  if d<scene.night.w&&scene.night.z>0. {
    for(var i=0;i<i32(scene.night.z);i++){
      let light=scene.lights[i*2];
@@ -597,10 +716,17 @@ fn illuminate(v:Output,n:vec3<f32>,view:vec3<f32>,base:vec3<f32>,leaf:f32,d:f32)
      c+=vec3(1.,.643,.329)*power*(glow+pool*brdf(n,view,l,albedo,rough,metal,leaf));
    }
  }
+ var rooms=1.;
+ if v.kind!=100 && v.kind!= -1 {
+    let accent=architecture(v.world,n,view,albedo,rough,metal,false);
+    c+=accent.rgb;
+    rooms=accent.w;
+ }
+ c+=vec3(1.16,.58,.19)*room*rooms*(1.-.72*fresnel);
  c+=pools(f,n,d);
- if v.kind>=0&&v.kind<=65 {
+ if v.kind>=0&&v.kind<65 {
     let fade=select(smoothstep(scene.sun.w*.59,scene.sun.w,d),smoothstep(.19,.87,d*scene.effects.w),scene.map.x==1.);
-    c+=fade*distantRooms(v,n,d);
+    c+=rooms*fade*distantRooms(v,n,d);
  }
  let alpha=select(1.,1.-reflectivity,scene.screen.z>.5);
  return vec4(airlight(display(c*scene.screen.w),-view,d,v.world.y),alpha);
@@ -611,7 +737,7 @@ fn illuminate(v:Output,n:vec3<f32>,view:vec3<f32>,base:vec3<f32>,leaf:f32,d:f32)
  }
  let d=distance(v.world,scene.eye.xyz);
  let view=normalize(scene.eye.xyz-v.world);
- var normal=surfaceNormal(v.world);
+ var normal=surfaceNormal(v.relative);
  let pixel=fwidth(v.world);
  let footprint=fwidth(v.uv);
  // A metre of wall can cover many pixels in an overhead map even when
@@ -663,6 +789,9 @@ fn illuminate(v:Output,n:vec3<f32>,view:vec3<f32>,base:vec3<f32>,leaf:f32,d:f32)
    if abs(dot(p,a.zw))<b.x && abs(dot(p,vec2(-a.w,a.z)))<b.y {discard;}
   }
   base*=1.+(.08*(noise(floor(v.world.xz*8.))-.5)+.09*(noise(floor(v.world.xz*51.))-.5))*(1.-smoothstep(4.,48.,d));
+ }else if v.kind == -15 {
+  // Civic and shop glazing reflects without adding household occupancy.
+  pane=1.;
  }else if v.kind == -11 {
   window(noise(floor(v.world.xz*.38)+floor(v.world.y/3.2)));
   if scene.effects.y>0. {
@@ -692,11 +821,16 @@ fn illuminate(v:Output,n:vec3<f32>,view:vec3<f32>,base:vec3<f32>,leaf:f32,d:f32)
   let joint=max(abs(fract(block.x)-.5),abs(fract(block.y)-.5));
   base*=mix(1.,.96+.13*noise(floor(block))-.13*smoothstep(.46,.5,joint),stoneFade);
   if v.uv.y>0. && v.uv.y<.45 { base*=.77; }
- }else if v.kind>0 && v.kind<64 && (buildingMap || d<scene.sun.w) {
+ }else if v.kind>0 && v.kind<=95 && (buildingMap || d<scene.sun.w) {
   let travelFade=max(smoothstep(.6*scene.sun.w,scene.sun.w,d),smoothstep(.38,1.5,max(footprint.x,footprint.y)));
   let mapFade=max(smoothstep(.19,.87,d*scene.effects.w),smoothstep(.32,1.05,max(wallPixel,floorPixel)));
   let fade=select(travelFade,mapFade,buildingMap);
-  if fade<1. {base=mix(facade(v,normal,view,footprint),base,fade);}
+  if fade<1. {
+    base=mix(facade(v,normal,view,footprint),base,fade);
+    // Fade the material along with the colour at the façade cutoff.
+    pane*=1.-fade;
+    room*=1.-fade;
+  }
  }else if v.kind==0 && abs(normal.y)<.25 && d<scene.sun.w {
   // Break up broad masonry faces without adding detail to glass or trim.
   // Global height keeps the courses aligned on neighbouring wall segments.

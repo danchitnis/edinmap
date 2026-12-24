@@ -1,3 +1,6 @@
+import './graphics.css';
+import { graphics, clock } from './graphics.ts';
+import { cityLight } from './light.ts';
 import { angle, decodeView, encodeView, type View } from '../../../shared/view-link.ts';
 import { city as region } from '#city/index.ts';
 import { MathUtils, PerspectiveCamera, Scene, Vector3, WebGLRenderer } from 'three';
@@ -189,18 +192,17 @@ export function start() {
     canvas.focus();
     fly(new Vector3(x, focusGround(x, z) ?? controls.target.y, z), range);
   });
+  const popovers = new Map<HTMLElement, HTMLElement>();
   function dismiss() {
-    for (const [id, box] of [
-      ['search', search],
-      ['settings', preferences],
-      ['share', sharePanel],
-    ] as const) {
+    for (const [button, box] of popovers) {
       box.hidden = true;
-      element('#' + id).setAttribute('aria-expanded', 'false');
+      button.setAttribute('aria-expanded', 'false');
     }
   }
-  function popover(id: string, box: HTMLElement) {
+  function popover(id: string, box: HTMLElement, onOpen?: () => void) {
     const button = element('#' + id);
+    popovers.set(button, box);
+    button.classList.add('popover-toggle');
     button.setAttribute('aria-controls', box.id);
     button.setAttribute('aria-expanded', 'false');
     button.onclick = () => {
@@ -210,14 +212,29 @@ export function start() {
       if (open) {
         box.hidden = false;
         button.setAttribute('aria-expanded', 'true');
-        if (box === search) void openSearch();
-        if (box === sharePanel) shareView();
+        onOpen?.();
       }
     };
   }
-  popover('search', search);
+  window.addEventListener(
+    'keydown',
+    (event) => {
+      if (event.key !== 'Escape' || dialog.open || main.inert) return;
+      for (const [button, box] of popovers) {
+        if (!box.hidden) {
+          event.stopImmediatePropagation();
+          dismiss();
+          if (box === search || box === preferences || box === sharePanel) canvas.focus();
+          else button.focus();
+          return;
+        }
+      }
+    },
+    true,
+  );
+  popover('search', search, () => void openSearch());
   popover('settings', preferences);
-  popover('share', sharePanel);
+  popover('share', sharePanel, shareView);
   element('#close-share').onclick = dismiss;
   shareUrl.onclick = () => shareUrl.select();
   copy.onclick = async () => {
@@ -244,8 +261,7 @@ export function start() {
     layers.focus();
   };
   document.addEventListener('pointerdown', (e) => {
-    if (e.target instanceof Element && !e.target.closest('.popover,#search,#settings,#share'))
-      dismiss();
+    if (e.target instanceof Element && !e.target.closest('.popover,.popover-toggle')) dismiss();
     if (e.target !== canvas) cancelTap();
     if (
       e.target instanceof Node &&
@@ -311,9 +327,16 @@ export function start() {
       renderer.setPixelRatio(Math.min(pixelRatio(), 2));
     },
   });
-  let slow = 0,
-    lastDraw = 0;
+  const lighting = cityLight(scene, renderer, refresh);
+  const hud = graphics(context, refresh);
+  popover('clock-toggle', element('#clock-panel'), hud.displayTime);
+  popover('render-toggle', element('#render-settings'), hud.sync);
+  let lastMotion = 0;
+  const lastPosition = new Vector3(),
+    lastDirection = new Vector3();
+
   function draw() {
+    const start = performance.now();
     scheduled = false;
     // During review the JPEG replaces the live frame entirely.
     if (walk.phone.frozen()) return;
@@ -327,14 +350,17 @@ export function start() {
     const inWalk = walking.value;
     const enabled = layer === 'dsm' || inWalk;
     const now = performance.now();
-    if (inWalk) {
-      const elapsed = now - lastDraw;
-      if (elapsed > 38 && elapsed < 150) slow = Math.min(30, slow + 1);
-      else if (elapsed < 22) slow = Math.max(0, slow - 0.2);
-      const ratio = Math.min(pixelRatio(), slow > 12 ? 1 : innerWidth < 750 ? 1.35 : 1.6);
-      if (renderer.getPixelRatio() !== ratio) renderer.setPixelRatio(ratio);
+    const direction = camera.getWorldDirection(new Vector3());
+    if (!camera.position.equals(lastPosition) || !direction.equals(lastDirection) || moving) {
+      lastMotion = now;
+      lastPosition.copy(camera.position);
+      lastDirection.copy(direction);
     }
-    lastDraw = now;
+    const levels = hud.begin(now, phone, now - lastMotion > 350);
+
+    const ratio = (Math.min(pixelRatio(), 2) * levels[0]!) / 100;
+    if (!phone && renderer.getPixelRatio() !== ratio) renderer.setPixelRatio(ratio);
+
     const lens = phone ? walkingView(camera) : undefined;
     network(target.x, target.z, inWalk ? 1 : controls.getDistance(), enabled, inWalk, lens);
     const cityReady = city.update(
@@ -343,7 +369,7 @@ export function start() {
       inWalk ? 1 : controls.getDistance(),
       enabled,
       inWalk,
-      innerWidth < 750 || slow > 12,
+      innerWidth < 750 || levels[1]! < 210,
       camera,
       lens,
     );
@@ -399,7 +425,15 @@ export function start() {
       const ratio = 2400 / Math.max(w, h);
       renderer.setDrawingBufferSize(Math.round(w * ratio), Math.round(h * ratio), 1);
     }
-    renderer.render(scene, camera);
+    const updateShadow = lighting.update(
+      camera,
+      inWalk ? camera.position : target,
+      walk.phone.shutterTime() ?? clock.instant(),
+      inWalk || natural.value,
+      levels,
+      walk.phone.shutterTime() !== undefined,
+    );
+    hud.draw(start, updateShadow ? lighting.shadows : null, () => renderer.render(scene, camera));
     if (capture) walk.phone.capture();
   }
   function move() {
@@ -569,11 +603,6 @@ export function start() {
       event.ctrlKey
     )
       return;
-    if (event.key === 'Escape' && (!search.hidden || !preferences.hidden || !sharePanel.hidden)) {
-      dismiss();
-      canvas.focus();
-      return;
-    }
     if (walk.phone.active() || !sharePanel.hidden) return;
     if (event.code === 'KeyP' && !event.repeat) {
       dismiss();

@@ -33,7 +33,7 @@ tar -cf - "${owner[@]}" -C build/desktop edinburgh | split -b 1900m -a 3 - "$out
 # Explicit manifest allowlist keeps cache files and unrelated local data out.
 node --input-type=module -e 'import {readFileSync} from "node:fs"; for(const file of Object.keys(JSON.parse(readFileSync("public/city/v1/manifest.json"))))console.log("v1/"+file)' > "$out/web-list"
 (cd public/city && tar -cf "$out/web-v1.tar" "${owner[@]}" -T "$out/web-list" credits.txt v1/{manifest,coverage,estates,sources}.json)
-tar -rf "$out/web-v1.tar" "${owner[@]}" -C public views/buildings.jpg views/slope.jpg views/terrain.jpg
+tar -rf "$out/web-v1.tar" "${owner[@]}" -C public lamps.bin views/buildings.jpg views/slope.jpg views/terrain.jpg
 mv "$out/web-list" "$out/database-files.txt"
 cp build/desktop/edinburgh/credits.txt "$out/"
 cp build/desktop/edinburgh/city.json "$out/"

@@ -12,6 +12,7 @@ import {
   rmSync,
 } from 'node:fs';
 import { dirname, join } from 'node:path';
+import lamps from '../cities/edinburgh/pipeline/lamps.json' with { type: 'json' };
 import { webBuild } from './paths.ts';
 import { city } from '../cities/edinburgh/index.ts';
 import { validateWebManifest } from '../cities/edinburgh/pipeline/manifest.ts';
@@ -35,6 +36,8 @@ function webManifest(root = 'public') {
 // Public files are copied verbatim by Astro, even when Git ignores them.
 export function checkAssets(root: string, built: boolean, manifest = webManifest()) {
   const expected = new Set([...webFiles, ...Object.keys(manifest).map((name) => prefix + name)]);
+  // KIT1 light heads are a generated sidecar. Older web builds predate it.
+  if (existsSync(join(root, 'lamps.bin'))) expected.add('lamps.bin');
   if (built) {
     expected.add('index.html');
     expected.add('photo-survey.json');
@@ -52,8 +55,15 @@ export function checkAssets(root: string, built: boolean, manifest = webManifest
     const generated =
       built && (name === '_headers' || /^_astro\/[\w.-]+[.-][\w-]{8}\.(js|css|woff2?)$/.test(name));
     if (!generated && !expected.delete(name)) throw Error('Unexpected web asset ' + path);
-    const sha = name.startsWith(prefix) && manifest[name.slice(prefix.length)];
-    if (built && sha && createHash('sha256').update(readFileSync(path)).digest('hex') !== sha)
+    const sha =
+      name === 'lamps.bin'
+        ? lamps['lamps.bin']
+        : name.startsWith(prefix) && manifest[name.slice(prefix.length)];
+    if (
+      (built || name === 'lamps.bin') &&
+      sha &&
+      createHash('sha256').update(readFileSync(path)).digest('hex') !== sha
+    )
       throw Error('Web city checksum mismatch for ' + path);
     total++;
     bytes += stat.size;

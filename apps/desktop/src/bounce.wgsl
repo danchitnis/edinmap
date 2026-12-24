@@ -87,9 +87,13 @@ fn unproject(p:vec2<i32>)->vec3<f32>{
    }
    c+=fade*(.32*sum-.23*occlusion*c)/f32(count);
  }
- if base.a<.99&&data[29].x>=2.&&fade>0.{
+ if base.a<.999&&data[29].x>1.&&fade>0.{
    let r=reflect(normalize(pos),n);
    let count=select(12,26,data[29].x>=3.);
+   // Preserve the analytic reflection where the screen cannot supply a
+   // reliable sample. Only accept a crossing from in front of a surface.
+   let strength=smoothstep(1.,2.,data[29].x)*fade*(1.-base.a);
+   var previous=0.;
    var t=.28;
    for(var i=0;i<count;i++){
       let sample=pos+r*t;
@@ -98,11 +102,15 @@ fn unproject(p:vec2<i32>)->vec3<f32>{
       if q.w<=0.||any(uv<vec2(0.))||any(uv>=vec2(1.)){break;}
       let at=vec2<i32>(uv*data[38].xy);
       let gap=length(sample)-length(unproject(at));
-      if gap>0.&&gap<.25+.16*t&&t>.5{
+      let thickness=.25+.16*t;
+      if previous<0.&&gap>0.&&gap<thickness&&t>.5{
          let edge=max(abs(uv.x-.5),abs(uv.y-.5));
-         c=mix(c,textureLoad(image,at,0).rgb,(1.-base.a)*fade*(1.-smoothstep(.36,.5,edge)));
+         let trust=(1.-smoothstep(.36,.5,edge))*(1.-smoothstep(.45,1.,gap/thickness));
+         let hit=textureSampleLevel(image,bilinear,uv,0.).rgb;
+         c=mix(c,hit,strength*trust);
          break;
       }
+      previous=gap;
       t=t*select(1.37,1.16,count>12)+.17;
    }
  }

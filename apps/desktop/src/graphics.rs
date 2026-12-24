@@ -17,6 +17,7 @@ impl Priority {
 #[derive(Default)]
 pub struct Effects {
     pub level: u8,
+    pub(crate) facade_loss: f32,
 }
 impl Effects {
     pub fn step(&mut self, s: &Settings, current: f32, ms: f32) -> f32 {
@@ -47,17 +48,31 @@ impl Effects {
     // uploads. A stationary comparison always uses the requested values.
     pub fn settle(&mut self, s: &Settings, scale: &mut f32, still: bool) {
         if still || !s.adaptive {
-            self.level = 0;
+            *self = Self::default();
             *scale = s.scale;
         }
     }
-    pub fn distance(&self, s: &Settings) -> f32 {
-        if s.adaptive && self.level == 3 {
-            s.detail * 0.6
-        } else {
-            s.detail
+    // The distance band for procedural windows must move continuously too.
+    // Otherwise the last load tier removes entire streets in a single frame.
+    pub fn fade_facades(&mut self, s: &Settings, dt: f32, idle: f32) {
+        if !s.adaptive || idle >= 0.35 {
+            self.facade_loss = 0.;
+            return;
         }
+        let goal = if self.level == 3 {
+            1. - recovery(idle)
+        } else {
+            0.
+        };
+        let step = dt / 0.14;
+        self.facade_loss = goal.clamp(self.facade_loss - step, self.facade_loss + step);
     }
+    pub fn distance(&self, s: &Settings) -> f32 {
+        s.detail * (1. - 0.4 * self.facade_loss)
+    }
+}
+fn recovery(idle: f32) -> f32 {
+    ((idle - 0.19) / 0.16).clamp(0., 1.)
 }
 #[derive(Default, Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Preset {
@@ -115,12 +130,27 @@ impl Settings {
         let mut v = self.levels;
         for (i, q) in v.iter_mut().enumerate() {
             if self.adaptive && cost > 0 {
+                // Keep the sky term on glass while dropping the expensive
+                // screen-space rays. Only the user can switch glass off.
+                let floor = u8::from(*q > 0 && i != 6);
                 *q = q
                     .saturating_sub(cost.saturating_sub(u8::from(!matches!(i, 1 | 6))))
-                    .max(u8::from(*q > 0 && matches!(i, 0 | 2 | 3 | 4 | 5)));
+                    .max(floor);
             }
         }
         v
+    }
+    // Between levels one and two, the fractional part is confidence in
+    // screen-space rays. Recover before the 350 ms stationary comparison.
+    pub fn reflection_level(&self, active: u8, previous: f32, dt: f32, idle: f32) -> f32 {
+        let goal = f32::from(active);
+        if !self.adaptive || self.levels[1] < 2 || previous < 1. || idle >= 0.35 {
+            return goal;
+        }
+        let step = dt / 0.14;
+        goal.max(1. + recovery(idle))
+            .clamp(previous.min(2.) - step, previous + step)
+            .max(1.)
     }
     // Presets are templates. Editing a slider never changes the frame-rate
     // policy, and returning to a template restores its name.
@@ -216,7 +246,7 @@ impl Game {
         };
         let response = s.graphics_slider(ui, index, actual);
         if response.changed() {
-            self.effects.level = 0;
+            self.effects = Effects::default();
             self.scale = s.scale;
         }
         let hint = match index {
@@ -244,7 +274,7 @@ impl Game {
                         {
                             p.apply(&mut self.settings);
                             self.scale = self.settings.scale;
-                            self.effects.level = 0;
+                            self.effects = Effects::default();
                         }
                     }
                 });
@@ -270,7 +300,7 @@ impl Game {
                             s.adaptive = choice.is_some();
                             s.identify_profile();
                             self.scale = s.scale;
-                            self.effects.level = 0;
+                            self.effects = Effects::default();
                         }
                     }
                 });
@@ -287,6 +317,56 @@ impl Game {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn adaptive_load_preserves_glass_and_explicit_off() {
+        let mut s = Settings::default();
+        for tier in 0..=3 {
+            s.levels[1] = tier;
+            for cost in 0..=3 {
+                assert_eq!(
+                    s.active(cost)[1],
+                    tier.saturating_sub(cost).max(tier.min(1))
+                );
+            }
+        }
+    }
+    #[test]
+    fn ultra_blends_screen_rays_and_respects_the_slider() {
+        let mut s = Settings::default();
+        let dt = 1. / 120.;
+        let mut last = 2.;
+        for i in 0..90 {
+            let idle = ((i as f32 - 40.) * dt).max(0.);
+            let level = s.reflection_level(if idle < 0.35 { 1 } else { 2 }, last, dt, idle);
+            assert!((1. ..=2.).contains(&level) && (level - last).abs() < 0.07);
+            if i == 35 {
+                assert_eq!(level, 1.);
+            }
+            last = level;
+        }
+        assert_eq!(last, 2.);
+        s.levels[1] = 0;
+        assert_eq!(s.reflection_level(0, last, dt, 0.), 0.);
+    }
+    #[test]
+    fn facade_distance_is_continuous_through_heavy_load_and_recovery() {
+        let s = Settings::default();
+        let mut e = Effects {
+            level: 3,
+            facade_loss: 0.,
+        };
+        let mut previous = s.detail;
+        for frame in 0..60 {
+            e.fade_facades(&s, 1. / 60., ((frame as f32 - 20.) / 60.).max(0.));
+            let current = e.distance(&s);
+            assert!((current - previous).abs() < 0.05 * s.detail);
+            if frame == 18 {
+                assert_eq!(current, 0.6 * s.detail);
+            }
+            previous = current;
+        }
+        assert_eq!(previous, s.detail);
+    }
     #[test]
     fn policy_order_and_recovery() {
         for priority in [Priority::Resolution, Priority::Effects, Priority::Automatic] {
@@ -395,7 +475,10 @@ mod tests {
         for preset in Preset::ALL {
             let mut s = Settings::default();
             preset.apply(&mut s);
-            let mut e = Effects { level: 3 };
+            let mut e = Effects {
+                level: 3,
+                facade_loss: 1.,
+            };
             let mut scale = 0.45;
             e.settle(&s, &mut scale, true);
             assert_eq!(scale, s.scale);

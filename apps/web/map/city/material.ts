@@ -1,3 +1,4 @@
+import { lighting, lightShader } from '../light.ts';
 import {
   BufferAttribute,
   BufferGeometry,
@@ -63,7 +64,7 @@ const facadeShader = `
        c=vec3(.19,.19,.18);
        if(pane.x<width&&pane.y<.243){
          c=mix(vec3(.13,.18,.21),vec3(.48,.59,.63),variance*.65+local.y*.32);
-         if(variance>.93)c=vec3(.92,.75,.48);
+
          if(pane.x<.009||pane.y<.009)c=vec3(.84,.81,.73);
          if(shop){
            c=mix(vec3(.09,.155,.17),vec3(.32,.45,.54),local.y);
@@ -74,8 +75,9 @@ const facadeShader = `
            if(pane.x<.14&&local.y>.08&&local.y<.58)c*=.75;
            if(local.y>.60)c=vec3(.27,.33,.35);
          } else {
-           float reflection=pow(1.-abs(dot(n,normalize(cameraPosition-pos))),2.);
-           c=mix(c,vec3(.64,.76,.83),.5*reflection);
+           if((shop||min(pane.x,pane.y)>.009)&&(!shop||(uvWall.y>=.8&&local.y<=.82))){
+             windowLight(hash2(cell+round(colour.rb*255.)));
+           }
            if(local.y>.69&&!shop)c*=.78;
          }
        }
@@ -90,6 +92,7 @@ const facadeShader = `
 
 const material = viewMaterial({
   uniforms: {
+    ...lighting,
     ...mosaicUniforms,
     ...surfaceUniforms,
     scaleY: exaggeration,
@@ -107,7 +110,9 @@ const material = viewMaterial({
  varying vec2 uvWall;
  flat varying float style;
  varying vec3 pos;
+ varying float surveyHeight;
  void main(){
+   surveyHeight=position.y;
    pos=position;
    // Extend buried wall vertices with the terrain exaggeration on steep
    // slopes. The eaves and roof keep their true height above the anchor.
@@ -158,6 +163,9 @@ const material = viewMaterial({
  ${mosaicShader}
  ${planShader}
  uniform bool walking;
+ #define LANDMARKS vec3(p.x,surveyHeight,p.z)
+ varying float surveyHeight;
+ ${lightShader}
  ${fogShader}
  varying vec3 colour;
  varying vec2 uvWall;
@@ -176,7 +184,7 @@ const material = viewMaterial({
  }
  void main(){
  vec3 n=normalize(cross(dFdx(pos),dFdy(pos)));
- float light=.69+.4*max(0.,dot(n,normalize(vec3(-.68,.73,.52))))+.11*n.y;
+
  float dist=length(cameraPosition-pos);
  vec3 c=colour;
  if(style==${roofStyle}. || style==${flatRoofStyle}.){
@@ -270,13 +278,20 @@ const material = viewMaterial({
  }
  if(style==${foliageStyle}. && dist<150.){
    // Broken highlights across the crown, fixed in world space during rotation.
-   vec2 foliage=vec2(pos.x+pos.z*.6,pos.y-pos.z*.53);
-   float cluster=rand(floor(foliage*2.8));
-   float leaves=rand(floor(foliage*11.));
+   float cluster=leafNoise(pos*2.4);
+   float leaves=leafNoise(pos*9.);
+   vec2 radial=pos.xz-uvWall;
+   if(dynamicLight&&quality.x>0.&&length(radial)>.01){
+     vec3 crown=normalize(vec3(radial.x,length(radial)*(n.y*.76+.12),radial.y));
+     float blend=1.-smoothstep(35.,150.,dist);
+     n=normalize(mix(n,crown,.55*blend)+.42*blend*(vec3(leaves,cluster,leafNoise(pos*6.))-.5));
+   }
    c*=1.+(.27*(cluster-.5)+.32*(leaves-.5))*(1.-smoothstep(25.,150.,dist));
  }
  if(style>.5)c=shadeFacade(colour,uvWall,style,pos,n);
- c*=light;
+ if(style==-1.&&dynamicLight&&canopy(pos))discard;
+ if(style==-11.)windowLight(hash2(floor(pos.xz*.38)+floor(pos.y/3.2)));
+ c=illuminate(pos,n,c,style,style==-1.?1.:0.);
  if(walking)c=walkFog(c,dist);
  ${phoneDepth}
  gl_FragColor=vec4(c,1.);
@@ -295,7 +310,7 @@ export function mesh({ positions, attributes }: Buffers) {
 
 function skylineMaterial(walls: boolean) {
   return viewMaterial({
-    uniforms: { visibility },
+    uniforms: { ...lighting, visibility },
     defines: walls ? { WALLS: 1 } : {},
     side: DoubleSide,
     vertexShader: `
@@ -316,7 +331,9 @@ function skylineMaterial(walls: boolean) {
       gl_Position=projectionMatrix*viewMatrix*vec4(pos,1.);
     }`,
     fragmentShader: `
-    ${fogShader}
+    #define LANDMARKS p
+    ${lightShader}
+ ${fogShader}
     #ifdef WALLS
       ${facadeShader}
       varying vec2 uvWall;
@@ -325,14 +342,14 @@ function skylineMaterial(walls: boolean) {
     varying vec3 pos, colour;
     void main(){
       vec3 n=normalize(cross(dFdx(pos),dFdy(pos)));
-      float light=.69+.4*max(0.,dot(n,normalize(vec3(-.68,.73,.52))))+.11*n.y;
+
       float dist=length(cameraPosition-pos);
       vec3 c=colour;
       #if defined(WALLS) && defined(PHONE_VIEW)
         c=shadeFacade(colour,uvWall,style,pos,n);
       #endif
       ${phoneDepth}
-      gl_FragColor=vec4(walkFog(c*light,dist),1.);
+      gl_FragColor=vec4(walkFog(illuminate(pos,n,c,0.,0.),dist),1.);
     }`,
   });
 }

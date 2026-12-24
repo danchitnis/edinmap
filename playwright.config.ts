@@ -5,6 +5,7 @@ export default defineConfig({
   testMatch: '*.spec.ts',
   outputDir: 'build/checks/browser',
   workers: 1,
+  projects: [{ name: 'chrome' }],
   timeout: 90000,
   expect: { timeout: 25000 },
   use: {

@@ -1,4 +1,5 @@
 {
+  "openingTimeUtc": 1782044100,
   "inset": 16,
   "button": 38,
   "gap": 3,
@@ -27,6 +28,7 @@
     { "id": "share", "icon": "share", "label": "Share view" },
     { "id": "survey-tool", "icon": "survey", "label": "Photo survey · P" },
     { "id": "about", "icon": "info", "label": "Map information and controls" },
+    { "id": "clock-toggle", "icon": "clock", "label": "Time settings" },
     { "id": "fullscreen", "icon": "full", "label": "Full screen" },
     { "id": "settings", "icon": "settings", "label": "Settings" }
   ],

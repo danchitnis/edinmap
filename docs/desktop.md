@@ -48,7 +48,9 @@ Both apps open in **3D buildings** looking north over Edinburgh Castle. Select t
 
 Taking a picture pauses walking. Select **Save** to write a PNG to `~/Pictures/Edinmap`. The photo includes map attribution and excludes the handset, HUD and grid. **Retake** or Escape returns to the viewfinder. The thumbnail reopens the last photo until you take another or quit. **Done** or **C** returns to walking. From the live view, Escape also closes the camera.
 
-Open the sliders at top right for graphics, walking speed, eye height and saved views. Select **Gardens railway** to check rails and sleepers between the castle and Waverley. Select **Holyrood** for the [Royal Mile façade pilot](royal-mile.md), **South Bridge** to walk north above Cowgate, **Castle façade** for the rebuilt north wall or **Forth** for the bridges. Select the Edinburgh clock to hold a moment, drag the day, month, year, hour or minute to edit it, or scrub the day. **▶** advances at 60×, 600× or 3600×. **Live** restores Edinburgh time. Photos lock the sky at the shutter instant. Shared links leave the recipient’s clock and graphics alone.
+Open the sliders at top right for graphics, walking speed, eye height and saved views. Select **Gardens railway** to check rails and sleepers between the castle and Waverley. Select **Holyrood** for the [Royal Mile façade pilot](royal-mile.md), **South Bridge** to walk north above Cowgate, **Castle façade** for the rebuilt north wall or **Forth** for the bridges.
+
+Both apps open paused at Edinburgh solar noon on 21 June 2026 (13:15 BST). Select the clock in the top-right toolbar to show or hide the controls. Closing the panel keeps the chosen time and playback mode. Edit the date and time or drag the slider to pause at a specific moment. **▶** advances at 60×, 600× or 3600×. **Live** follows the current Edinburgh time. Photos lock the sky at the shutter instant. Shared links leave the recipient’s clock and graphics alone.
 
 **F3** toggles live statistics. Click FPS to collapse the list, click a row to pin a setting and press Escape to unpin. The bars show rolling milliseconds relative to the display budget. CPU and GPU overlap. The scene includes materials, sky, foliage and lamps. GPU effects includes screen-space reflections, indirect illumination and glow. GPU shadows adds the active cascades. Cached shadow frames contribute zero to the mean. Hover for the last shadow update, or hover over FPS for display wait and approximate GPU allocation. Missing timer data is labelled.
 
@@ -59,11 +61,11 @@ Open the sliders at top right for graphics, walking speed, eye height and saved 
 | Cinematic | 1,900 m | 900 m | 100% | Fixed high sampling |
 | Custom | Adjustable | Adjustable | Adjustable | Individual sliders from 0 to 3 |
 
-Ultra and Performance use the chosen adaptive policy while moving. **Automatic** adjusts effects and resolution together. **Resolution first** preserves effects until scale reaches its minimum. **Effects first** reduces effect quality first. Cinematic selects **Fixed quality**, which disables adaptation. Moving a slider preserves the policy, including when the profile becomes Custom. Restoring all preset values restores its name.
+Ultra and Performance use the chosen adaptive policy while moving. **Automatic** adjusts effects and resolution together. **Resolution first** preserves effects until scale reaches its minimum. **Effects first** reduces effect quality first. Cinematic selects **Fixed quality**, which disables adaptation. Moving a slider preserves the policy, including when the profile becomes Custom. Restoring all preset values restores its name. With reflections enabled, adaptive rendering keeps the sky on glass and fades screen-space reflections and distant façade detail as load changes.
 
 For repeatable comparisons, pause the Edinburgh clock and keep the camera still. At rest the renderer restores the selected scale and effect levels after 350 ms. An arrow shows a temporary override, and an ellipsis beside **Detail m** indicates tile loading. That slider changes the radius of full-detail tiles. It can leave a nearby street unchanged when new tiles are behind buildings. Above a map distance of 6.5 km the full-detail radius is 400 m. **Façades m** controls the distance for individual façades during walking and flight. **Stars**, **Lamps** and **Glow** take effect after dark.
 
-Run `build/desktop/target/release/edinmap build/desktop/edinburgh --check-graphics` with a matching light field to check the Marchmont slider transitions. The command checks for an exact return to the same RGB values after changing settings and reloading tiles. It uses in-memory settings and fixed noon and evening views.
+Run `build/desktop/target/release/edinmap build/desktop/edinburgh --check-graphics` with a matching light field to check the Marchmont slider transitions. The command checks for an exact return to the same RGB values after changing settings and reloading tiles. It uses in-memory settings and fixed noon and evening views. It also tracks a Royal Mile pane through 48 frames at varying render scales and checks for duplicate windows. Set `EDINMAP_CHECK_VIEWS=1` to compare adaptive and fixed sky reflections at every saved viewpoint. The offline `--verify` pass checks the window materials in the Edinburgh tiles and bay model.
 
 Settings live under `~/Library/Application Support/Edinmap/`. View distance covers 2–30 km, with at most 48 full detail cells. Quality does not change collisions, paths or elevation.
 
@@ -71,7 +73,16 @@ On macOS, `tools/local-app.sh` bundles a matching `build/desktop/edinburgh.lit.g
 
 The field stores sky occlusion, a directional estimate for diffuse bounce and unobstructed lamp contributions on a 3.125 m grid. The viewer loads it and the surveyed lamp heads before the first draw. Static rays exclude individual trees and street furniture. Four cached shadow maps follow the sun or moon, with detailed foliage in the inner views. **Haze** adjusts atmospheric scattering and **Glow** controls the spread of bright lights. Both range from 0 to 3. Distant windows use average occupancy as individual panes become smaller than a pixel.
 
+[Landmark lighting](landmark-lighting.md) uses the same positions and event dates in both apps. Select **Castle** at 20:00 on 21 December 2026 for the warm wash or on 30 November 2020 for blue. **Lamps** controls these lights. On Mac, the build also packages a separate Metal visibility field and reflected views of the Forth Bridge. The graphics check covers the castle from the ground and in flight, and checks the bridge reflection when that field is present.
+
 For a native lighting check, run `build/desktop/target/release/edinmap build/desktop/edinburgh --lighting-views build/checks/skyline/sample 12`. Set `EDINMAP_HORIZON_ONLY=1` with a separate output directory to repeat a night view after a time change without any detailed tiles. Set `EDINMAP_NO_SHADOWS=1` for matching December noon controls.
+
+The web graphics button is the monitor icon in the top-right toolbar. The browser uses smaller local light and detail budgets. Regenerate the web lamp asset from a verified KIT1 pack after a pack change. Keep generated binaries out of Git. The expected compressed digest lives in `cities/edinburgh/pipeline/lamps.json`. Check the fixture count and update it when adopting a changed district pack.
+
+```sh
+tools/cargo.sh build --locked --release
+build/desktop/target/release/edinmap build/desktop/edinburgh --export-lights public/lamps.bin
+```
 
 For repeatable native captures set `EDINMAP_TIME` to Unix UTC seconds, for example `1782043200` for 21 June 2026 at 13:00 BST, and `EDINMAP_PROFILE` to performance, ultra or cinematic. Use `EDINMAP_FULLSCREEN=1` or `EDINMAP_NO_STATS=1` for the window benchmark. The inspection-only views `Ross Fountain` and `Wooded path` work with `--snapshot` without changing the 42 saved cameras. The standalone `swift tools/metal-light-check.swift build/desktop/edinburgh Holyrood build/checks/rays.ppm` experiment traces the loaded building triangles in nine cells. It excludes terrain, instanced models and the full material pass.
 

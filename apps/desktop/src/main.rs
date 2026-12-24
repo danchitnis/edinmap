@@ -1,5 +1,6 @@
 mod atlas;
 mod daylight;
+mod glazing;
 mod graphics;
 mod graphics_check;
 mod lamps;
@@ -498,7 +499,7 @@ impl Game {
             return;
         }
         self.map_ui(ctx);
-        self.clock.ui(ctx);
+        self.clock.ui(ctx, self.settings.overlay);
         if self.settings.overlay {
             self.performance_hud(ctx);
         }
@@ -712,7 +713,13 @@ impl Game {
             Some(dt)
         };
         gpu.atmosphere = self.settings.atmosphere;
-        gpu.configure(self.settings.active(cost));
+        if self.phone.active {
+            gpu.configure(self.settings.levels);
+        } else {
+            let idle = now.saturating_duration_since(self.motion).as_secs_f32();
+            self.effects.fade_facades(&self.settings, dt, idle);
+            gpu.configure_motion(&self.settings, cost, dt, idle);
+        }
         let before_wait = Instant::now();
         let image = match self.surface.get_current_texture() {
             Ok(v) => v,
@@ -1010,6 +1017,7 @@ impl ApplicationHandler for App {
                     } else if !k.repeat {
                         let map = g.nav.active;
                         match code {
+                            Key::Escape if g.clock.open => g.clock.open = false,
                             Key::Escape if g.selected.take().is_some() => {}
                             Key::Escape => {
                                 g.keys.clear();
@@ -1070,6 +1078,7 @@ impl ApplicationHandler for App {
                         g.release_map()
                     }
                 } else if !response.consumed && !g.menu {
+                    g.clock.open = false;
                     if g.nav.active {
                         g.press_map(button == MouseButton::Right)
                     } else {
@@ -1138,7 +1147,15 @@ fn main() -> Result<()> {
     match args.next().as_deref() {
         Some("--verify") => city.verify(),
         Some("--check-graphics") => graphics_check::run(&city),
-Some("--export-lights")=>lamps::export(&city,std::path::Path::new(&args.next().context("Output file required")?)),
+        Some("--verify-floodlights") => {
+            let file = PathBuf::from(args.next().context("Cache file required")?);
+            render::floodlights::verify(&city, &file)
+        }
+        Some("--export-floodlights") => {
+            let file = PathBuf::from(args.next().context("Output file required")?);
+            render::floodlights::export(&city, &file)
+        }
+        Some("--export-lights")=>lamps::export(&city,std::path::Path::new(&args.next().context("Output file required")?)),
         Some("--walk-route") => replay::walk_route(&city, &args.next().context("Pass a route file")?),
         Some("--replay") => replay::compare(&city, &args.next().context("Pass a route file")?),
         Some(mode @ ("--snapshot" | "--profile" | "--snapshots" | "--lighting-views")) => inspect::run(&city, mode, args),
@@ -1207,10 +1224,14 @@ mod tests {
     }
     #[test]
     fn adaptation() {
+        let peak = || Effects {
+            level: 3,
+            ..Effects::default()
+        };
         let s = Settings::default();
-        assert!(Effects { level: 3 }.step(&s, 1., 30.) < 1.);
-        assert_eq!(Effects { level: 3 }.step(&s, 0.45, 60.), 0.45);
-        assert!(Effects { level: 3 }.step(&s, 0.6, 12.) > 0.6);
+        assert!(peak().step(&s, 1., 30.) < 1.);
+        assert_eq!(peak().step(&s, 0.45, 60.), 0.45);
+        assert!(peak().step(&s, 0.6, 12.) > 0.6);
         for target in [30, 60] {
             let s = Settings {
                 target,
@@ -1218,17 +1239,14 @@ mod tests {
             };
             let mut scale = 1.;
             for _ in 0..16 {
-                scale = Effects { level: 3 }.step(&s, scale, 2000. / target as f32)
+                scale = peak().step(&s, scale, 2000. / target as f32)
             }
             assert_eq!(scale, 0.45);
             for _ in 0..32 {
-                scale = Effects { level: 3 }.step(&s, scale, 800. / target as f32)
+                scale = peak().step(&s, scale, 800. / target as f32)
             }
             assert_eq!(scale, 1.);
-            assert_eq!(
-                Effects { level: 3 }.step(&s, 0.8, 1080. / target as f32),
-                0.8
-            );
+            assert_eq!(peak().step(&s, 0.8, 1080. / target as f32), 0.8);
         }
     }
 }

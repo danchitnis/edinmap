@@ -77,7 +77,7 @@ pub struct Clock {
     pub utc: f64,
     pub rate: i32,
     pub speed: i32,
-    open: bool,
+    pub open: bool,
 }
 impl Default for Clock {
     fn default() -> Self {
@@ -86,8 +86,8 @@ impl Default for Clock {
             .and_then(|s| s.parse::<f64>().ok())
             .filter(|t| (946684800.0..4102444800.).contains(t));
         Self {
-            utc: fixed.unwrap_or_else(now),
-            rate: if fixed.is_some() { 0 } else { 1 },
+            utc: fixed.unwrap_or(crate::interface::UI.opening_time_utc),
+            rate: 0,
             speed: 600,
             open: false,
         }
@@ -105,30 +105,49 @@ impl Clock {
             self.rate = 0;
         }
     }
-    pub fn ui(&mut self, ctx: &egui::Context) {
-        let mut date = fields(self.utc);
+    pub fn ui(&mut self, ctx: &egui::Context, stats: bool) {
+        if !self.open {
+            return;
+        }
+        let inset = crate::interface::UI.inset;
+        let right = if stats { inset + 202. } else { inset };
         egui::Area::new("edinburgh time".into())
-            .anchor(egui::Align2::CENTER_TOP, [0., 10.])
+            .anchor(egui::Align2::RIGHT_TOP, [-right, 78.])
+            .movable(false)
             .show(ctx, |ui| {
                 super::graphics::overlay().show(ui, |ui| {
                     ui.spacing_mut().item_spacing.x = 4.;
+                    let mut date = fields(self.utc);
+                    let previous = date;
+                    let fields_row = ui.horizontal(|ui| {
+                        for (i, span, label, separator) in [
+                            (2, 1..=31, "Day", "/"),
+                            (1, 1..=12, "Month", "/"),
+                            (0, 2000..=2099, "Year", ""),
+                            (3, 0..=23, "Hour", ":"),
+                            (4, 0..=59, "Minute", ""),
+                        ] {
+                            ui.add(
+                                egui::DragValue::new(&mut date[i])
+                                    .range(span)
+                                    .custom_formatter(|n, _| format!("{:02}", n as i32)),
+                            )
+                            .on_hover_text(label);
+                            if separator.is_empty() {
+                                ui.add_space(3.);
+                            } else {
+                                ui.label(separator);
+                            }
+                        }
+                        ui.label(if bst(self.utc) { "BST" } else { "GMT" });
+                    });
                     ui.horizontal(|ui| {
                         if ui.selectable_label(self.rate == 1, "Live").clicked() {
                             self.rate = 1;
                             self.utc = now();
                         }
-                        if ui
-                            .button(format!(
-                                "{:02}/{:02}/{}  {:02}:{:02}",
-                                date[2], date[1], date[0], date[3], date[4]
-                            ))
-                            .clicked()
-                        {
-                            self.open = !self.open;
-                            self.rate = 0;
-                        }
-                        if ui.button(if self.rate > 1 { "Ⅱ" } else { "▶" }).clicked() {
-                            self.rate = if self.rate > 1 { 0 } else { self.speed };
+                        if ui.button(if self.rate != 0 { "Ⅱ" } else { "▶" }).clicked() {
+                            self.rate = if self.rate != 0 { 0 } else { self.speed };
                         }
                         if ui.button(format!("{}×", self.speed)).clicked() {
                             self.speed = match self.speed {
@@ -140,24 +159,8 @@ impl Clock {
                                 self.rate = self.speed;
                             }
                         }
-                    });
-                    if self.open {
-                        let previous = date;
-                        ui.horizontal(|ui| {
-                            for (i, span) in [
-                                (2, 1..=31),
-                                (1, 1..=12),
-                                (0, 2000..=2099),
-                                (3, 0..=23),
-                                (4, 0..=59),
-                            ] {
-                                ui.add(
-                                    egui::DragValue::new(&mut date[i])
-                                        .range(span)
-                                        .min_decimals(0),
-                                );
-                            }
-                        });
+                        ui.spacing_mut().slider_width =
+                            fields_row.response.rect.right() - ui.cursor().left();
                         let mut minute = date[3] * 60 + date[4];
                         if ui
                             .add(egui::Slider::new(&mut minute, 0..=1439).show_value(false))
@@ -166,10 +169,10 @@ impl Clock {
                             date[3] = minute / 60;
                             date[4] = minute % 60;
                         }
-                        if date != previous {
-                            self.utc = manual(date);
-                            self.rate = 0;
-                        }
+                    });
+                    if date != previous {
+                        self.utc = manual(date);
+                        self.rate = 0;
                     }
                 });
             });
@@ -184,6 +187,7 @@ pub struct Sky {
     pub lamps: f32,
     pub homes: f32,
     pub sidereal: f32,
+    pub evening: f32,
 }
 fn smooth(a: f64, b: f64, x: f64) -> f64 {
     let q = ((x - a) / (b - a)).clamp(0., 1.);
@@ -272,12 +276,45 @@ impl Sky {
             lamps: lamps as f32,
             homes: (occupancy * lamps) as f32,
             sidereal: theta as f32,
+            // YYMMDD is exactly representable in the shader. A dated colour
+            // starts at dusk and never repeats on a subsequent anniversary.
+            evening: if h >= 12. {
+                let [y, m, d, _, _] = fields(utc);
+                ((y - 2000) * 10000 + m * 100 + d) as f32
+            } else {
+                -1.
+            },
         }
     }
 }
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn opening_clock_is_paused_at_solstice_noon() {
+        let noon = crate::interface::UI.opening_time_utc;
+        assert_eq!(fields(noon), [2026, 6, 21, 13, 15]);
+        for offset in [-60., 60.] {
+            assert!(Sky::at(noon).sun.y > Sky::at(noon + offset).sun.y);
+        }
+        let mut clock = Clock::default();
+        assert!(!clock.open);
+        assert_eq!(clock.rate, 0);
+        clock.tick(DAY);
+        if std::env::var_os("EDINMAP_TIME").is_none() {
+            assert_eq!(clock.utc, noon);
+        }
+    }
+    #[test]
+    fn event_dates_follow_the_local_evening() {
+        let evening = |t| Sky::at(manual(t)).evening;
+        assert_eq!(evening([2020, 11, 30, 2, 15]), -1.);
+        assert_eq!(evening([2020, 11, 30, 20, 0]), 201130.);
+        assert_eq!(evening([2020, 12, 1, 0, 0]), -1.);
+        assert_eq!(evening([2026, 11, 30, 20, 0]), 261130.);
+        assert_eq!(evening([2025, 3, 21, 20, 0]), 250321.);
+        assert_eq!(evening([2026, 6, 21, 12, 0]), 260621.);
+    }
     #[test]
     fn civil() {
         assert_eq!(fields(946684800.), [2000, 1, 1, 0, 0]);

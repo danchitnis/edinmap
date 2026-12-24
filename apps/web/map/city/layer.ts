@@ -1,3 +1,4 @@
+import { detailRadius } from '../graphics.ts';
 import { castleCell } from '#city/castle.ts';
 import { roadFloor } from '#city/forth.ts';
 import { offshore } from '../water.ts';
@@ -125,9 +126,7 @@ export function cityLayer(scene: Scene, refresh: () => void, notice: HTMLElement
     // At long range the survey is the overview. At closer zoom replace it cell by cell.
     if (enabled && radius < 4300) {
       const reach = walk
-        ? low
-          ? 190
-          : 310
+        ? detailRadius.value
         : Math.min(low ? 730 : 1060, Math.max(210, radius * 0.74));
       for (let u = -3; u <= 3; u++)
         for (let v = -3; v <= 3; v++) {
@@ -147,7 +146,7 @@ export function cityLayer(scene: Scene, refresh: () => void, notice: HTMLElement
     let bytes = 0;
     for (const { id, d } of list) {
       const detail =
-        (radius < 270 && d < (walk ? 120 : 72)) ||
+        (radius < 270 && d < (walk ? Math.min(220, detailRadius.value * 0.4) : 72)) ||
         (natural.value && radius < 750 && id === castleCell && d === 0);
       if (bytes > (low ? 80 : 150) * 1024 * 1024 && d > 140) continue;
       wanted.set(id, detail);

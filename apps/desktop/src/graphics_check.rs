@@ -29,11 +29,14 @@ impl Scene<'_> {
         Ok(())
     }
     fn draw(&mut self, s: &Settings) -> Result<Vec<u8>> {
+        self.gpu.configure(s.levels);
+        self.render(s)
+    }
+    fn render(&mut self, s: &Settings) -> Result<Vec<u8>> {
         let size = [1280., 800.].map(|n| (n * s.scale) as u32);
         if size != self.frame.size {
             self.frame = Frame::new(&self.gpu.device, size);
         }
-        self.gpu.configure(s.active(0));
         self.gpu.atmosphere = s.atmosphere;
         let mut encoder = self.gpu.device.create_command_encoder(&Default::default());
         self.gpu.draw(
@@ -218,6 +221,175 @@ pub fn run(city: &City) -> Result<()> {
         );
         check_same("Façades", &baseline, &scene.draw(&s)?)?;
     }
+    if city.city == "edinburgh" {
+        check_landmarks(&mut scene)?;
+        check_glass(&mut scene)?;
+        if std::env::var_os("EDINMAP_CHECK_VIEWS").is_some() {
+            check_view_reflections(&mut scene)?;
+        }
+    }
     println!("All graphics round trips matched byte for byte");
+    Ok(())
+}
+
+// Change only the dated colour to separate the floodlights from moonlight,
+// exposure and street lighting. Repeat with no detailed cells in memory.
+fn check_landmarks(scene: &mut Scene<'_>) -> Result<()> {
+    let mut s = Settings::default();
+    Preset::Ultra.apply(&mut s);
+    scene.gpu.sky = daylight::Sky::at(NIGHT);
+    for cold in [false, true] {
+        if cold {
+            scene.tiles.clear();
+            scene.gpu.retain(&scene.tiles);
+            scene.eye = Vec3::new(2670., 1340., -87.);
+            scene.direction = (Vec3::new(2610., 120., -987.) - scene.eye).normalize();
+        } else {
+            scene.eye = Vec3::new(2815., 114.68, -993.);
+            scene.direction = Vec3::new(-1., 0.09, 0.135).normalize();
+            scene.load(&s)?;
+        }
+        let ordinary = scene.draw(&s)?;
+        scene.gpu.sky.evening = daylight::Sky::at(1606766400.).evening;
+        let event = scene.draw(&s)?;
+        let changed = ordinary
+            .as_chunks::<3>()
+            .0
+            .iter()
+            .zip(event.as_chunks::<3>().0.iter())
+            .filter(|(a, b)| a[0] > a[2] && b[2] > b[0].saturating_add(20))
+            .count();
+        let view = if cold {
+            "Castle skyline"
+        } else {
+            "Castle gate"
+        };
+        println!("{view} · {changed} warm to blue pixels");
+        ensure!(
+            changed > if cold { 10 } else { 1000 },
+            "{view} lighting missing"
+        );
+        let mut off = s.clone();
+        off.levels[5] = 0;
+        let dark = scene.draw(&off)?;
+        scene.gpu.sky = daylight::Sky::at(NIGHT);
+        check_same("Lamps off", &dark, &scene.draw(&off)?)?;
+        check_same(view, &ordinary, &scene.draw(&s)?)?;
+    }
+    if scene.gpu.has_flood_atlas {
+        scene.eye = Vec3::new(-9538., 28.68, -6830.);
+        scene.direction = Vec3::new(1.16_f32.sin(), -0.028, -1.16_f32.cos()).normalize();
+        let reflection = scene.draw(&s)?;
+        let mut off = s.clone();
+        off.levels[1] = 0;
+        let dark = scene.draw(&off)?;
+        let water = reflection.len() / 5 * 3;
+        let changed = differences(&reflection[water..], &dark[water..]);
+        println!("Forth Bridge · {changed} water pixels responded");
+        ensure!(changed > 1000, "Missing Forth Bridge reflection");
+        check_same("Forth reflection", &reflection, &scene.draw(&s)?)?;
+    }
+    Ok(())
+}
+
+// Track the interior of a real pane on High Street. Neither a frame
+// difference nor overall brightness can distinguish glass from its wall.
+fn check_glass(scene: &mut Scene<'_>) -> Result<()> {
+    let mut s = Settings::default();
+    Preset::Ultra.apply(&mut s);
+    let start = Vec3::new(3320., 85.58, -1126.);
+    if scene.city.pilot {
+        return Ok(());
+    }
+    scene.gpu.sky = daylight::Sky::at(crate::interface::UI.opening_time_utc);
+    scene.eye = start;
+    scene.load(&s)?;
+    let glass = Vec3::new(3328.14, 91.94, -1111.46);
+    let wall = Vec3::new(3331.4, 91.94, -1112.15);
+    let mut off = s.clone();
+    off.levels[1] = 0;
+    let blue = |rgb: &[u8], size: [u32; 2]| -> i32 {
+        let pixels = rgb.as_chunks::<3>().0;
+        let [width, height] = size.map(|v| v as usize);
+        let centre = (height / 2) * width + width / 2;
+        let mut total = 0;
+        for row in 0..5 {
+            let first = centre + row * width - 2 * width - 2;
+            for pixel in &pixels[first..first + 5] {
+                total += i32::from(pixel[2]);
+            }
+        }
+        total / 25
+    };
+    scene.direction = (wall - start).normalize();
+    let masonry = blue(&scene.draw(&s)?, scene.frame.size);
+    let unlit = blue(&scene.draw(&off)?, scene.frame.size);
+    ensure!(
+        (masonry - unlit).abs() < 8,
+        "A second pane is showing between windows ({masonry} vs {unlit})"
+    );
+    scene.direction = (glass - start).normalize();
+    let disabled = blue(&scene.draw(&off)?, scene.frame.size);
+    let baseline = scene.draw(&s)?;
+    let mut previous = blue(&baseline, scene.frame.size);
+    let mut jump = 0;
+    let mut lowest = previous;
+    scene.gpu.static_view = false;
+    for step in 0..48 {
+        // Force each adaptive load tier on the same walk, including recovery.
+        let cost = [0, 1, 2, 3, 1, 0][step / 8];
+        scene.eye.x += 0.04;
+        scene.direction = (glass - scene.eye).normalize();
+        scene.gpu.configure_motion(&s, cost, 1. / 60., 0.);
+        s.scale = 1. - 0.085 * f32::from(cost);
+        let level = blue(&scene.render(&s)?, scene.frame.size);
+        lowest = lowest.min(level);
+        jump = jump.max((level - previous).abs());
+        previous = level;
+    }
+    println!("Royal Mile · Ultra · 48 frames · blue channel minimum {lowest}, off {disabled}, largest step {jump}/255");
+    ensure!(
+        lowest > disabled + 18 && jump < 12,
+        "Glass lost its reflection during travel"
+    );
+    scene.gpu.static_view = true;
+    scene.eye = start;
+    scene.direction = (glass - start).normalize();
+    s.scale = 1.;
+    check_same("Ultra glass after motion", &baseline, &scene.draw(&s)?)
+}
+
+// At peak adaptive load the visible image must match an explicit selection
+// of sky reflections, including in districts with no bespoke façades.
+fn check_view_reflections(scene: &mut Scene<'_>) -> Result<()> {
+    let mut s = Settings::default();
+    Preset::Ultra.apply(&mut s);
+    scene.gpu.sky = daylight::Sky::at(crate::interface::UI.opening_time_utc);
+    scene.gpu.static_view = true;
+    s.scale = 0.75;
+    s.detail *= 0.6;
+    let mut analytic = s.clone();
+    analytic.levels = s.active(3);
+    analytic.levels[1] = 1;
+    let mut off = analytic.clone();
+    off.levels[1] = 0;
+    let mut responsive = 0;
+    for view in &scene.city.views {
+        let camera = Camera::at(view);
+        scene.eye = camera.eye();
+        scene.direction = camera.direction();
+        scene.load(&s)?;
+        scene.gpu.configure(s.levels);
+        scene.gpu.configure_motion(&s, 3, 0.2, 0.);
+        let stressed = scene.render(&s)?;
+        check_same(&view.label, &stressed, &scene.draw(&analytic)?)?;
+        let changed = differences(&stressed, &scene.draw(&off)?);
+        println!("{} · {changed} pixels respond to reflections", view.label);
+        responsive += usize::from(changed > 0);
+    }
+    println!(
+        "Ultra under load · all {} views matched · {responsive} with visible reflections",
+        scene.city.views.len()
+    );
     Ok(())
 }

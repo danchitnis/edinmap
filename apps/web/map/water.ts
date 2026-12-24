@@ -1,3 +1,4 @@
+import { lighting, lightShader } from './light.ts';
 import { city } from '#city/index.ts';
 import { DataTexture, LinearFilter, Mesh, PlaneGeometry, RedFormat, type Scene } from 'three';
 import { fogShader, visibility, viewMaterial, phoneDepth } from './city/visibility.ts';
@@ -54,7 +55,7 @@ export async function addWater(
   // A continuous sea datum even over survey voids. Only the northern
   // landings lie outside the terrain, so only that strip needs subdivisions.
   const material = viewMaterial({
-    uniforms: { hydro, scaleY: exaggeration, focus: pivot, walking, visibility },
+    uniforms: { ...lighting, hydro, scaleY: exaggeration, focus: pivot, walking, visibility },
     vertexShader: `
     ${hydroShader}
     uniform float scaleY,focus;
@@ -68,6 +69,7 @@ export async function addWater(
     }`,
     fragmentShader: `
     ${hydroShader}
+    ${lightShader}
     ${fogShader}
     varying vec2 p;
     varying float bank;
@@ -86,6 +88,11 @@ export async function addWater(
       }else{
         vec3 normal=normalize(cross(dFdx(vec3(p.x,bank,p.y)),dFdy(vec3(p.x,bank,p.y))));
         c*=.62+.46*max(0.,dot(normal,normalize(vec3(-.65,.7,-.35))));
+      }
+      if(dynamicLight){
+        vec3 pos=vec3(p.x,bank,p.y);
+        c=illuminate(pos,vec3(0.,1.,0.),c,101.,0.);
+        if(sea)c=mix(c,skyTone(reflect(normalize(pos-cameraPosition),vec3(0.,1.,0.))),.32);
       }
       if(walking)c=walkFog(c,d);
       ${phoneDepth}

@@ -27,6 +27,7 @@ pub struct Flight {
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Interface {
+    pub opening_time_utc: f64,
     pub inset: f32,
     pub button: f32,
     pub gap: f32,

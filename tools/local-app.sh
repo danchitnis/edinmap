@@ -47,6 +47,7 @@ cat > "$app/Contents/Info.plist" <<'PLIST'
 PLIST
 plutil -lint "$app/Contents/Info.plist"
 sh apps/desktop/lighting/prepare.sh "$exe" "$app/Contents/Resources/transport.bin.gz"
+sh apps/desktop/lighting/landmarks.sh "$exe" "$app/Contents/Resources/floodlights.bin.gz"
 codesign --force --sign - "$app"
 codesign --verify --strict "$app"
 touch "$app"
