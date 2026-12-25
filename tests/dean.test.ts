@@ -30,18 +30,23 @@ async function cell(id: number) {
   return { data, near: obstacles(data) };
 }
 
-await test('The council plans load by area, retain closed surface rings and cover both sides of the city', () => {
+await test('Street plans group surface rings and cycle paths by area across the city', () => {
   const kinds = new Set<string>();
   for (let i = 0; i < 60; i++) {
     const block = compressed<Record<number, Street[]>>('streets-' + i);
     for (const [key, rows] of Object.entries(block)) {
       const id = Number(key);
       assert.equal(Math.floor(id / 160) * 10 + Math.floor((id % 40) / 4), i);
-      for (const [kind, , , , rings] of rows) {
+      for (const [kind, , width, , rings] of rows) {
+        const cycle = kind === 'cycle_lane' || kind === 'cycle_track';
+        // A painted centreline can be a single segment. Areas need three vertices.
+        if (cycle) assert.ok(width > 0);
         kinds.add(kind);
         assert.ok(
           rings.length > 0 &&
-            rings.every((r) => r.length >= 6 && r.length % 2 === 0 && r.every(Number.isInteger)),
+            rings.every(
+              (r) => r.length >= (cycle ? 4 : 6) && r.length % 2 === 0 && r.every(Number.isInteger),
+            ),
         );
       }
       if (id === 382 || id === 385 || id === 425) {
@@ -50,7 +55,10 @@ await test('The council plans load by area, retain closed surface rings and cove
       }
     }
   }
-  assert.deepEqual(kinds, new Set(['carriageway', 'pavement', 'verge', 'bay']));
+  assert.deepEqual(
+    kinds,
+    new Set(['carriageway', 'pavement', 'verge', 'bay', 'cycle_lane', 'cycle_track']),
+  );
 });
 
 await test('Continuous footways and carriageways on the Water of Leith and Waverley decks', async () => {

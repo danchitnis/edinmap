@@ -545,10 +545,17 @@ def add_area(name, centre, rows, observations, meshes, audit, city=None):
 def stage(selected, target):
     if target.exists():
         raise ValueError(f"Use a fresh staging directory: {target}")
+    # Rebuilding on top of a street release would double its fixtures and
+    # reuse stale 125 m sections. Start with the original unsplit survey.
+    base = WEB
+    if (WEB / "layers.dat").exists():
+        base = Path("data/edinburgh/prepared/street-base/public/city/v1")
+    if not (base / "manifest.json").is_file() or (base / "layers.dat").exists():
+        raise ValueError("Missing unsplit street inputs. See docs/streets.md")
     obs = json.loads(Path("build/staging/observations.json").read_text())
     if (
         obs["osm"]
-        != json.loads((WEB / "sources.json").read_text())["files"]["scotland.osm.pbf"][
+        != json.loads((base / "sources.json").read_text())["files"]["scotland.osm.pbf"][
             "sha256"
         ]
     ):
@@ -559,7 +566,7 @@ def stage(selected, target):
     for k, centre in areas.items():
         add_area(k, centre, adopted[k], obs, meshes, report)
     root = target / "public/city/v1"
-    shutil.copytree(WEB.parent.parent, root.parent.parent)
+    shutil.copytree(base.parent.parent, root.parent.parent)
     manifest = json.loads((root / "manifest.json").read_text())
     for i, model in meshes.items():
         path = root / f"{i}.bin"

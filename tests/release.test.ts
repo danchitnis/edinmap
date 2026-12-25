@@ -19,6 +19,7 @@ import {
   selectRelease,
   inspect,
   nextTag,
+  preparationTag,
   project,
   releaseTag,
 } from '../tools/release-plan.ts';
@@ -33,6 +34,15 @@ await test('stable releases start with the package version and increment numeric
   assert.throws(() => nextTag(tags, '0.1.0', 'v1.9.9'));
   for (const v of ['v01.0.0', 'v2.3', '../v0.0.1', 'v0.1.0/deploy', '--help'])
     assert.throws(() => releaseTag(v));
+});
+await test('preparation skips local candidates and partial packages without changing explicit requests', () => {
+  const tags = ['v0.1.0'];
+  const entries = ['v0.1.1', 'v0.1.2.partial', 'v8.0.0.tmp', '.DS_Store'];
+  assert.equal(preparationTag(tags, '0.1.0', entries.slice(0, 1)), 'v0.1.2');
+  assert.equal(preparationTag(tags, '0.1.0', entries), 'v0.1.3');
+  assert.equal(preparationTag(tags, '0.1.0', entries, 'minor'), 'v0.2.0');
+  assert.equal(preparationTag(tags, '0.1.0', entries, 'v0.1.1'), 'v0.1.1');
+  assert.throws(() => preparationTag(tags, '0.1.0', entries, 'v0.1.0'));
 });
 await test('release destination follows the GitHub origin', () => {
   for (const url of [

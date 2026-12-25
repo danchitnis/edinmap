@@ -163,7 +163,7 @@ The 2 m spacing describes image samples. Captures vary in date, viewing angle an
 
 ## Rebuild the assets
 
-Git keeps the generator, credits, coverage report and [SHA-256 checksums](../public/city/v1/manifest.json). The 960 `.bin` cells, 20 `.mesh` landmarks and 65 `.dat` supplements stay on disk in `public/city/v1` and ship as static assets. From the repository root, run `npm ci` with Node 24 or 26, then restore the matching web release. The three JPEG previews are separate from geometry generation and are checked against [their own hashes](../cities/edinburgh/pipeline/previews.json).
+Git keeps the generator, credits, coverage report and [SHA-256 checksums](../public/city/v1/manifest.json). The 960 `.bin` cells, 20 `.mesh` landmarks and `.dat` supplements, including the street sections and public layers, stay on disk in `public/city/v1` and ship as static assets. From the repository root, run `npm ci` with Node 24 or 26, then restore the matching web release. The three JPEG previews are separate from geometry generation and are checked against [their own hashes](../cities/edinburgh/pipeline/previews.json).
 
 ### Generate from public sources
 

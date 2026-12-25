@@ -35,6 +35,19 @@ export function nextTag(tags: string[], initial: string, choice?: string) {
   );
 }
 
+// Completed candidates and interrupted preparations both reserve their version.
+// Explicit requests still go through the existing no-overwrite check.
+export function preparationTag(
+  tags: string[],
+  initial: string,
+  entries: string[],
+  choice?: string,
+) {
+  if (choice?.startsWith('v')) return nextTag(tags, initial, choice);
+  const reserved = entries.map((entry) => entry.replace(/\.partial$/, ''));
+  return nextTag([...tags, ...reserved], initial, choice);
+}
+
 // Only call after inspecting the assets against their exact source commit.
 export function ensureReleaseTag(tag: string, commit: string, git: (...args: string[]) => string) {
   const ref = 'refs/tags/' + releaseTag(tag);

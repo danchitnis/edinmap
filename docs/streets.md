@@ -44,6 +44,8 @@ The release script blocks packaging this local schedule while redistribution ter
 
 Use the root launcher for the installed map. To inspect the matching local web build, run `npm run dev`. The sample below prepares a fresh edition.
 
+The release database includes the compiled streets. To compile streets again, keep the unsplit survey in `data/edinburgh/prepared/street-base/public/`. Use the original base inputs from before street compilation, including the web credits, previews and lamps. Compiling on top of an existing street edition would duplicate the fixtures. When `public/` still contains the unsplit survey the compiler uses it directly.
+
 Start with a working local map, the cached Phase 5 and vector inputs, the Python environment described in [reconstruction](reconstruction.md), a prepared relief cache, Node and the offline Rust toolchain. Run from the checkout root. Use a fresh name for each snapshot and output. The fetch step contacts the council and NaPTAN. Refresh the pinned survey, adopted roads, bays and OSM inputs through the usual city data process before compiling a new release. Use a new snapshot name and a current local GTFS archive each time. Review the resulting catalogue against the previous edition for missing layers, significant count changes and expired departures.
 
 ```sh

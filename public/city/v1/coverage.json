@@ -21,7 +21,8 @@
     "detail_single": 10,
     "detail_size": 3,
     "detail_sparse": 298,
-    "detail_zebra": 7
+    "detail_zebra": 7,
+    "street_suppressed": 38
   },
   "NT17NE": {
     "inferred": 25985,
@@ -45,7 +46,8 @@
     "detail_retain": 1554,
     "detail_single": 1,
     "detail_size": 6,
-    "detail_sparse": 19
+    "detail_sparse": 19,
+    "street_suppressed": 29
   },
   "NT27NW": {
     "inferred": 13213,
@@ -76,7 +78,8 @@
     "detail_single": 128,
     "detail_size": 555,
     "detail_sparse": 354,
-    "detail_zebra": 12
+    "detail_zebra": 12,
+    "street_suppressed": 88
   },
   "NT27NE": {
     "inferred": 6494,
@@ -107,7 +110,8 @@
     "detail_single": 163,
     "detail_size": 727,
     "detail_sparse": 363,
-    "detail_zebra": 7
+    "detail_zebra": 7,
+    "street_suppressed": 95
   },
   "NT37NW": {},
   "NT17SW": {
@@ -133,7 +137,8 @@
     "detail_single": 10,
     "detail_size": 6,
     "detail_sparse": 100,
-    "detail_zebra": 1
+    "detail_zebra": 1,
+    "street_suppressed": 33
   },
   "NT17SE": {
     "inferred": 21058,
@@ -162,7 +167,8 @@
     "detail_single": 58,
     "detail_size": 159,
     "detail_sparse": 456,
-    "detail_zebra": 28
+    "detail_zebra": 28,
+    "street_suppressed": 104
   },
   "NT27SW": {
     "inferred": 33729,
@@ -198,7 +204,8 @@
     "detail_size": 1760,
     "detail_sparse": 967,
     "detail_towers": 2,
-    "detail_zebra": 18
+    "detail_zebra": 18,
+    "street_suppressed": 331
   },
   "NT27SE": {
     "inferred": 29817,
@@ -248,7 +255,8 @@
     "detail_size": 1248,
     "detail_sparse": 831,
     "detail_towers": 1,
-    "detail_zebra": 17
+    "detail_zebra": 17,
+    "street_suppressed": 194
   },
   "NT37SW": {
     "inferred": 16286,
@@ -277,7 +285,8 @@
     "detail_single": 32,
     "detail_size": 510,
     "detail_sparse": 1407,
-    "detail_zebra": 92
+    "detail_zebra": 92,
+    "street_suppressed": 53
   },
   "NT16NW": {
     "inferred": 20789,
@@ -296,7 +305,8 @@
     "detail_points": 61,
     "detail_retain": 769,
     "detail_size": 3,
-    "detail_sparse": 553
+    "detail_sparse": 553,
+    "street_suppressed": 56
   },
   "NT16NE": {
     "inferred": 23266,
@@ -323,7 +333,8 @@
     "detail_single": 56,
     "detail_size": 11,
     "detail_sparse": 147,
-    "detail_zebra": 8
+    "detail_zebra": 8,
+    "street_suppressed": 106
   },
   "NT26NW": {
     "inferred": 27140,
@@ -351,7 +362,8 @@
     "detail_single": 37,
     "detail_size": 374,
     "detail_sparse": 274,
-    "detail_zebra": 7
+    "detail_zebra": 7,
+    "street_suppressed": 108
   },
   "NT26NE": {
     "inferred": 23308,
@@ -382,7 +394,8 @@
     "detail_size": 205,
     "detail_sparse": 1210,
     "detail_towers": 1,
-    "detail_zebra": 35
+    "detail_zebra": 35,
+    "street_suppressed": 63
   },
   "NT36NW": {
     "inferred": 35619,
@@ -405,6 +418,7 @@
     "detail_retain": 5904,
     "detail_size": 49,
     "detail_sparse": 426,
-    "detail_zebra": 17
+    "detail_zebra": 17,
+    "street_suppressed": 26
   }
 }

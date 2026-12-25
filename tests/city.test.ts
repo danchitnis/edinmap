@@ -3,7 +3,14 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, statSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
-import { decode, origin, span, tileAt, markCrossings, type Tile } from '../cities/edinburgh/data.ts';
+import {
+  decode,
+  origin,
+  span,
+  tileAt,
+  markCrossings,
+  type Tile,
+} from '../cities/edinburgh/data.ts';
 import { foliageStyle, roofStyle, flatRoofStyle, timberStyle } from '../shared/geometry.ts';
 import { floorAt, obstacles } from '../cities/edinburgh/collision.ts';
 import { geometry } from '../cities/edinburgh/mesh.ts';
@@ -93,7 +100,11 @@ await test('all 960 cells decode and the 15 survey areas agree with the coverage
   for (const [key, count] of Object.entries({ grid: grids, points, duplicates, parts }))
     assert.equal(
       count,
-      totals.reduce((sum, t) => sum + (t['detail_' + key] ?? 0), 0),
+      totals.reduce(
+        (sum, t) =>
+          sum + (t['detail_' + key] ?? 0) + (key === 'duplicates' ? (t.street_suppressed ?? 0) : 0),
+        0,
+      ),
     );
   assert.equal(tileAt(12500, 0), -1);
   assert.equal(tileAt(-12501, 0), -1);

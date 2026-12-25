@@ -11,7 +11,7 @@ import {
   inspect,
   selectRelease,
   syncDraft,
-  nextTag,
+  preparationTag,
   project,
   releaseTag,
 } from './release-plan.ts';
@@ -48,14 +48,17 @@ async function main() {
   }
   const backup = backupInfo();
   const automatic = !input && (action === 'draft' || action === 'publish');
+  const entries = existsSync(releaseDir) ? readdirSync(releaseDir) : [];
   const tag =
     action === 'prepare'
-      ? nextTag([...git('tag', '--list', 'v*').split('\n'), backup?.tag ?? ''], pkg.version, input)
+      ? preparationTag(
+          [...git('tag', '--list', 'v*').split('\n'), backup?.tag ?? ''],
+          pkg.version,
+          entries,
+          input,
+        )
       : automatic
-        ? selectRelease([
-            ...(existsSync(releaseDir) ? readdirSync(releaseDir) : []),
-            backup?.tag ?? '',
-          ])
+        ? selectRelease([...entries, backup?.tag ?? ''])
         : releaseTag(input ?? '');
   const root = releaseDir;
   // A published backup pins its own source even after development moves on.
@@ -67,7 +70,9 @@ async function main() {
     const work = dir + '.partial';
     if (existsSync(dir) || existsSync(work))
       throw Error(
-        'Release or partial package already exists for ' + tag + '. Move it aside before retrying.',
+        'Release or partial package already exists for ' +
+          tag +
+          '. Choose an unused version or run npm run release:prepare without a version.',
       );
     mkdirSync(root, { recursive: true });
     console.log('Preparing ' + tag + ' from ' + commit + ' locally.');

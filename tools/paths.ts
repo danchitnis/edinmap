@@ -1,6 +1,6 @@
 // Node-only build paths, relative to the checkout. Keep raw inputs out of web assets.
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, lstatSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { city } from '#city/index.ts';
 
@@ -32,7 +32,12 @@ const stage =
 export const publicRoot = stage ? join(stage, 'public') : 'public';
 export const cityWeb = join(publicRoot, city.webPath);
 export function webForPack(folder: string) {
-  if (folder !== desktopPack || process.env.CITY_STREET_STAGE) return cityWeb;
+  if (
+    folder !== desktopPack ||
+    process.env.CITY_STREET_STAGE ||
+    !lstatSync(folder, { throwIfNoEntry: false })?.isSymbolicLink()
+  )
+    return cityWeb;
   const installed = installedStage();
   return installed ? join(installed, 'public', city.webPath) : cityWeb;
 }

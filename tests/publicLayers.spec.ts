@@ -4,7 +4,7 @@ import { checkLibrary, type Library } from '#city/publicData.ts';
 import { join } from 'node:path';
 import { cityWeb } from '../tools/paths.ts';
 import { newPage, test, expect } from './offline/browser.ts';
-test.skip(!process.env.CITY_STREET_STAGE, 'Requires the enhanced release candidate');
+test.skip(!existsSync(join(cityWeb, 'layers.dat')), 'Requires public layers');
 test('offline library and the two Shrubhill boarding points', async ({ browser }, info) => {
   const page = await newPage(browser, {
     viewport: { width: 1280, height: 800 },

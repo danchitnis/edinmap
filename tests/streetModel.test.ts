@@ -191,7 +191,10 @@ await test('the lower street joins the arch at both ends without filling the tun
 await test('public data is optional and versioned, mixed or partial timetables are rejected', () => {
   assert.deepEqual(validateWebManifest(manifest), manifest);
   const hash = '0'.repeat(64);
-  const extra = { ...manifest, 'layers.dat': hash, 'layer-0.dat': hash };
+  const base = Object.fromEntries(
+    Object.entries(manifest).filter(([key]) => !/^(layers|layer-\d+)\.dat$/.test(key)),
+  );
+  const extra = { ...base, 'layers.dat': hash, 'layer-0.dat': hash };
   validateWebManifest(extra);
   assert.throws(() => validateWebManifest({ ...extra, 'calendar.dat': hash }));
   assert.throws(() => validateWebManifest({ ...extra, 'surface-24000.dat': hash }));

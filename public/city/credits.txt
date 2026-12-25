@@ -78,3 +78,5 @@ City Art Centre · warehouse windows
 https://www.weewalkingtours.com/post/city-art-centre
 Fruitmarket · contrasting stone and shopfront glazing
 https://www.bdonline.co.uk/reiach-and-hall-beats-carmody-groarke-and-page/park-to-fruitmarket-job/5096487.article
+
+Public layers include City of Edinburgh Council and Department for Transport NaPTAN data licensed under the Open Government Licence v3.0, and © OpenStreetMap contributors under ODbL. Source IDs, coverage dates and credits accompany each layer.

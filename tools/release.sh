@@ -14,7 +14,15 @@ else
   fi
   source_id="git $(git rev-parse --verify HEAD)"
 fi
-if [[ -n ${CITY_STREET_STAGE:-} || -e public/city/v1/calendar.dat || -e build/desktop/edinburgh/calendar.dat || -L build/desktop/edinburgh ]]; then
+# Never package the installed app through its convenience symlink. A separate
+# release pack can coexist with that preview and is verified against public/.
+pack=build/desktop/edinburgh
+if [[ -L "$pack" ]]; then pack=build/desktop/release/edinburgh; fi
+if [[ ! -d "$pack" || -L "$pack" || -L "${pack%/*}" || ! -f "$pack/city.json" ]]; then
+  echo "Missing full release pack at $pack. See docs/releases.md." >&2
+  exit 1
+fi
+if [[ -n ${CITY_STREET_STAGE:-} || -e public/city/v1/calendar.dat || -e "$pack/calendar.dat" ]]; then
   echo 'This local preview needs a release review. Exclude the provisional Scotland schedule before packaging.' >&2
   exit 1
 fi
@@ -26,21 +34,20 @@ unset CITY_ASSET_HOST
 tools/cargo.sh build --release --locked --offline
 npm run city:ensure
 node --input-type=module -e 'import {checkPublic} from "./tools/web-deploy.ts"; checkPublic()'
-npm run city:verify -- build/desktop/edinburgh
+npm run city:verify -- "$pack"
 for layer in horizon.bin streets.bin map.bin rails.bin kit.bin; do
-  test -s "build/desktop/edinburgh/$layer" || { echo "Rebuild the full city pack with $layer" >&2; exit 1; }
+  test -s "$pack/$layer" || { echo "Rebuild the full city pack with $layer" >&2; exit 1; }
 done
-build/desktop/target/release/edinmap build/desktop/edinburgh --verify
+build/desktop/target/release/edinmap "$pack" --verify
 # Exclude local account names and extended attributes from archive headers.
 owner=(--uid 0 --gid 0 --uname root --gname wheel --no-xattrs --no-acls)
-tar -cf - "${owner[@]}" -C build/desktop edinburgh | split -b 1900m -a 3 - "$out/edinburgh-v1.tar."
+tar -cf - "${owner[@]}" -C "${pack%/*}" edinburgh | split -b 1900m -a 3 - "$out/edinburgh-v1.tar."
 # Explicit manifest allowlist keeps cache files and unrelated local data out.
 node --input-type=module -e 'import {readFileSync} from "node:fs"; for(const file of Object.keys(JSON.parse(readFileSync("public/city/v1/manifest.json"))))console.log("v1/"+file)' > "$out/web-list"
 (cd public/city && tar -cf "$out/web-v1.tar" "${owner[@]}" -T "$out/web-list" credits.txt v1/{manifest,coverage,estates,sources}.json)
 tar -rf "$out/web-v1.tar" "${owner[@]}" -C public lamps.bin views/buildings.jpg views/slope.jpg views/terrain.jpg
 mv "$out/web-list" "$out/database-files.txt"
-cp build/desktop/edinburgh/credits.txt "$out/"
-cp build/desktop/edinburgh/city.json "$out/"
+cp "$pack/credits.txt" "$pack/city.json" "$out/"
 (
  cd "$out"
  files=(*)
