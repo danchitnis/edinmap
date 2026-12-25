@@ -1,4 +1,4 @@
-import { cityInputs, desktopPack } from './paths.ts';
+import { webForPack, cityInputs, desktopPack } from './paths.ts';
 // Compare a 3 × 3 set of sample centres per cell, including both sides
 // of each shared edge, against the local web survey and its grade overrides.
 import { readFileSync } from 'node:fs';
@@ -14,7 +14,8 @@ import { fittedHeight } from '#city/grades.ts';
 import { tiles } from '#city/grid.ts';
 const folder = process.argv[2] ?? desktopPack;
 const width = span * 2;
-const web = (name: string) => readFileSync(join('public', city.webPath, name));
+const cityWeb = webForPack(folder);
+const web = (name: string) => readFileSync(join(cityWeb, name));
 const read = <T>(name: string) => JSON.parse(gunzipSync(web(name)).toString()) as T;
 let samples = 0,
   voids = 0;

@@ -296,10 +296,15 @@ impl Game {
             });
         });
         if self.nav.layers {
+            let side = self.city.library.is_some() && ctx.screen_rect().width() > 800.;
             area(
                 "layers",
-                Align2::CENTER_BOTTOM,
-                0.,
+                if side {
+                    Align2::LEFT_BOTTOM
+                } else {
+                    Align2::CENTER_BOTTOM
+                },
+                if side { 16. } else { 0. },
                 -UI.dock_bottom - UI.button - 20.,
             )
             .show(ctx, |ui| {
@@ -329,44 +334,108 @@ impl Game {
                                 .text("Terrain scale"),
                         );
                     }
+                    let focus = self.target();
+                    let jump = egui::ScrollArea::vertical()
+                        .id_salt("public scroll")
+                        .max_height((ctx.screen_rect().height() - 302.).max(110.))
+                        .show(ui, |ui| self.nav.public.ui(ui, &self.city, focus))
+                        .inner;
+                    if let Some((place, distance, street)) = jump {
+                        self.select(place);
+                        self.nav.orbit.distance = distance;
+                        if street {
+                            self.nav.layer = Layer::Buildings;
+                            self.nav.layers = false;
+                        }
+                    }
                 });
             });
         }
         if self.nav.measuring {
             area("measure", Align2::LEFT_BOTTOM, 16., -32.).show(ctx, |ui| {
                 hud::readout().show(ui, |ui| {
-                    ui.strong("Ground slope");
+                    ui.horizontal(|ui| {
+                        ui.selectable_value(&mut self.nav.street_measure, false, "Terrain");
+                        ui.selectable_value(&mut self.nav.street_measure, true, "Street surface");
+                    });
+                    if self.nav.street_measure {
+                        ui.checkbox(&mut self.nav.lower_street, "Lower street at crossings");
+                    }
                     if let [a, b] = self.nav.points[..] {
                         let run = a.distance(b);
-                        let rise = self.ground(b) - self.ground(a);
-                        if run > 0.1 {
-                            ui.label(format!(
-                                "{run:.1} m   {rise:+.1} m   {:+.1}%",
-                                100. * rise / run
-                            ));
+                        let street = self.nav.street_measure;
+                        let samples = if street {
+                            (run * 4.).ceil().clamp(64., 768.) as usize
+                        } else {
+                            64
+                        };
+                        let heights: Vec<_> = (0..=samples)
+                            .map(|i| {
+                                let p = a.lerp(b, i as f32 / samples as f32);
+                                if street {
+                                    self.city
+                                        .street_height(&self.tiles, p, self.nav.lower_street)
+                                } else {
+                                    Some(self.ground(p))
+                                }
+                            })
+                            .collect();
+                        if run <= 0.1 {
+                            ui.label("Select two different points.");
+                        } else if let (Some(start), Some(end)) = (heights[0], heights[samples]) {
+                            let rise = end - start;
+                            let broken = street
+                                && heights.windows(2).any(|pair| match (pair[0], pair[1]) {
+                                    (Some(h), Some(k)) => {
+                                        (h - k).abs() > 0.5 + run / samples as f32
+                                    }
+                                    _ => true,
+                                });
+                            if broken {
+                                ui.label("Street levels disconnected or unavailable.");
+                            } else {
+                                ui.label(format!(
+                                    "{run:.1} m   {rise:+.2} m   {:+.1}%",
+                                    100. * rise / run
+                                ));
+                            }
                             let (rect, _) =
                                 ui.allocate_exact_size(vec2(188., 48.), egui::Sense::hover());
-                            let heights: Vec<_> = (0..=64)
-                                .map(|i| self.ground(a.lerp(b, i as f32 / 64.)))
-                                .collect();
-                            let low = heights.iter().copied().fold(f32::INFINITY, f32::min);
-                            let high = heights.iter().copied().fold(f32::NEG_INFINITY, f32::max);
-                            let line = heights
+                            let low = heights
                                 .iter()
-                                .enumerate()
-                                .map(|(i, h)| {
-                                    pos2(
-                                        rect.left() + rect.width() * i as f32 / 64.,
-                                        rect.bottom()
-                                            - rect.height() * (h - low) / (high - low).max(0.1),
-                                    )
-                                })
-                                .collect();
-                            ui.painter()
-                                .add(egui::Shape::line(line, Stroke::new(2_f32, ACCENT)));
-                            ui.small("Approximate · unscaled terrain");
+                                .flatten()
+                                .copied()
+                                .fold(f32::INFINITY, f32::min);
+                            let high = heights
+                                .iter()
+                                .flatten()
+                                .copied()
+                                .fold(f32::NEG_INFINITY, f32::max);
+                            let pos = |i: usize, h: f32| {
+                                pos2(
+                                    rect.left() + rect.width() * i as f32 / samples as f32,
+                                    rect.bottom()
+                                        - rect.height() * (h - low) / (high - low).max(0.1),
+                                )
+                            };
+                            for (i, pair) in heights.windows(2).enumerate() {
+                                let (Some(u), Some(v)) = (pair[0], pair[1]) else {
+                                    continue;
+                                };
+                                if !street || (u - v).abs() <= 0.5 + run / samples as f32 {
+                                    ui.painter().line_segment(
+                                        [pos(i, u), pos(i + 1, v)],
+                                        Stroke::new(2_f32, ACCENT),
+                                    );
+                                }
+                            }
+                            ui.small(if street {
+                                "Modelled · includes estimates"
+                            } else {
+                                "Approximate · unscaled terrain"
+                            });
                         } else {
-                            ui.label("Select two different points.");
+                            ui.label("Street surface unavailable here.");
                         }
                     } else if self.nav.points.is_empty() {
                         ui.label("Click a start point.");
@@ -456,8 +525,20 @@ impl Game {
             let q = o.project(Vec3::new(p.x, y, p.y), size)?;
             Some(pos2(q.x, q.y))
         };
+        self.nav.public.draw(
+            &painter,
+            self.target(),
+            o.distance,
+            self.nav.measuring,
+            screen,
+        );
         let centre = rect.center();
-        if !self.nav.measuring {
+        if !self.nav.measuring
+            && !self
+                .nav
+                .public
+                .overlaps_symbol(Rect::from_center_size(centre, vec2(10., 10.)))
+        {
             painter.circle_stroke(
                 centre,
                 5.,
@@ -465,7 +546,7 @@ impl Game {
             );
             painter.circle_stroke(centre, 5., Stroke::new(2_f32, Color32::WHITE));
             painter.circle_filled(centre, 1.6, ACCENT);
-        } else {
+        } else if self.nav.measuring {
             let mut prev = None;
             for (&q, label) in self.nav.points.iter().zip(["A", "B"]) {
                 if let Some(p) = screen(q) {
@@ -531,7 +612,9 @@ impl Game {
             let font = FontId::proportional(if *rank <= 2 { 15. } else { 12.5 });
             let text = painter.layout_no_wrap(name.clone(), font, Color32::WHITE);
             let bounds = Rect::from_center_size(p, text.size());
-            if !rect.shrink(10.).contains_rect(bounds) || boxes.iter().any(|b| b.intersects(bounds))
+            if !rect.shrink(10.).contains_rect(bounds)
+                || boxes.iter().any(|b| b.intersects(bounds))
+                || self.nav.public.overlaps_symbol(bounds)
             {
                 continue;
             }

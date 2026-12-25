@@ -73,6 +73,18 @@ pub fn run(city: &City, mode: &str, mut args: impl Iterator<Item = String>) -> R
     // Fixed review poses. Do not add these to saved views or the batch of
     // survey cameras. Heights come from the existing half-metre terrain.
     let review = match label.as_deref() {
+        Some("Elder map") => Some(([3255., 0., -1825.], 0., 0.)),
+        Some("Gordon map") => Some(([4685., 0., 1538.], 0., 0.)),
+        Some("Liberton map") => Some(([4635.5, 0., 2344.5], 0., 0.)),
+        Some("Nicolson map") => Some(([3674.68, 0., -453.61], 0., 0.)),
+        Some("Leith map") => Some(([3927., 0., -2451.], 0., 0.)),
+        Some("Pylon map") => Some(([500.31, 0., 4488.46], 0., 0.)),
+        Some("Nicolson signal") => Some(([3674.68, 0., -453.61], -1.77, 0.21)),
+        Some("Shrubhill NE") => Some(([3932.28, 0., -2456.2], -0.92, -0.04)),
+        Some("Shrubhill SW") => Some(([3929.67, 0., -2436.01], 2.22, -0.04)),
+        Some("Princes Street crossing") => Some(([3065., 66.8, -1434.], 1.29, 0.14)),
+        Some("Leith Walk crossing") => Some(([3886., 29.8, -2389.], 2.43, 0.16)),
+        Some("Fleshmarket Close") => Some(([3358., 62.6, -1255.], -0.26, 0.33)),
         Some("Royal Mile windows") => Some(([3320., 83.9, -1126.], 2.51, 0.36)),
         Some("Royal Mile west") => Some(([3331., 83.25, -1127.], 2.95, 0.35)),
         Some("Royal Mile north") => Some(([3357., 82., -1133.], -0.14, 0.43)),
@@ -123,7 +135,36 @@ pub fn run(city: &City, mode: &str, mut args: impl Iterator<Item = String>) -> R
                 renderer.add(city, id, entry.insert(city.load(id)?));
             }
         }
-        if !cold && streets::available(city) {
+        if review.is_some() && view.pos[1] == 0. {
+            let p = cam.pos.xz();
+            let id = city.grid.tile(p).context("Missing review cell")?;
+            cam.pos.y = loaded
+                .get(&id)
+                .context("Missing review terrain")?
+                .height_at(p);
+        }
+        if review.is_some() && view.label.ends_with(" map") {
+            let orbit = atlas::Orbit {
+                focus: cam.pos,
+                distance: 170.,
+                tilt: if view.label == "Pylon map" {
+                    0.88
+                } else {
+                    0.36
+                },
+                yaw: 0.,
+                flat: false,
+            };
+            renderer.map = [1., 1., cam.pos.y, 1.];
+            if streets::available(city) {
+                let width =
+                    streets::map_span(orbit.distance, size[0] as f32 / size[1] as f32, orbit.tilt);
+                renderer.paint(streets::raster_at(city, cam.pos.xz(), width)?);
+            }
+            cam.pos = orbit.eye();
+            cam.pitch = orbit.tilt - std::f32::consts::FRAC_PI_2;
+            cam.fly = true;
+        } else if !cold && streets::available(city) {
             renderer.paint(streets::raster(city, cam.pos.xz())?);
         }
         if survey {

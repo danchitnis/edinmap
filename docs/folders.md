@@ -9,8 +9,9 @@ Run commands from the repository root. The source folders are `apps/`, `cities/`
 | `data/edinburgh/inputs/` | Local survey originals, reference photos, inventories and indexes used by reconstruction. Back up these inputs. Some source URLs change over time. `CITY_CACHE` can point to an alternate input directory. |
 | `data/edinburgh/prepared/` | Transferable navigation, furniture, terrain and relief inputs for offline compilation. Keep them with the corresponding data revision. |
 | `public/city/` and `public/views/` | Inputs to the web build. Git tracks the metadata. Restore the compiled files and JPEG previews from the [matching release](city.md#restore-a-published-release). |
-| `build/desktop/edinburgh/` | Installed offline city. Keep it with `build/desktop/Edinmap.app`. Restore from the [desktop release](desktop.md#install-from-matching-source-and-data) if missing. |
+| `build/desktop/edinburgh/` | Pack input for a fresh installation. For a street installation this path can link to the verified map inside `build/desktop/Edinmap.app`. The launcher always reads its embedded map. |
 | `build/releases/<tag>/` | [Verified packages](releases.md) ready for manual upload. Preserve the whole folder and its source revision until publication. |
+| `backups/retired-builds/` | Superseded local applications and previews. These files are outside the active build and preview directories. |
 | `backups/latest-release/` | [One published snapshot](releases.md#publish-locally-and-keep-one-backup) containing the source archive, metadata and all verified web and desktop release assets. Verify with `npm run release:verify -- latest`. |
 | `backups/git/` | Separate Git recovery bundles, if present. Release rotation leaves these alone. Keep separate backups off the working disk. |
 

@@ -12,6 +12,7 @@ pub enum Landing {
     Link(crate::share::View),
 }
 pub struct Navigation {
+    pub public: crate::public_layers::Explorer,
     pub active: bool,
     pub orbit: Orbit,
     pub layer: Layer,
@@ -23,6 +24,8 @@ pub struct Navigation {
     pub query: String,
     pub info: bool,
     pub measuring: bool,
+    pub street_measure: bool,
+    pub lower_street: bool,
     pub points: Vec<Vec2>,
     pub landing: Option<Landing>,
     pub buildings: bool,
@@ -36,6 +39,7 @@ pub struct Navigation {
 impl Navigation {
     pub fn new(city: &City) -> Self {
         Self {
+            public: crate::public_layers::Explorer::new(city),
             active: true,
             orbit: Orbit::new(city),
             layer: Layer::Buildings,
@@ -47,6 +51,8 @@ impl Navigation {
             query: String::new(),
             info: false,
             measuring: false,
+            street_measure: false,
+            lower_street: false,
             points: vec![],
             landing: None,
             buildings: false,
@@ -184,7 +190,14 @@ impl Game {
         let (min, max) = self.city.bounds();
         let above = |t: f32| {
             let p = eye + ray * t;
-            p.y - orbit.focus.y - (self.ground(p.xz()) - orbit.focus.y) * self.nav.exaggeration()
+            let h = if self.nav.measuring && self.nav.street_measure {
+                self.city
+                    .street_height(&self.tiles, p.xz(), self.nav.lower_street)
+                    .unwrap_or_else(|| self.ground(p.xz()))
+            } else {
+                self.ground(p.xz())
+            };
+            p.y - orbit.focus.y - (h - orbit.focus.y) * self.nav.exaggeration()
         };
         let far = (eye.y + 5000.) / (-ray.y).max(0.04);
         let step = (orbit.distance / 160.).clamp(1., 60.);
@@ -224,6 +237,17 @@ impl Game {
             }
             pts.push(p);
         } else {
+            let radius = (self.nav.orbit.distance / self.size().y * 9.).clamp(0.5, 25.);
+            let cursor = self.pointer / self.ctx.pixels_per_point();
+            if let Some(place) =
+                self.nav
+                    .public
+                    .pick(&self.city, p, radius, egui::pos2(cursor.x, cursor.y))
+            {
+                self.select(place);
+                self.nav.layers = true;
+                return;
+            }
             let now = Instant::now();
             if self.nav.click.take().is_some_and(|(t, p)| {
                 t.elapsed().as_millis() < 350 && p.distance(self.pointer) < 8.

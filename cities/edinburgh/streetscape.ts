@@ -218,6 +218,12 @@ export function streetscape(
     }
     let mapped = 0;
     for (const [a, b, kind] of points) {
+      if (
+        t.streetModel?.objects.some(
+          (obj) => Math.abs(obj[2] - a / 10) < 0.06 && Math.abs(obj[3] - b / 10) < 0.06,
+        )
+      )
+        continue;
       const x = a / 10,
         z = b / 10;
       if (inMile(x, z) || asphalt(x, z)) continue;

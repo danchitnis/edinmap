@@ -1,3 +1,4 @@
+import { streetCover, streetBounds } from './city/streetCover.ts';
 import { lighting, lightShader } from './light.ts';
 import { city } from '#city/index.ts';
 import {
@@ -7,6 +8,8 @@ import {
   FloatType,
   Mesh,
   RedFormat,
+  TextureLoader,
+  type Texture,
   Vector2,
   Vector3,
   Vector4,
@@ -71,7 +74,18 @@ function byteMap(w: number, h: number) {
   value.needsUpdate = true;
   return { value };
 }
-export const cityMask = byteMap(40, 24);
+export const cityMask = byteMap(city.grid.cols, city.grid.rows);
+const overview = { value: null as Texture | null };
+const overviewReady = { value: false };
+export function loadOverview(refresh: () => void) {
+  if (overview.value) return;
+  overview.value = new TextureLoader().load('/city-overview.webp', (texture) => {
+    texture.flipY = false;
+    texture.anisotropy = 4;
+    overviewReady.value = true;
+    refresh();
+  });
+}
 export const landCover = byteMap(1875, 1875);
 export const landOrigin = { value: new Vector2() };
 export const pivot = { value: 0 };
@@ -165,6 +179,10 @@ uniform bool walking;
 ${lightShader}
 ${fogShader}
 uniform sampler2D cityMask;
+uniform sampler2D overview;
+uniform bool overviewReady;
+uniform sampler2D streetCover;
+uniform vec3 streetBounds;
 uniform sampler2D landCover;
 uniform vec2 landOrigin;
 uniform sampler2D imagery;
@@ -230,7 +248,13 @@ void main() {
   float turfWeight=0.;
   float water=waterClass(worldXZ);
   if(water>.56 || (raised && water>.27))discard;
-  if(raised && texture2D(cityMask,worldXZ/vec2(25000.,15000.)+.5).r>.5)discard;
+  if(!raised && (walking||cityMode) && streetBounds.z>0.){
+    vec2 tex=(worldXZ-streetBounds.xy)/streetBounds.z;
+    if(all(greaterThanEqual(tex,vec2(0.))) && all(lessThan(tex,vec2(1.))) && texture2D(streetCover,tex).a>.96) discard;
+  }
+  vec2 cityUV=(worldXZ-vec2(${city.grid.west}.,${city.grid.north}.))/vec2(${city.grid.span * city.grid.cols}.,${city.grid.span * city.grid.rows}.);
+  bool local=texture2D(cityMask,cityUV).r>.5;
+  if(raised && local)discard;
   if(!raised && worldXZ.x>3130. && worldXZ.x<3510. && worldXZ.y> -1570. && worldXZ.y< -850.){
     ${tunnelMask}
   }
@@ -264,8 +288,18 @@ void main() {
     // project rooftops down the vertical sides of a raised LiDAR surface.
     color=mix(color,fine.rgb*(.94+.12*light),fine.a*(raised?roof:1.));
   }
+  // Keep survey relief, but colour both datums from the same map outside
+  // the detailed meshes. Fade the local cover before its three-cell edge.
+  float overviewMix=0.;
   if (cityMode && !walking) {
-    color=raised?vec3(.58,.54,.47):vec3(.48,.54,.36);
+    color=raised?vec3(.35,.39,.44):vec3(.48,.54,.36);
+    if(overviewReady && side==0.){
+      vec2 edge=abs((worldXZ-landOrigin)/1875.-.5);
+      overviewMix=local?smoothstep(.46,.5,max(edge.x,edge.y)):1.;
+      vec3 distant=texture2D(overview,cityUV).rgb;
+      color=distant*(dynamicLight?1.:.84+.23*light);
+      turfWeight=smoothstep(.035,.085,distant.g-distant.r);
+    }
   }
   if (side>0.) {
     color = mix(color*.45,vec3(.02,.065,.100),sqrt(side));
@@ -279,7 +313,7 @@ void main() {
   }
   // At telephoto magnification the skirts between terrain tiles can cover
   // several pixels. Carry the ground material over those interior seams.
-  if(!raised && (((walking || cityMode) && side==0.) || (satellite && planArea.z>0. && wall==0.))){
+  if(!raised && overviewMix<1. && (((walking || cityMode) && side==0.) || (satellite && planArea.z>0. && wall==0.))){
     vec2 edge=abs((worldXZ-planArea.xy)/max(planArea.z,1.)-.5);
     float inside=1.-smoothstep(.405,.5,max(edge.x,edge.y));
     float dist=length(cameraPosition.xz-worldXZ);
@@ -297,7 +331,7 @@ void main() {
         mix(groundColour(uv+du.yx,grass,detailed),groundColour(uv+du+du.yx,grass,detailed),f.x),f.y);
     // The local cover atlas only spans three cells. Do not stretch its
     // edge texels into stripes across the countryside on a long view.
-    if(walking || cityMode){
+    if(walking || (cityMode && !overviewReady)){
       float edgeDistance=max(abs(uv.x-.5),abs(uv.y-.5));
       surface=mix(surface,vec4(.48,.54,.36,0.),smoothstep(.46,.5,edgeDistance));
     }
@@ -335,10 +369,10 @@ void main() {
     material+=vegetation*(vec3(.5,.62,.16)*(.24*stain+blade)+vec3(.08,.06,-.04)*fleck);
     material+=fine.a*clamp(luma-.4,-.18,.18)*(.16+.18*vegetation);
     if(!dynamicLight)material*=1.-vec3(.064,.06,.05)*surface.a;
-    turfWeight=vegetation;
+    turfWeight=mix(vegetation,turfWeight,overviewMix);
     vec3 ground=material*((dynamicLight?1.:.84+.23*light)+grit*(1.-wet));
 
-    color=mix(color,ground,blend);
+    color=mix(color,ground,blend*(1.-overviewMix));
   }
   if(water>.27 && wall==0.)color=waterColour(worldXZ,length(cameraPosition.xz-worldXZ));
   if(dynamicLight){
@@ -371,6 +405,10 @@ export function surface({ patch, samples }: Raster) {
       walking,
       visibility,
       cityMask,
+      overview,
+      overviewReady,
+      streetCover,
+      streetBounds,
       hydro,
       landCover,
       landOrigin,

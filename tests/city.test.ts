@@ -14,6 +14,13 @@ function cell(data: Tile) {
 function empty(): Tile {
   return { v: 1, b: [], t: [], p: [], d: [], w: [], land: new Uint8Array(span * span) };
 }
+await test('suppressed roadside trees leave no invisible walking obstacle', () => {
+  const tile = empty();
+  tile.t.push([50, 50, 0, 120, 28, 0, 0, 0, 0, 0]);
+  assert.deepEqual(obstacles(tile)(50, 50), []);
+  tile.t[0]![9] = 10;
+  assert.equal(obstacles(tile)(50, 50).length, 1);
+});
 const dir = 'public/city/v1/';
 async function load(id: number) {
   return decode(new Response(readFileSync(dir + id + '.bin')), id);

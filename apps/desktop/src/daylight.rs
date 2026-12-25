@@ -43,7 +43,7 @@ fn local(t: f64) -> f64 {
         t
     }
 }
-fn fields(utc: f64) -> [i32; 5] {
+pub(crate) fn fields(utc: f64) -> [i32; 5] {
     let t = local(utc);
     let y = year(t);
     let d = (t / DAY).floor() as i64;
@@ -66,7 +66,7 @@ fn manual([y, m, d, h, min]: [i32; 5]) -> f64 {
         t
     }
 }
-fn now() -> f64 {
+pub(crate) fn now() -> f64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .unwrap_or_default()

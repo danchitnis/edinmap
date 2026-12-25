@@ -29,6 +29,8 @@ export type Street = [
     | 'bay'
     | 'pavement'
     | 'carriageway'
+    | 'cycle_lane'
+    | 'cycle_track'
     | 'road'
     | 'walk'
     | 'steps'
@@ -53,7 +55,7 @@ export type Tree = [
   dz: number,
   form: number,
   id: number,
-  aspect?: number, // Tenths. Zero suppresses a coincident visual duplicate.
+  aspect?: number, // Tenths. Zero suppresses a duplicate or a trunk in a carriageway.
 ];
 export type Edge = [
   x: number,

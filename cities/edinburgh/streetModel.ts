@@ -1,0 +1,532 @@
+import { Batch, deckStyle, type V } from '../../shared/geometry.ts';
+import { bridgeCell, crossings, regent } from './oldTown.ts';
+import { stationCell } from './dean.ts';
+
+// Positions are local metres, Y is absolute. Only top faces are walkable.
+// The same triangles are drawn, measured and exported to the native pack.
+type Face = [kind: number, a: number, b: number, c: number];
+type Fixture = [
+  id: number,
+  kind: string,
+  x: number,
+  z: number,
+  angle: number,
+  solid: boolean,
+  shelter: boolean,
+  base: number,
+  slim?: boolean,
+];
+type Solid = [
+  x: number,
+  z: number,
+  base: number,
+  halfWidth: number,
+  halfDepth: number,
+  angle: number,
+];
+export type StreetModel = {
+  version: 1;
+  vertices: V[];
+  faces: Face[];
+  objects: Fixture[];
+  spans?: [number, number, number, number, number, number, number, number, number, number][];
+};
+type Index = { cells: Map<number, Face[]>; solids: Solid[] };
+const index = new WeakMap<StreetModel, Index>();
+const key = (x: number, z: number) => x + 4096 * z;
+const paint = [0, 0x53575c, 0xb6ad9e, 0xa99f90, 0x938c7f, 0x986053];
+
+export function validateStreets(s: StreetModel) {
+  if (
+    s.version !== 1 ||
+    !Array.isArray(s.vertices) ||
+    !Array.isArray(s.faces) ||
+    !Array.isArray(s.objects) ||
+    s.vertices.some(
+      (v) =>
+        v.length !== 3 ||
+        !v.every(Number.isFinite) ||
+        Math.abs(v[0]) > 12600 ||
+        Math.abs(v[2]) > 7700 ||
+        v[1] < -100 ||
+        v[1] > 556,
+    ) ||
+    s.faces.some(
+      ([k, a, b, c]) =>
+        !Number.isInteger(k) ||
+        k < 1 ||
+        k >= paint.length ||
+        [a, b, c].some((i) => !Number.isInteger(i) || i < 0 || i >= s.vertices.length),
+    ) ||
+    s.spans?.some(
+      (w) =>
+        w.length !== 10 ||
+        !w.every(Number.isFinite) ||
+        Math.hypot(w[0] - w[3], w[1] - w[4]) < 4 ||
+        Math.hypot(w[0] - w[3], w[1] - w[4]) > 500,
+    ) ||
+    s.objects.some(
+      ([id, kind, x, z, a, solid, shelter, y, slim]) =>
+        typeof kind !== 'string' ||
+        typeof solid !== 'boolean' ||
+        typeof shelter !== 'boolean' ||
+        (slim !== undefined && (typeof slim !== 'boolean' || kind !== 'bus_stop' || !shelter)) ||
+        ![id, x, z, a, y].every(Number.isFinite),
+    )
+  )
+    throw Error('Invalid street model');
+}
+function prepare(s: StreetModel) {
+  const old = index.get(s);
+  if (old) return old;
+  const cells = new Map<number, Face[]>(),
+    solids: Solid[] = [];
+  const data = { cells, solids };
+  for (const face of s.faces) {
+    const [kind, i, j, k] = face;
+    if (kind === 4) continue;
+    const a = s.vertices[i]!,
+      b = s.vertices[j]!,
+      c = s.vertices[k]!;
+    for (
+      let x = Math.floor(Math.min(a[0], b[0], c[0]) / 8);
+      x <= Math.floor(Math.max(a[0], b[0], c[0]) / 8);
+      x++
+    )
+      for (
+        let z = Math.floor(Math.min(a[2], b[2], c[2]) / 8);
+        z <= Math.floor(Math.max(a[2], b[2], c[2]) / 8);
+        z++
+      ) {
+        const id = key(x, z);
+        let list = cells.get(id);
+        if (!list) cells.set(id, (list = []));
+        list.push(face);
+      }
+  }
+  index.set(s, data);
+  furniture(s, undefined, solids);
+  return data;
+}
+export function streetHeight(s: StreetModel | undefined, x: number, z: number) {
+  if (!s) return;
+  const faces = prepare(s).cells.get(key(Math.floor(x / 8), Math.floor(z / 8)));
+  if (!faces) return;
+  for (const [, i, j, k] of faces) {
+    const a = s.vertices[i]!,
+      b = s.vertices[j]!,
+      c = s.vertices[k]!;
+    const u = b[0] - a[0],
+      v = b[2] - a[2],
+      w = c[0] - a[0],
+      q = c[2] - a[2];
+    const det = u * q - v * w;
+    if (Math.abs(det) < 1e-7) continue;
+    const m = ((x - a[0]) * q - (z - a[2]) * w) / det,
+      n = (u * (z - a[2]) - v * (x - a[0])) / det;
+    if (m >= -0.00001 && n >= -0.00001 && m + n <= 1.00001)
+      return a[1] + m * (b[1] - a[1]) + n * (c[1] - a[1]);
+  }
+  return undefined;
+}
+export function streetBlocked(s: StreetModel | undefined, x: number, z: number, h: number) {
+  return (
+    !!s &&
+    prepare(s).solids.some(([u, v, y, w, d, a]) => {
+      if (Math.abs(h - y) > 0.55 || Math.abs(x - u) > 3 || Math.abs(z - v) > 3) return false;
+      const c = Math.cos(a),
+        sn = Math.sin(a);
+      return (
+        Math.abs((x - u) * c + (z - v) * sn) < w + 0.18 &&
+        Math.abs((z - v) * c - (x - u) * sn) < d + 0.18
+      );
+    })
+  );
+}
+const lampHeight = 5.63;
+export function nativeStreets(s: StreetModel) {
+  const lamps = s.objects
+    .filter(([, kind]) => kind === 'street_lamp')
+    .map(([, , x, z, , , , base]) => [x, (streetHeight(s, x, z) ?? base) + lampHeight, z]);
+  return {
+    version: s.version,
+    vertices: s.vertices,
+    faces: s.faces,
+    solids: prepare(s).solids,
+    lamps,
+  };
+}
+function furniture(s: StreetModel, m?: Batch, solids?: Solid[]) {
+  const metal = 0x34434a,
+    trim = 0xb5bec0;
+  for (const [, kind, x, z, a, solid, shelter, base, slim] of s.objects) {
+    const y = streetHeight(s, x, z) ?? base;
+    if (m) m.anchor = y;
+    const panel = (
+      u: number,
+      v: number,
+      dy: number,
+      w: number,
+      h: number,
+      d: number,
+      colour: number,
+      blocks = false,
+    ) => {
+      const px = x + Math.cos(a) * u - Math.sin(a) * v,
+        pz = z + Math.cos(a) * v + Math.sin(a) * u;
+      m?.box(px, y + dy, pz, w, h, d, colour, a);
+      if (solid && blocks) solids?.push([px, pz, y, w / 2, d / 2, a]);
+    };
+    const post = (h: number, r: number, c: number) => {
+      m?.tower(x, y, z, r, r * 0.8, h, c, 8);
+      if (solid) solids?.push([x, z, y, r, r, 0]);
+    };
+    switch (kind) {
+      case 'street_lamp':
+        post(5.7, 0.083, metal);
+        panel(0, 0, 5.67, 0.48, 0.12, 0.26, metal);
+        panel(0, 0, lampHeight, 0.4, 0.05, 0.2, 0xe8dec1);
+        break;
+      case 'bollard':
+        post(0.92, 0.09, metal);
+        m?.tower(x, y + 0.73, z, 0.09, 0.09, 0.065, 0xe9ddaf, 8);
+        break;
+      case 'traffic_signal':
+      case 'pedestrian_signal': {
+        const crossing = kind === 'pedestrian_signal';
+        post(3.55, 0.075, 0x323738);
+        panel(0, 0, 2.28, 0.52, 1.27, 0.2, 0xe2e0d7);
+        panel(0, 0.035, 2.32, 0.45, 1.19, 0.24, 0x171c20);
+        // Illustrative unlit lenses. No signal phase or timing is inferred.
+        for (const [i, colour] of [0xad3731, 0xc4862f, 0x25715f].entries()) {
+          const h = 3.29 - i * 0.38;
+          panel(0, 0.24, h + 0.13, 0.34, 0.045, 0.24, 0x222729);
+          for (let j = 0; j < 12; j++) {
+            const rim = (k: number): V => {
+              const dx = 0.132 * Math.cos((k * Math.PI) / 6);
+              return [
+                x + dx * Math.cos(a) - 0.16 * Math.sin(a),
+                y + h + 0.132 * Math.sin((k * Math.PI) / 6),
+                z + dx * Math.sin(a) + 0.16 * Math.cos(a),
+              ];
+            };
+            m?.tri(
+              [x - 0.16 * Math.sin(a), y + h, z + 0.16 * Math.cos(a)],
+              rim(j),
+              rim(j + 1),
+              colour,
+            );
+          }
+        }
+        if (crossing) {
+          panel(0, 0.09, 1.05, 0.23, 0.38, 0.17, 0xf3b737);
+          panel(0, 0.175, 1.11, 0.15, 0.21, 0.025, 0x242d32);
+        }
+        break;
+      }
+      case 'tram_stop':
+      case 'bus_stop': {
+        // +U follows traffic and +V points at the carriageway. A flag
+        // faces an approaching driver and clears the front of the roof.
+        const u = slim ? 0.86 : shelter ? 1.44 : 0,
+          v = slim ? -0.19 : shelter ? 0.37 : 0;
+        const dy = shelter ? 0.37 : 0;
+        if (shelter) panel(u, v, 0, 0.09, 2.75 + dy, 0.09, trim, true);
+        else post(2.75, 0.045, trim);
+        panel(u, v + 0.25, dy + 2.16, 0.07, 0.62, 0.6, kind === 'tram_stop' ? 0x732633 : 0xf3c12e);
+        panel(u, v + 0.25, dy + 2.31, 0.08, 0.41, 0.51, 0xf8f6ed);
+        panel(u, v + 0.25, dy + 2.38, 0.09, 0.27, 0.29, 0x234864);
+        panel(u, v + 0.25, dy + 2.49, 0.1, 0.11, 0.23, 0xeaf3f3);
+        for (const t of [0.16, 0.34]) panel(u, v + t, dy + 2.345, 0.09, 0.09, 0.055, 0x234864);
+        panel(u, v, 1.23, 0.24, 0.5, 0.105, 0xeae8d9);
+        if (slim) {
+          // Narrow boarding islands have room for a shallow canopy and leaning rail.
+          panel(-0.86, -0.19, 0, 0.09, 2.32, 0.09, metal, true);
+          panel(0, -0.19, 0.17, 1.68, 1.96, 0.05, 0x9eaeb0, true);
+          panel(0, -0.1, 0.74, 1.65, 0.075, 0.12, 0x875e43, true);
+          panel(0, 0, 2.32, 1.94, 0.11, 0.66, metal);
+        } else if (shelter) {
+          // For a boarding point alone the shelter outline is an estimate.
+          // A confirmed footprint may block only its posts and rear panel.
+          for (const t of [-1.43, 1.43]) panel(t, -0.61, 0, 0.085, 2.32, 0.09, metal, true);
+          panel(0, -0.61, 0.16, 2.8, 1.94, 0.055, 0x9eaeb0, true);
+          panel(0, -0.56, 0.52, 2.84, 0.075, 0.08, trim);
+          panel(0, 0, 2.32, 3.12, 0.11, 1.52, metal);
+          panel(0, -0.31, 0.45, 2.28, 0.08, 0.34, 0x875e43, true);
+        }
+        break;
+      }
+      case 'bench':
+        for (const u of [-0.64, 0.64]) panel(u, 0, 0, 0.06, 0.46, 0.47, metal, true);
+        for (const v of [-0.18, -0.06, 0.06, 0.18])
+          panel(0, v, 0.46, 1.7, 0.06, 0.105, 0x8f6648, true);
+        panel(0, 0.23, 0.54, 1.7, 0.37, 0.06, 0x875e43, true);
+        break;
+      case 'bicycle_parking':
+        for (const u of [-0.35, 0.35]) panel(u, 0, 0, 0.05, 0.82, 0.05, metal, true);
+        panel(0, 0, 0.8, 0.75, 0.05, 0.05, metal);
+        break;
+      case 'drain':
+      case 'manhole':
+        panel(0, 0, 0.004, 0.48, 0.012, 0.38, 0x484d50);
+        for (let i = -3; i <= 3; i++) panel(0.056 * i, 0, 0.017, 0.019, 0.004, 0.31, 0x282b2e);
+        break;
+      case 'post_box':
+        post(1.28, 0.25, 0x942e2d);
+        break;
+      case 'waste_basket':
+        post(0.91, 0.27, 0x374744);
+        break;
+      case 'street_cabinet':
+        panel(0, 0, 0, 0.8, 1.1, 0.4, metal, true);
+        break;
+      case 'sign':
+        post(2.5, 0.045, metal);
+        panel(0, 0, 2, 0.56, 0.51, 0.04, trim);
+        break;
+    }
+  }
+}
+export function streetMesh(s: StreetModel) {
+  const m = new Batch();
+  m.followElevation = true;
+  for (const [kind, i, j, k] of s.faces) {
+    const a = s.vertices[i]!,
+      b = s.vertices[j]!,
+      c = s.vertices[k]!;
+    if (kind === 3) {
+      // Give each exposed nosing a fine stone arris, visible from above.
+      const longest = [a, b, c]
+        .map((v, n) => [v, [b, c, a][n]!] as const)
+        .sort(
+          ([p, q], [u, v]) =>
+            Math.hypot(p[0] - q[0], p[2] - q[2]) - Math.hypot(u[0] - v[0], u[2] - v[2]),
+        )[1]!;
+      const [p, q] = longest;
+      beam(m, [p[0], p[1] + 0.003, p[2]], [q[0], q[1] + 0.003, q[2]], 0.012, 0xcfc4ae);
+    }
+    const forward = (b[0] - a[0]) * (c[2] - a[2]) < (c[0] - a[0]) * (b[2] - a[2]);
+    m.tri(
+      a,
+      forward ? b : c,
+      forward ? c : b,
+      paint[kind]!,
+      kind === 1 || kind === 2 || kind === 5 ? deckStyle : 0,
+    );
+  }
+  m.followElevation = false;
+  furniture(s, m);
+  electricity(m, s);
+  return m.finish();
+}
+
+export type Section = [id: number, sha: string];
+// The DTM can climb to the upper road several metres before a bridge.
+// Cut the existing arch footprint out of the new street mesh. The arch
+// supplies both levels. Match its ends at the cut and taper the correction
+// into the adjacent survey. Apply this once, before rendering or collision.
+function joinArch(model: StreetModel, arch: typeof regent) {
+  const { vertices } = model;
+  const { length, span, width } = arch;
+  const local = vertices.map(([x, , z]) => arch.local(x, z));
+  if (
+    local.every(([u]) => u > length + 3) ||
+    local.every(([u]) => u < -length - 3) ||
+    local.every(([, v]) => v > span + 3) ||
+    local.every(([, v]) => v < -span - 3)
+  )
+    return;
+  const faces: Face[] = [];
+  for (const face of model.faces) {
+    const [kind, a, b, c] = face;
+    let poly = [a, b, c];
+    // Clip a convex polygon against each half-plane in turn. Emit the
+    // outside strip immediately. Only the final inner polygon is discarded.
+    for (const [axis, side, edge] of [
+      [0, 1, length],
+      [0, -1, length],
+      [1, 1, span],
+      [1, -1, span],
+    ] as const) {
+      const distance = (i: number) => side * local[i]![axis] - edge;
+      if (poly.every((i) => distance(i) <= 0)) continue;
+      const strip: number[] = [],
+        inside: number[] = [];
+      let i = poly.at(-1)!;
+      for (const j of poly) {
+        const d = distance(i),
+          e = distance(j);
+        if (d * e < 0) {
+          const t = d / (d - e);
+          const p = vertices[i]!,
+            q = vertices[j]!;
+          const v: V = [
+            p[0] + (q[0] - p[0]) * t,
+            p[1] + (q[1] - p[1]) * t,
+            p[2] + (q[2] - p[2]) * t,
+          ];
+          const index = vertices.length;
+          vertices.push(v);
+          local.push(arch.local(v[0], v[2]));
+          strip.push(index);
+          inside.push(index);
+        }
+        if (e >= 0) strip.push(j);
+        if (e <= 0) inside.push(j);
+        i = j;
+      }
+      for (let k = 2; k < strip.length; k++)
+        faces.push([kind, strip[0]!, strip[k - 1]!, strip[k]!]);
+      poly = inside;
+      if (poly.length < 3) break;
+    }
+  }
+  model.faces = faces;
+  for (const [i, [u, v]] of local.entries()) {
+    const end = Math.abs(u) - length,
+      rim = Math.abs(v) - span;
+    const taper = 1 - Math.max(0, end, rim) / 3;
+    if (taper <= 0) continue;
+    const p = vertices[i]!;
+    if (end >= -1e-6) {
+      const h = arch.lower(u) + (Math.abs(v) > arch.curb ? 0.1 : 0);
+      p[1] += (h - p[1]) * taper;
+    } else if (rim >= -1e-6 && Math.abs(u) <= width) {
+      const h = arch.upper(v) + (Math.abs(u) > arch.carriage ? 0.1 : 0);
+      p[1] += (h - p[1]) * taper;
+    }
+  }
+}
+
+export function nearbySections(
+  parts: Section[],
+  o: { x: number; z: number },
+  x: number,
+  z: number,
+  range: number,
+) {
+  return parts.filter(([id]) => {
+    const dx = Math.max(0, Math.abs(x - o.x - ((id % 5) + 0.5) * 125) - 62.5);
+    const dz = Math.max(0, Math.abs(z - o.z - (Math.floor((id % 25) / 5) + 0.5) * 125) - 62.5);
+    return Math.hypot(dx, dz) <= range;
+  });
+}
+export async function loadSections(
+  sections: Section[],
+  load: (file: string) => Promise<ArrayBuffer>,
+  power?: StreetModel,
+) {
+  const model: StreetModel = { version: 1, faces: [], vertices: [], objects: [], spans: [] };
+  for (const part of await Promise.all(
+    sections.map(async ([num, sha]) => {
+      const bytes = await load('surface-' + num + '.dat');
+      const hash = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)), (v) =>
+        v.toString(16).padStart(2, '0'),
+      ).join('');
+      if (sha !== hash) throw Error('Wrong street section edition');
+      const data = (await new Response(
+        new Response(bytes).body!.pipeThrough(new DecompressionStream('gzip')),
+      ).json()) as StreetModel;
+      validateStreets(data);
+      const id = Math.floor(num / 25);
+      if (id === bridgeCell) for (const arch of crossings) joinArch(data, arch);
+      if (id === stationCell) joinArch(data, regent);
+      return data;
+    }),
+  )) {
+    const n = model.vertices.length;
+    for (const [kind, i, j, k] of part.faces) model.faces.push([kind, i + n, j + n, k + n]);
+    model.vertices.push(...part.vertices);
+    model.objects.push(...part.objects);
+    model.spans!.push(...(part.spans ?? []));
+  }
+  if (power) {
+    model.objects.push(...power.objects);
+    model.spans!.push(...(power.spans ?? []));
+  }
+  return model;
+}
+
+// Two crossed strips form a narrow beam visible from the side and above.
+function beam(m: Batch, a: V, b: V, r: number, col: number) {
+  for (const offset of [
+    [r, 0, 0],
+    [0, 0, r],
+    [0, r, 0],
+  ] as V[]) {
+    const shift = (p: V, sign: number): V => [
+      p[0] + offset[0] * sign,
+      p[1] + offset[1] * sign,
+      p[2] + offset[2] * sign,
+    ];
+    m.quad(shift(a, -1), shift(a, 1), shift(b, 1), shift(b, -1), col);
+  }
+}
+function electricity(m: Batch, s: StreetModel) {
+  const metal = 0x667176;
+  m.followElevation = true;
+  for (const [, kind, x, z, rotation, , , y] of s.objects) {
+    if (kind !== 'tower' && kind !== 'pole') continue;
+
+    const p = (u: number, h: number, v: number): V => [
+      x + Math.cos(rotation) * u - Math.sin(rotation) * v,
+      y + h,
+      z + Math.sin(rotation) * u + Math.cos(rotation) * v,
+    ];
+    if (kind === 'pole') {
+      m.tower(x, y, z, 0.16, 0.105, 8.3, 0x68584a, 7);
+      beam(m, p(-1, 8, 0), p(1, 8, 0), 0.08, metal);
+      continue;
+    }
+    const levels = [
+      [0, 3],
+      [6, 2.25],
+      [12, 1.67],
+      [18, 1.15],
+      [23, 0.82],
+      [27, 0.67],
+      [31, 0.65],
+      [35, 0.61],
+      [38, 0.1],
+    ] as const;
+    for (let j = 1; j < levels.length; j++) {
+      const [h0, w0] = levels[j - 1]!,
+        [h1, w1] = levels[j]!;
+      for (const k of [-1, 1]) {
+        const a = p(k * w0, h0, w0),
+          b = p(k * w0, h0, -w0),
+          c = p(k * w1, h1, -w1),
+          d = p(k * w1, h1, w1);
+        beam(m, a, d, 0.076, metal);
+        beam(m, b, c, 0.076, metal);
+        beam(m, a, b, 0.052, metal);
+        beam(m, a, c, 0.042, metal);
+        beam(m, b, d, 0.042, metal);
+        const e = p(-k * w0, h0, w0),
+          f = p(-k * w1, h1, -w1);
+        beam(m, a, e, 0.047, metal);
+        beam(m, b, f, 0.043, metal);
+        beam(m, e, d, 0.043, metal);
+      }
+    }
+    for (const h of [27, 31, 35])
+      for (const side of [-1, 1]) {
+        const tip = p(side * 4.2, h, 0);
+        beam(m, p(0, h, 0), tip, 0.105, metal);
+        beam(m, p(0, h + 2, 0), tip, 0.057, metal);
+      }
+  }
+  for (const [x, z, y, u, v, h, top, sag, a, b] of s.spans ?? []) {
+    const endSign = Math.cos(a - b) < 0 ? -1 : 1;
+    for (const side of [-1, 1])
+      for (const height of top === 27 ? [27, 31, 35] : [8]) {
+        const offset = side * (top === 27 ? 4.2 : 1);
+        const at = (t: number): V => [
+          x + t * (u - x) + offset * ((1 - t) * Math.cos(a) + t * endSign * Math.cos(b)),
+          y + t * (h - y) + height - 4 * sag * t * (1 - t),
+          z + t * (v - z) + offset * ((1 - t) * Math.sin(a) + t * endSign * Math.sin(b)),
+        ];
+        for (let i = 0; i < 12; i++) beam(m, at(i / 12), at((i + 1) / 12), 0.024, 0x414744);
+      }
+  }
+}

@@ -96,6 +96,10 @@ pub struct View {
 }
 #[derive(Deserialize)]
 pub struct City {
+    #[serde(default, rename = "publicLayers")]
+    pub public_layers: HashMap<String, String>,
+    #[serde(skip)]
+    pub library: Option<crate::public_layers::Library>,
     pub name: String,
     pub views: Vec<View>,
     sources: String,
@@ -198,6 +202,7 @@ impl City {
         let mut c: Self = serde_json::from_slice(&bytes)
             .context("Invalid city manifest. Use the matching data release.")?;
         c.root = path.to_owned();
+        c.open_public()?;
         let g = &c.grid;
         ensure!(
             c.format == 1
@@ -321,6 +326,9 @@ impl City {
                 .all(|c| c[2] > 0. && c[2] < 20. && c.iter().all(|x| x.is_finite())),
             "Invalid obstacle in {id}"
         );
+        if let Some(street) = &mut collision.street {
+            street.prepare()?;
+        }
         collision.circles.append(&mut collision.district_obstacles);
         let mut height = Vec::with_capacity(n);
         let mut h = 0u16;
@@ -356,6 +364,9 @@ impl City {
                 },
             ]);
         }
+        if let Some(s) = &collision.street {
+            s.mask(&mut texture, self.grid.origin(id), width);
+        }
         let mut vertices = bytes[end..].to_vec();
         if self.city == "edinburgh" && !vertices.is_empty() {
             crate::glazing::prepare(
@@ -385,6 +396,7 @@ impl City {
     }
     pub fn verify(&self) -> Result<()> {
         self.verify_plan()?;
+        self.verify_public()?;
         if let Some(nav) = &self.navigation {
             println!(
                 "{} railway sections, {} segments, {} labels",
@@ -445,7 +457,48 @@ impl City {
             })
             .collect()
     }
+    // Unlike walking, measuring a surface ignores posts and other obstacles.
+    pub fn street_height(&self, loaded: &HashMap<i32, Tile>, p: Vec2, lower: bool) -> Option<f32> {
+        for portal in &self.portals {
+            if let Some(h) = portal.floor(p, lower.then_some(portal.low)) {
+                return Some(h);
+            }
+        }
+        if !lower {
+            for d in &self.decks {
+                for pair in d.points.windows(2) {
+                    let [x, y, z] = pair[0];
+                    let [u, h, v] = pair[1];
+                    let q = Vec2::new(u - x, v - z);
+                    let delta = p - Vec2::new(x, z);
+                    let t = delta.dot(q) / q.length_squared();
+                    let offset = (delta - q * t).length();
+                    if (0.0..=1.).contains(&t) && offset <= d.half {
+                        return Some(y + t * (h - y) + if offset > d.road { 0.12 } else { 0. });
+                    }
+                }
+            }
+        }
+        loaded
+            .get(&self.grid.tile(p)?)?
+            .collision
+            .street
+            .as_ref()?
+            .height(p)
+    }
     pub fn floor(&self, loaded: &HashMap<i32, Tile>, p: Vec2, last: Option<f32>) -> Option<f32> {
+        let y = self.support(loaded, p, last)?;
+        if loaded.values().any(|tile| {
+            tile.collision
+                .street
+                .as_ref()
+                .is_some_and(|s| s.blocked(p, y))
+        }) {
+            return None;
+        }
+        Some(y)
+    }
+    fn support(&self, loaded: &HashMap<i32, Tile>, p: Vec2, last: Option<f32>) -> Option<f32> {
         for portal in &self.portals {
             if let Some(h) = portal.floor(p, last) {
                 return Some(h);
@@ -492,6 +545,12 @@ impl City {
         let id = self.grid.tile(p)?;
         let tile = loaded.get(&id)?;
         let h = tile.height_at(p);
+        let top = tile
+            .collision
+            .street
+            .as_ref()
+            .and_then(|s| s.height(p))
+            .unwrap_or(h);
         let q = (p - tile.origin).floor().as_uvec2();
         let mut blocked = tile.land[q.y as usize * self.grid.span + q.x as usize] & 7 == 2;
         blocked |= self
@@ -552,7 +611,7 @@ impl City {
         }
         best_route
             .or(highest_deck)
-            .or_else(|| (!blocked && (!inside || passage)).then_some(h))
+            .or_else(|| (!blocked && (!inside || passage)).then_some(top))
     }
 }
 fn project(p: Vec2, x: f32, z: f32, u: f32, v: f32) -> (f32, f32) {
@@ -579,6 +638,8 @@ fn contains(r: &[f32], p: Vec2) -> bool {
 }
 #[derive(Deserialize)]
 struct Collision {
+    #[serde(default, rename = "streetModel")]
+    street: Option<crate::street_model::StreetModel>,
     #[serde(default)]
     instances: Vec<[f32; 8]>,
     #[serde(default, rename = "districtObstacles")]
@@ -610,6 +671,12 @@ pub struct Tile {
     pub vertices: Vec<u8>,
 }
 impl Tile {
+    pub fn street_lamps(&self) -> &[[f32; 3]] {
+        self.collision
+            .street
+            .as_ref()
+            .map_or(&[], |s| s.lamps.as_slice())
+    }
     pub fn footprints(&self) -> &[Vec<Vec<f32>>] {
         &self.collision.buildings
     }
@@ -705,6 +772,7 @@ mod tests {
             texture: vec![],
             vertices: vec![],
             collision: Collision {
+                street: None,
                 instances: vec![],
                 district_obstacles: vec![],
                 circles: vec![],

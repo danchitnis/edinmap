@@ -58,3 +58,29 @@ export function profile(line: ReturnType<typeof transect>, sample: Ground) {
   const rise = b - a;
   return { heights, rise, grade: (100 * rise) / line.run };
 }
+
+// Sample the actual model, not the terrain interpolation grid. Reversing a
+// transect must not switch from the selected street to the deck above it.
+export type StreetSampler = (x: number, z: number, lower: boolean) => number | undefined;
+export function streetProfile(
+  line: ReturnType<typeof transect>,
+  sample: StreetSampler,
+  lower: boolean,
+) {
+  const heights = line.points.map(({ pos }) => sample(...pos, lower));
+  const a = heights[0],
+    b = heights.at(-1);
+  if (a === undefined || b === undefined || line.run < 0.5) return;
+  let broken = false;
+  for (let i = 1; i < heights.length; i++) {
+    const h = heights[i],
+      prev = heights[i - 1];
+    if (h === undefined || prev === undefined) broken = true;
+    else if (Math.abs(h - prev) > 0.5 + line.run / (heights.length - 1)) {
+      heights[i] = undefined;
+      broken = true;
+    }
+  }
+  const rise = broken ? Number.NaN : b - a;
+  return { heights, rise, grade: (100 * rise) / line.run };
+}

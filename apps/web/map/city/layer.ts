@@ -1,9 +1,13 @@
+import { streetMask } from './streetCover.ts';
+import { streetHeight } from '#city/streetModel.ts';
+import { oldTownFloor, regent, crossings } from '#city/oldTown.ts';
+import { bridgeFloor, bernardCell } from '#city/dean.ts';
 import { detailRadius } from '../graphics.ts';
 import { castleCell } from '#city/castle.ts';
 import { roadFloor } from '#city/forth.ts';
 import { offshore } from '../water.ts';
 import type { Mesh, Scene, PerspectiveCamera } from 'three';
-import { cityMask, landCover, landOrigin, natural, satellite } from '../terrain.ts';
+import { cityMask, landCover, landOrigin, loadOverview, natural, satellite } from '../terrain.ts';
 import { surfacePlan } from './surfaces.ts';
 import { type Cell, obstacles, floorAt } from '#city/collision.ts';
 import { tileAt, origin, span, markCrossings } from '#city/data.ts';
@@ -12,7 +16,12 @@ import { mesh, skylineMesh } from './material.ts';
 import type { Grade } from '#city/grades.ts';
 import type { Request, Result, DetailLevel } from './model.worker.ts';
 
-type Loaded = Cell & { objects: Mesh[]; detail: boolean; bytes: number };
+type Loaded = Cell & {
+  focus?: [number, number, number] | undefined;
+  objects: Mesh[];
+  detail: boolean;
+  bytes: number;
+};
 export function cityLayer(scene: Scene, refresh: () => void, notice: HTMLElement) {
   let worker: Worker | undefined;
   const loaded = new Map<number, Loaded>();
@@ -22,6 +31,7 @@ export function cityLayer(scene: Scene, refresh: () => void, notice: HTMLElement
     wanted = new Map<number, DetailLevel>();
   const mask = cityMask.value.image.data as Uint8Array;
   const paint = surfacePlan();
+  const cut = streetMask();
   const grades = { cells: new Map<number, Grade>(), revision: 0 };
   let revision = 0;
   let atlas = -1,
@@ -40,7 +50,7 @@ export function cityLayer(scene: Scene, refresh: () => void, notice: HTMLElement
     cityMask.value.needsUpdate = true;
     atlas = -1;
   }
-  function fetchTile(id: number, detail: DetailLevel) {
+  function fetchTile(id: number, detail: DetailLevel, focus?: [number, number, number]) {
     if (!worker) {
       worker = new Worker(new URL('./model.worker.ts', import.meta.url), { type: 'module' });
       worker.onmessage = ({ data: r }: MessageEvent<Result>) => {
@@ -83,6 +93,7 @@ export function cityLayer(scene: Scene, refresh: () => void, notice: HTMLElement
           data: r.data,
           near: obstacles(r.data, r.id),
           detail: r.detail,
+          focus: r.focus,
         });
         if (r.missing.length) failed.add(r.id);
         if (r.data.grade) {
@@ -103,7 +114,7 @@ export function cityLayer(scene: Scene, refresh: () => void, notice: HTMLElement
       };
     }
     pending.set(id, ++serial);
-    worker.postMessage({ id, detail, serial } satisfies Request);
+    worker.postMessage({ id, detail, serial, focus } satisfies Request);
   }
   notice.onclick = () => {
     for (const id of failed) drop(id);
@@ -120,6 +131,7 @@ export function cityLayer(scene: Scene, refresh: () => void, notice: HTMLElement
     camera: PerspectiveCamera,
     lens?: ReturnType<typeof walkingView>,
   ) {
+    if (natural.value && !walk) loadOverview(refresh);
     wanted.clear();
     const list: { id: number; d: number }[] = [];
     const cached = new Set<number>();
@@ -203,8 +215,23 @@ export function cityLayer(scene: Scene, refresh: () => void, notice: HTMLElement
       }
     for (const [id, detail] of wanted) {
       if (pending.size >= 3) break;
-      const available = detail === 'skyline' ? distant.has(id) : loaded.get(id)?.detail === detail;
-      if (!pending.has(id) && !failed.has(id) && !available) fetchTile(id, detail);
+      const o = origin(id);
+      const dx = Math.max(0, Math.abs(x - o.x - span / 2) - span / 2),
+        dz = Math.max(0, Math.abs(z - o.z - span / 2) - span / 2);
+      // Request several blocks before they come into view. Keep the old
+      // geometry until its replacement is ready, even when turning round.
+      const reach = walk ? (low ? 155 : 230) : 95;
+      const near = radius < 540 && Math.hypot(dx, dz) < reach;
+      const tile = loaded.get(id);
+      const reload =
+        near &&
+        tile?.data.sections &&
+        (!tile.focus ||
+          tile.focus[2] < reach ||
+          Math.hypot(x - tile.focus[0], z - tile.focus[1]) > reach * 0.4);
+      const available = detail === 'skyline' ? distant.has(id) : tile?.detail === detail && !reload;
+      if (!pending.has(id) && !failed.has(id) && !available)
+        fetchTile(id, detail, near ? [x, z, reach] : undefined);
     }
     notice.hidden = ![...wanted.keys()].some((id) => failed.has(id));
     const center = tileAt(x, z);
@@ -228,6 +255,7 @@ export function cityLayer(scene: Scene, refresh: () => void, notice: HTMLElement
       markCrossings(land, span * 3);
       landCover.value.needsUpdate = true;
     }
+    cut(loaded, x, z, close ? radius : Infinity, revision, walk);
     paint(loaded, x, z, close ? radius : Infinity, walk, low, revision);
     return (
       center < 0 ||
@@ -246,5 +274,24 @@ export function cityLayer(scene: Scene, refresh: () => void, notice: HTMLElement
       }
     return floorAt(loaded, x, z, ground, last);
   }
-  return { update, floor, grades, settled: () => pending.size === 0 };
+  function street(x: number, z: number, lower: boolean) {
+    const id = tileAt(x, z);
+    const portal = oldTownFloor(x, z, lower ? -Infinity : undefined, [...crossings, regent]);
+    if (portal !== undefined) return portal;
+    if (!lower) {
+      const deck = roadFloor(x, z) ?? bridgeFloor(id, x, z) ?? bridgeFloor(bernardCell, x, z);
+      if (deck !== undefined) return deck;
+    }
+    return streetHeight(loaded.get(id)?.data.streetModel, x, z);
+  }
+  return {
+    update,
+    floor,
+    street,
+    get revision() {
+      return revision;
+    },
+    grades,
+    settled: () => pending.size === 0,
+  };
 }

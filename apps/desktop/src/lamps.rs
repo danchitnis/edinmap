@@ -1,4 +1,4 @@
-//! Lamp head centres in KIT1 coordinates. Export the exact same transforms
+//! Lamp head centres in street meshes and KIT1 instances. Export the same transforms
 //! and horizontal visibility masks for the lighter browser mesh.
 use crate::{
     city::{City, Tile},
@@ -55,6 +55,13 @@ pub fn collect(tile: &Tile, items: &[[f32; 8]]) -> Vec<Lamp> {
         }
     }
     let mut lights = Vec::new();
+    for &head in tile.street_lamps() {
+        let position = Vec3::from(head);
+        lights.push(Lamp {
+            position,
+            mask: mask(position.xz(), &segments),
+        });
+    }
     for &[id, x, y, z, angle, w, h, d] in items {
         for &[u, v, t] in heads(id as i32) {
             let (s, c) = angle.sin_cos();
@@ -80,6 +87,7 @@ pub fn export(city: &City, path: &Path) -> anyhow::Result<()> {
         }
         let mut t = city.load(id)?;
         let items = t.take_instances();
+        fixtures += t.street_lamps().len();
         fixtures += items
             .iter()
             .filter(|a| !heads(a[0] as i32).is_empty())
@@ -93,7 +101,7 @@ pub fn export(city: &City, path: &Path) -> anyhow::Result<()> {
             }
         }
     }
-    anyhow::ensure!(fixtures > 0, "No KIT1 fixtures");
+    anyhow::ensure!(fixtures > 0, "No lamp fixtures");
     let mut output = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::default());
     output.write_all(&bytes)?;
     let compressed = output.finish()?;

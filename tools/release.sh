@@ -14,6 +14,10 @@ else
   fi
   source_id="git $(git rev-parse --verify HEAD)"
 fi
+if [[ -n ${CITY_STREET_STAGE:-} || -e public/city/v1/calendar.dat || -e build/desktop/edinburgh/calendar.dat || -L build/desktop/edinburgh ]]; then
+  echo 'This local preview needs a release review. Exclude the provisional Scotland schedule before packaging.' >&2
+  exit 1
+fi
 mkdir "$out"
 printf '%s\n' "$source_id" > "$out/source.txt"
 if [[ -n ${2:-} ]]; then printf 'release %s\n' "$2" >> "$out/source.txt"; fi

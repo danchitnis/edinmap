@@ -17,9 +17,11 @@ mod map_ui;
 use interface::UI;
 mod navigation;
 mod phone;
+mod public_layers;
 mod render;
 mod replay;
 mod share;
+mod street_model;
 mod streets;
 mod survey;
 #[path = "../../../modes/walking/mod.rs"]
@@ -607,7 +609,7 @@ impl Game {
         let pos = self.target();
         let close = streets::available(&self.city)
             && if self.nav.active {
-                self.nav.layer == atlas::Layer::Buildings && self.nav.orbit.distance < 165.
+                self.nav.layer == atlas::Layer::Buildings && self.nav.orbit.distance < 900.
             } else {
                 !self.camera.fly
                     || self
@@ -617,7 +619,17 @@ impl Game {
                         .and_then(|id| self.tiles.get(&id))
                         .is_some_and(|tile| self.camera.pos.y - tile.height_at(pos) < 42.)
             };
-        match self.street_worker.update(close.then_some(pos)) {
+        let width = if self.nav.active {
+            let o = self.nav.orbit;
+            streets::map_span(
+                o.distance,
+                self.size().x / self.size().y.max(1.),
+                if o.flat { 0. } else { o.tilt },
+            )
+        } else {
+            streets::SPAN
+        };
+        match self.street_worker.update(close.then_some((pos, width))) {
             Ok(Some(patch)) => self.renderer.paint(patch),
             Err(e) => self.notice = e.to_string(),
             Ok(None) => {}
@@ -1133,14 +1145,22 @@ impl ApplicationHandler for App {
     }
 }
 fn main() -> Result<()> {
-    let mut args = std::env::args().skip(1).filter(|a| !a.starts_with("-psn_"));
-    let path = match args.next() {
-        Some(p) => PathBuf::from(p),
-        None => std::env::current_exe()?
-            .ancestors()
-            .nth(4)
-            .context("Pass the extracted city directory")?
-            .join("edinburgh"),
+    let mut args = std::env::args()
+        .skip(1)
+        .filter(|a| !a.starts_with("-psn_"))
+        .peekable();
+    let path = if let Some(p) = args.next_if(|a| !a.starts_with("--")) {
+        PathBuf::from(p)
+    } else {
+        let exe = std::env::current_exe()?;
+        let contents = exe.ancestors().nth(2).context("No app resources")?;
+        // Finder launches must never fall through to an unrelated pack.
+        let bundled = contents.join("Resources/edinburgh");
+        anyhow::ensure!(
+            bundled.join("city.json").is_file(),
+            "Missing bundled map. Rebuild Edinmap.app or pass an explicit city directory."
+        );
+        bundled
     };
     let city = Arc::new(City::open(&path)?);
     println!("Edinmap · {} · {}", city.city, city.revision);

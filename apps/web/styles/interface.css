@@ -431,3 +431,9 @@ main[data-walking] label:has(#network) {
     height: 32px;
   }
 }
+@media (min-width: 800px) {
+  #layer-panel:has(#public-layers:not([hidden])) {
+    left: var(--pad);
+    transform: none;
+  }
+}

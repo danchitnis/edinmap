@@ -4,8 +4,8 @@
 set -eu
 viewer=$1
 destination=$2
-city=build/desktop/edinburgh
-cache="$city.flood.gz"
+city=${3:-build/desktop/edinburgh}
+cache="${EDINMAP_LIGHT_CACHE:-$city}.flood.gz"
 src=apps/desktop/lighting
 matches() {
   test -s "$1" && "$viewer" "$city" --verify-floodlights "$1" > /dev/null

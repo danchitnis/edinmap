@@ -482,6 +482,39 @@ const icons = {
             <span>10×</span>
           </div>
         </section>
+        <section id="public-layers" hidden>
+          <strong>3D street walks</strong>
+          <div class="pilot-places">
+            <button id="public-pilot-0">Princes St</button>
+            <button id="public-pilot-1">Leith Walk</button>
+            <button id="public-pilot-2">Fleshmarket</button>
+          </div>
+          <label class="street-toggle">
+            <input id="public-toggle" type="checkbox" /> Show street symbols
+          </label>
+          <div class="pilot-places">
+            <button id="public-stop">Stops</button>
+            <button id="public-signal">Signals</button>
+            <button id="public-cycle">Cycle</button>
+            <button id="public-tower">Pylons</button>
+          </div>
+          <small>Red paths show cycle infrastructure. Signal posts are estimated.</small>
+          <label for="public-select">Public data</label>
+          <select id="public-select">
+            <option value="">Off</option>
+          </select>
+          <small id="public-status" role="status"></small>
+          <a id="public-source" target="_blank" rel="noopener noreferrer" hidden></a>
+          <input
+            type="search"
+            aria-label="Search this layer"
+            id="public-search"
+            placeholder="Search this layer"
+            hidden
+          />
+          <div id="public-detail" aria-live="polite"></div>
+          <div id="public-results"></div>
+        </section>
       </section>
       <div class="lower">
         <section class="legend panel" aria-label="Heat map">
@@ -499,7 +532,17 @@ const icons = {
             ))}
           </div>
         </section>
-        <section id="measure" class="panel empty" aria-label="Point-to-point ground slope">
+        <section id="measure" class="panel empty" aria-label="Point-to-point measurement">
+          <div class="measure-mode">
+            <select id="measure-source" aria-label="Measurement surface">
+              <option value="terrain">Terrain</option>
+              <option value="street">Street surface</option>
+              <option value="lower">Lower street</option>
+            </select>
+            <small id="estimate-note" hidden>
+              Model · includes estimates
+            </small>
+          </div>
           <span id="hint" role="status">
             Choose a start point
           </span>
@@ -510,7 +553,7 @@ const icons = {
                 <b id="grade"></b> <span id="rise"></span>
               </div>
             </div>
-            <svg viewBox="0 0 120 40" role="img" aria-label="Ground profile from A to B">
+            <svg viewBox="0 0 120 40" role="img" aria-label="Height profile from A to B">
               <path d="M0 20H120 M60 0V40" stroke="#55707c" stroke-dasharray="3 4" />
               <path id="profile" stroke="var(--accent)" stroke-width="3" fill="none" />
             </svg>

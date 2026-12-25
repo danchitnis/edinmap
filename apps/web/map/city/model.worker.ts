@@ -1,3 +1,4 @@
+import { loadSections, nearbySections } from '#city/streetModel.ts';
 import { city, streetGroup } from '#city/index.ts';
 import {
   prepareLocal,
@@ -7,13 +8,19 @@ import {
   webGeometry,
 } from '#city/rendering.ts';
 import { spanIndex, fitSpans, type Span } from '#city/spans.ts';
-import { decode, type Street, type Tile } from '#city/data.ts';
+import { origin, decode, type Street, type Tile } from '#city/data.ts';
 import { skyline } from '#city/skyline.ts';
 import { type Buffers } from '../../../../shared/geometry.ts';
 
 const jobs = new Map<number, AbortController>();
 export type DetailLevel = boolean | 'skyline';
-export type Request = { id: number; serial: number; detail: DetailLevel; cancel?: boolean };
+export type Request = {
+  id: number;
+  serial: number;
+  detail: DetailLevel;
+  focus?: [number, number, number] | undefined;
+  cancel?: boolean;
+};
 export type Result = {
   id: number;
   serial: number;
@@ -21,6 +28,7 @@ export type Result = {
   data?: Tile;
   skyline?: ReturnType<typeof skyline>;
   buffers: Buffers[];
+  focus?: [number, number, number] | undefined;
   missing: string[];
   failed?: boolean;
 };
@@ -68,7 +76,13 @@ async function streets(id: number, data: Tile, missing: string[]) {
   }
 }
 
-async function load(id: number, serial: number, detail: DetailLevel, signal: AbortSignal) {
+async function load(
+  id: number,
+  serial: number,
+  detail: DetailLevel,
+  signal: AbortSignal,
+  focus?: [number, number, number],
+) {
   const base = city.webPath;
   const data = await decode(
     await fetch(base + id + '.bin', {
@@ -77,6 +91,24 @@ async function load(id: number, serial: number, detail: DetailLevel, signal: Abo
     id,
   );
   const missing: string[] = [];
+  if (data.sections && focus && detail !== 'skyline') {
+    const parts = nearbySections(data.sections, origin(id), ...focus);
+    try {
+      data.streetModel = await loadSections(
+        parts,
+        async (file) => {
+          const res = await fetch(base + file, {
+            signal: AbortSignal.any([signal, AbortSignal.timeout(12000)]),
+          });
+          if (!res.ok) throw Error('Unavailable street section');
+          return res.arrayBuffer();
+        },
+        data.power,
+      );
+    } catch {
+      missing.push('street sections');
+    }
+  }
   if (detail !== 'skyline') await Promise.all([streets(id, data, missing), decks(data, missing)]);
   if (signal.aborted) return;
   if (detail !== 'skyline') await prepareLocal(id, data, signal, missing, compressed);
@@ -119,16 +151,16 @@ async function load(id: number, serial: number, detail: DetailLevel, signal: Abo
   const transfer = new Set(buffers.flatMap((b) => [b.positions.buffer, b.attributes.buffer]));
   if (data.grade) transfer.add(data.grade.nodes.buffer as ArrayBuffer);
   transfer.add(data.land.buffer as ArrayBuffer);
-  self.postMessage({ id, serial, detail, data, buffers, missing } satisfies Result, {
+  self.postMessage({ id, serial, detail, data, buffers, missing, focus } satisfies Result, {
     transfer: [...transfer],
   });
 }
-self.onmessage = ({ data: { id, serial, detail, cancel } }: MessageEvent<Request>) => {
+self.onmessage = ({ data: { id, serial, detail, cancel, focus } }: MessageEvent<Request>) => {
   jobs.get(id)?.abort();
   if (cancel) return;
   const ctrl = new AbortController();
   jobs.set(id, ctrl);
-  void load(id, serial, detail, ctrl.signal)
+  void load(id, serial, detail, ctrl.signal, focus)
     .catch(() => {
       if (!ctrl.signal.aborted)
         self.postMessage({

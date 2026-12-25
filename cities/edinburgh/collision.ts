@@ -1,3 +1,4 @@
+import { streetHeight, streetBlocked } from './streetModel.ts';
 import { castleBarriers, castleFloor } from './castle.ts';
 import { bridgeFloor, bernardCell, stationCell } from './dean.ts';
 import { bridgeCell, regent, oldTownFloor, terraceCell, terraceEdges } from './oldTown.ts';
@@ -31,6 +32,18 @@ export function floorAt(
   ground: number | undefined,
   previous?: number,
 ) {
+  const y = surfaceAt(cells, x, z, ground, previous);
+  if (y === undefined) return;
+  for (const cell of cells.values()) if (streetBlocked(cell.data.streetModel, x, z, y)) return;
+  return y;
+}
+function surfaceAt(
+  cells: Map<number, Cell>,
+  x: number,
+  z: number,
+  ground: number | undefined,
+  previous?: number,
+) {
   const id = tileAt(x, z),
     centre = cells.get(id);
   if (!centre || ground === undefined || ground < -100) return;
@@ -52,5 +65,8 @@ export function floorAt(
     if (street !== undefined) return street;
   }
   const o = origin(id);
-  return surfaceHeight(cells.values(), centre.data.land, span, o, x, z, ground, previous);
+  const h = surfaceHeight(cells.values(), centre.data.land, span, o, x, z, ground, previous);
+  if (h === undefined) return;
+  const surface = h === ground ? (streetHeight(centre.data.streetModel, x, z) ?? h) : h;
+  return surface;
 }

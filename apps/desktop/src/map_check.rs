@@ -12,7 +12,7 @@ pub struct Check {
     pan: LevelPan,
     links: std::collections::HashMap<String, String>,
 }
-const VIEWS: [&str; 29] = [
+const VIEWS: [&str; 34] = [
     "opening",
     "clock",
     "clock-closed",
@@ -42,6 +42,11 @@ const VIEWS: [&str; 29] = [
     "preferences",
     "survey",
     "survey-site",
+    "street-layers",
+    "stops",
+    "signals",
+    "cycle",
+    "pylons",
 ];
 // Run the drag over multiple rendered frames so the tile worker can
 // replace overview heights with full-resolution data during the gesture.
@@ -129,7 +134,11 @@ impl Check {
         std::fs::create_dir(&dir)?;
         Ok(Self {
             dir,
-            step: 0,
+            step: if site.as_deref() == Some("infrastructure") {
+                VIEWS.len() - public_layers::FEATURES.len() - 1
+            } else {
+                0
+            },
             site,
             settled: 0,
             start: Instant::now(),
@@ -152,7 +161,10 @@ impl Check {
             return Ok(false);
         }
         if self.settled < 3 {
-            if g.pending.is_none() && g.nav.landing.is_none() {
+            if VIEWS[self.step] == "street-layers" {
+                g.nav.layers = true;
+            }
+            if g.pending.is_none() && g.nav.landing.is_none() && !g.street_worker.pending() {
                 self.settled += 1;
             }
             return Ok(false);
@@ -160,6 +172,31 @@ impl Check {
         println!("Checked {}", VIEWS[self.step]);
         let centre = g.size() * 0.5;
         match VIEWS[self.step] {
+            "street-layers" | "stops" | "signals" | "cycle" | "pylons" => {
+                ensure!(g.city.library.is_some(), "Missing public data");
+                let index = self.step + public_layers::FEATURES.len() + 1 - VIEWS.len();
+                if index == 0 {
+                    ensure!(
+                        !g.nav.public.show_overview,
+                        "Street symbols must start hidden"
+                    );
+                    g.nav.public.show_overview = true;
+                } else {
+                    ensure!(
+                        g.nav.public.has_symbol(&g.city, index - 1),
+                        "Missing street symbol"
+                    );
+                }
+                let Some(&(_, label, x, z, _)) = public_layers::FEATURES.get(index) else {
+                    return Ok(true);
+                };
+                g.nav.layers = false;
+                g.select(Vec2::new(x, z));
+                g.nav.orbit.yaw = 0.;
+                g.nav.orbit.tilt = if label == "Pylons" { 0.88 } else { 0.42 };
+                g.nav.orbit.distance = if label == "Pylons" { 170. } else { 100. };
+                g.settings.adaptive = false;
+            }
             "opening" => {
                 ensure!(g.nav.active && g.nav.layer == Layer::Buildings && !g.nav.orbit.flat);
                 ensure!(!g.clock.open && g.clock.rate == 0);

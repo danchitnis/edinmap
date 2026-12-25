@@ -1,4 +1,5 @@
 import './graphics.css';
+import { publicLayers } from './publicLayers.ts';
 import { graphics, clock } from './graphics.ts';
 import { cityLight } from './light.ts';
 import { angle, decodeView, encodeView, type View } from '../../../shared/view-link.ts';
@@ -249,7 +250,16 @@ export function start() {
     }
   };
   element('#close-settings').onclick = dismiss;
+  const library = publicLayers(refresh, (x, z, distance, street) => {
+    if (street) {
+      element('#city-view').click();
+      if (layer !== 'dsm') buildings.click();
+      showPanel(false);
+    }
+    fly(new Vector3(x, focusGround(x, z) ?? controls.target.y, z), distance);
+  });
   function showPanel(open: boolean) {
+    if (open) void library?.open();
     if (open) dismiss();
     layers.setAttribute('aria-expanded', String(open));
     panel.hidden = !open;
@@ -414,8 +424,11 @@ export function start() {
     mosaic(target.x, target.z, walking.value ? 0 : distance, aerial || walking.value, moving);
     const angle = inWalk ? walk.heading() : controls.getAzimuthalAngle();
     compass.style.transform = 'rotate(' + angle + 'rad)';
-    if (measuring && !phone) ruler.update(camera, stream.groundCell, stream.ground, ready);
-    if (!inWalk) streetsLayer?.update(camera, controls.target, moving, stream.ground);
+    if (measuring && !phone)
+      ruler.update(camera, stream.groundCell, stream.ground, ready, city.street, city.revision);
+    library?.draw(camera, controls.target, stream.ground, inWalk);
+    if (!inWalk)
+      streetsLayer?.update(camera, controls.target, moving, stream.ground, library?.hits);
     // The viewfinder owns the only WebGL viewport. For the shutter render
     // that same projection once at photo resolution, with no UI or border.
     const capture = phone && walk.phone.captureReady(city.settled() && !loadingTerrain);
@@ -598,7 +611,8 @@ export function start() {
   window.addEventListener('keydown', (event) => {
     if (
       dialog.open ||
-      (event.target instanceof HTMLInputElement && event.key !== 'Escape') ||
+      ((event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement) &&
+        event.key !== 'Escape') ||
       event.metaKey ||
       event.ctrlKey
     )
@@ -648,6 +662,9 @@ export function start() {
     refresh();
   };
   const buildings = element('#buildings');
+  element('#measure-source').addEventListener('change', () => {
+    if (ruler.surfaceMode !== 'terrain' && layer !== 'dsm') buildings.click();
+  });
   buildings.onclick = () => {
     layer = layer === 'dtm' ? 'dsm' : 'dtm';
     buildings.setAttribute('aria-pressed', String(layer === 'dsm'));
@@ -707,7 +724,11 @@ export function start() {
     const pos = new Vector3();
     const difference = (d: number) => {
       pos.copy(camera.position).addScaledVector(ray, d);
-      const h = stream.ground(pos.x, pos.z);
+      const h =
+        measuring && ruler.surfaceMode !== 'terrain'
+          ? (city.street(pos.x, pos.z, ruler.surfaceMode === 'lower') ??
+            stream.ground(pos.x, pos.z))
+          : stream.ground(pos.x, pos.z);
       return h === undefined
         ? undefined
         : pos.y - pivot.value - (h - pivot.value) * exaggeration.value;
@@ -743,6 +764,10 @@ export function start() {
       stopFlight();
     },
     tap(x, y) {
+      if (!measuring && library?.pick(x, y)) {
+        showPanel(true);
+        return;
+      }
       const point = pickGround(x, y);
       if (measuring) ruler.pick(point);
       else if (point)

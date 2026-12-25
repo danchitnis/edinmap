@@ -40,6 +40,7 @@ await test('public cannot smuggle desktop packs, raw photos or generated-looking
     'edinburgh-v1.tar.aaa',
     'apps/desktop/src/main.rs',
     'survey/photo.jpg',
+    'city-overview.webp',
     '_astro/extra.12345678.js',
   ]) {
     write(name);
@@ -57,6 +58,7 @@ await test('Worker accepts web tiles and generated assets and rejects stale or e
   for (const name of [
     'index.html',
     'photo-survey.json',
+    'city-overview.webp',
     '_headers',
     '_astro/index.12345678.js',
     '_astro/index.12345678.css',

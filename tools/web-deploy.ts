@@ -9,11 +9,12 @@ import {
   readFileSync,
   readdirSync,
   renameSync,
+  writeFileSync,
   rmSync,
 } from 'node:fs';
 import { dirname, join } from 'node:path';
 import lamps from '../cities/edinburgh/pipeline/lamps.json' with { type: 'json' };
-import { webBuild } from './paths.ts';
+import { publicRoot, webBuild } from './paths.ts';
 import { city } from '../cities/edinburgh/index.ts';
 import { validateWebManifest } from '../cities/edinburgh/pipeline/manifest.ts';
 
@@ -28,7 +29,7 @@ const webFiles = [
   ...['manifest', 'sources', 'coverage', 'estates'].map((name) => prefix + name + '.json'),
 ];
 
-function webManifest(root = 'public') {
+function webManifest(root = publicRoot) {
   const raw: unknown = JSON.parse(readFileSync(join(root, prefix, 'manifest.json'), 'utf8'));
   return validateWebManifest(raw);
 }
@@ -41,6 +42,8 @@ export function checkAssets(root: string, built: boolean, manifest = webManifest
   if (built) {
     expected.add('index.html');
     expected.add('photo-survey.json');
+    // Older sites are checked again before atomic replacement.
+    if (existsSync(join(root, 'city-overview.webp'))) expected.add('city-overview.webp');
   }
   let total = 0;
   let bytes = 0;
@@ -74,7 +77,7 @@ export function checkAssets(root: string, built: boolean, manifest = webManifest
 }
 
 export function checkPublic() {
-  checkAssets('public', false);
+  checkAssets(publicRoot, false);
 }
 
 // Keep a standalone static site beside the desktop build. Cloudflare owns
@@ -106,7 +109,7 @@ export function exportSite(source: string, destination: string, manifest = webMa
     if (!existsSync(previous)) rmSync(stage, { recursive: true, force: true });
   }
 }
-export function checkWorker() {
+export function checkWorker(overview: Buffer) {
   const worker = '.cloudflare/output/v1/workers/default';
   // This app is prerendered. A server bundle needs a separate review before shipping.
   if (
@@ -115,6 +118,7 @@ export function checkWorker() {
     !lstatSync(join(worker, 'worker.config.json')).isFile()
   )
     throw Error('Unexpected Cloudflare Worker output');
+  writeFileSync(join(worker, 'assets', 'city-overview.webp'), overview, { flag: 'wx' });
   const { total, bytes } = checkAssets(join(worker, 'assets'), true);
   exportSite(join(worker, 'assets'), webBuild);
   console.log('Checked web assets:', total, 'files,', bytes, 'bytes in', webBuild);

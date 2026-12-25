@@ -6,7 +6,10 @@ import { corridor, radius, mileCells } from './index.ts';
 // All features use horizontal map distance. Preserve separate walking levels.
 export function pilotTrees(t: Tile, id: number) {
   return mileCells.includes(id)
-    ? t.t.filter(([x, z]) => projectRoute(x / 10, z / 10, corridor).distance <= radius)
+    ? t.t.filter(
+        (tree) =>
+          tree[9] !== 0 && projectRoute(tree[0] / 10, tree[1] / 10, corridor).distance <= radius,
+      )
     : [];
 }
 export function census(tiles: Map<number, Tile>) {

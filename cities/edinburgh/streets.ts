@@ -122,6 +122,62 @@ export function paintStreets<P extends StreetPath>(
       ctx.fill(path, 'evenodd');
     }
   }
+  // Colour is a map convention. A separately mapped track follows its own
+  // way. Painted lanes use a lateral offset calculated by the street compiler.
+  ctx.lineCap = 'butt';
+  for (const { kind, path, w } of paths) {
+    if (kind === 'cycle_lane') {
+      ctx.setLineDash([1.6, 1]);
+      stroke(path, w + 0.22, '#ede8d9');
+      ctx.setLineDash([]);
+      stroke(path, w, '#a24f3d');
+    }
+    if (kind === 'cycle_track') stroke(path, w, '#a95845');
+  }
+  ctx.lineCap = 'round';
+  for (const { kind, points, w } of paths) {
+    if (kind !== 'cycle_track' && kind !== 'cycle_lane') continue;
+    const mark = new Path();
+    let next = 7;
+    for (let i = 2; i < points.length; i += 2) {
+      const x = points[i - 2]! / 10,
+        z = points[i - 1]! / 10;
+      const dx = points[i]! / 10 - x,
+        dz = points[i + 1]! / 10 - z;
+      const len = Math.hypot(dx, dz);
+      if (!len) continue;
+      const s = Math.min(1, w / 1.4);
+      for (; next <= len; next += 36) {
+        const trace = (u: number, v: number, start = false) => {
+          const a = x + ((next + s * u) * dx - s * v * dz) / len;
+          const b = z + ((next + s * u) * dz + s * v * dx) / len;
+          if (start) mark.moveTo(a, b);
+          else mark.lineTo(a, b);
+        };
+        for (const side of [-0.57, 0.57])
+          for (let j = 0; j <= 12; j++) {
+            const a = (j * Math.PI) / 6;
+            trace(side + 0.31 * Math.cos(a), 0.16 + 0.31 * Math.sin(a), j === 0);
+          }
+        trace(-0.57, 0.16, true);
+        for (const [u, v] of [
+          [-0.24, -0.26],
+          [0.36, -0.26],
+          [0, 0.16],
+          [-0.57, 0.16],
+          [0, 0.16],
+          [-0.3, -0.4],
+          [-0.44, -0.4],
+        ] as const)
+          trace(u, v);
+        trace(0.57, 0.16, true);
+        trace(0.3, -0.43);
+        trace(0.57, -0.43);
+      }
+      next -= len;
+    }
+    stroke(mark, 0.075, '#fff9e8');
+  }
   ctx.setLineDash([0.6, 0.5]);
   for (const { kind, path } of paths) if (kind === 'bay') stroke(path, 0.11, '#dddcd0');
   // Use only tagged lane counts and marked zebra crossings.

@@ -12,7 +12,13 @@ const staged =
   stage === 'release' ? resolve('public/city/v1') : join(root, stage, 'public/city/v1');
 const runs = Number(process.env['CITY_TRIALS'] || 1);
 test.skip(process.env['PUBLIC_CITY_PILOT'] !== '1', 'Requires a pilot build');
-for (const site of pilots) {
+const streets = process.env.CITY_STREET_TEST === '1';
+const streetSites = [
+  { name: 'Princes Street crossing', east: 325577, north: 673937, height: 65.2 },
+  { name: 'Leith Walk crossing', east: 326386, north: 674889, height: 28.2 },
+  { name: 'Fleshmarket Close', east: 325858, north: 673755, height: 61 },
+];
+for (const site of streets ? streetSites : pilots) {
   test('Survey walk ' + site.name, async ({ browser }, info) => {
     expect(Number.isInteger(runs) && runs > 0).toBe(true);
     expect(existsSync(staged), 'Missing staged city assets').toBe(true);
@@ -34,13 +40,17 @@ for (const site of pilots) {
         if (m.text().includes('Shader Error')) errors.push(m.text());
       });
       const assets = new Map<string, number>();
-      await page.route('**/city/v1/*.bin', async (route) => {
-        const name = new URL(route.request().url()).pathname.split('/').pop()!;
-        const file = join(staged, name);
-        const body = readFileSync(existsSync(file) ? file : join('public/city/v1', name));
-        assets.set(name, body.length);
-        await route.fulfill({ body, contentType: 'application/octet-stream' });
-      });
+      await page.route(
+        streets ? '**/city/v1/*.{bin,dat,mesh}' : '**/city/v1/*.bin',
+        async (route) => {
+          const name = new URL(route.request().url()).pathname.split('/').pop()!;
+          const file = join(staged, name);
+          if (streets) expect(existsSync(file), name).toBe(true);
+          const body = readFileSync(existsSync(file) ? file : join('public/city/v1', name));
+          assets.set(name, body.length);
+          await route.fulfill({ body, contentType: 'application/octet-stream' });
+        },
+      );
       const start = Date.now();
       await page.goto('/#pilot=' + [site.east, site.north, site.height].join(','));
       await page.locator('#layers').click();
@@ -49,6 +59,7 @@ for (const site of pilots) {
       await page.locator('#close-layers').click();
       await expect.poll(() => assets.size).toBeGreaterThan(0);
       await expect(page.locator('#status')).toBeHidden({ timeout: 60000 });
+      if (streets) await expect.poll(() => assets.has('streets-26.dat')).toBe(true);
       const cold = Date.now() - start;
       await measure();
       await page.waitForTimeout(1300);

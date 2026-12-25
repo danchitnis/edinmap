@@ -89,6 +89,7 @@ pub(crate) struct Mesh {
     count: u32,
     indices: Option<(w::Buffer, u32)>,
     map: w::BindGroup,
+    shadow_mask: w::BindGroup,
     bytes: usize,
 }
 struct DistantMesh {
@@ -131,6 +132,7 @@ pub(crate) struct Uploader {
     device: w::Device,
     queue: w::Queue,
     layout: w::BindGroupLayout,
+    shadow_layout: w::BindGroupLayout,
     local_only: bool,
     sampler: w::Sampler,
 }
@@ -164,15 +166,22 @@ impl Uploader {
             w::util::TextureDataOrder::LayerMajor,
             rgba,
         );
+        let view = texture.create_view(&Default::default());
+        let shadow_mask = self.device.create_bind_group(&w::BindGroupDescriptor {
+            label: Some("Street coverage in the sun pass"),
+            layout: &self.shadow_layout,
+            entries: &[w::BindGroupEntry {
+                binding: 0,
+                resource: w::BindingResource::TextureView(&view),
+            }],
+        });
         let map = self.device.create_bind_group(&w::BindGroupDescriptor {
             label: None,
             layout: &self.layout,
             entries: &[
                 w::BindGroupEntry {
                     binding: 0,
-                    resource: w::BindingResource::TextureView(
-                        &texture.create_view(&Default::default()),
-                    ),
+                    resource: w::BindingResource::TextureView(&view),
                 },
                 w::BindGroupEntry {
                     binding: 1,
@@ -198,6 +207,7 @@ impl Uploader {
             count,
             indices: index,
             map,
+            shadow_mask,
             bytes: bytes.len() + rgba.len() + std::mem::size_of_val(indices),
         }
     }
@@ -633,6 +643,7 @@ impl Renderer {
             device: self.device.clone(),
             queue: self.queue.clone(),
             layout: self.pipeline.get_bind_group_layout(1),
+            shadow_layout: self.shadows.near.get_bind_group_layout(1),
             local_only: self.transport.area[2] == 0.,
             sampler: self.sampler.clone(),
         }
@@ -666,17 +677,23 @@ impl Renderer {
             .retain(|&id, _| id < 0 || tiles.contains_key(&id));
     }
     pub fn paint(&mut self, patch: streets::Patch) {
+        let n = streets::SIDE;
+        let region = self.paint.as_image_copy();
         self.queue.write_texture(
-            self.paint.as_image_copy(),
+            region,
             &patch.pixels,
             w::TexelCopyBufferLayout {
                 offset: 0,
-                bytes_per_row: Some(streets::SIDE * 4),
+                bytes_per_row: Some(n * 4),
                 rows_per_image: None,
             },
-            self.paint.size(),
+            w::Extent3d {
+                width: n,
+                height: n,
+                depth_or_array_layers: 1,
+            },
         );
-        self.paint_area = [patch.centre.x, patch.centre.y, streets::SPAN, 0.];
+        self.paint_area = [patch.centre.x, patch.centre.y, patch.width, 0.];
     }
     pub fn memory(&self, frame: &Frame) -> usize {
         (streets::SIDE * streets::SIDE * 4) as usize

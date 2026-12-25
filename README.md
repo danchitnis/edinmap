@@ -6,6 +6,8 @@ The [native desktop viewer](docs/desktop.md) runs offline on macOS with extra de
 
 For source checkouts, restore the [web data](docs/city.md#restore-a-published-release) or the [offline city pack](docs/desktop.md#install-from-matching-source-and-data) from the matching GitHub Release. Maintainers can [prepare, verify, upload and publish a release](docs/releases.md) using separate commands.
 
+The [3D street edition](docs/streets.md) adds reconstructed streets, walking collisions and searchable public data to the same **Edinmap.app**. Choose **Layers → Stops**, **Signals**, **Cycle** or **Pylons** to jump to examples. Street symbols start off. Turn on **Show street symbols** for the optional icons.
+
 ## Build folders
 
 | Command | Local output |
@@ -69,7 +71,7 @@ Press the shutter or **Space**, then choose **Download** for a JPEG or **Retake*
 2. Read the average slope from A to B. **+5%** means a 50 cm climb over 10 m. **Reverse** swaps the points.
 3. Tap again to start a new line or choose **Done** to finish.
 
-Readings use the 50 cm ground grid at true scale. Longer profiles use a coarser grid between endpoints. Bridges and underpasses may differ from ground level.
+**Terrain** uses the 50 cm ground grid at true scale. Longer profiles use a coarser grid between endpoints. In the street edition, switch to **Street surface** or **Lower street** to compare the modelled profile along the same line. These heights include estimates.
 
 ## Map data
 

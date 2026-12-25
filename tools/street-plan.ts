@@ -1,5 +1,6 @@
 // Streets stay vector paths until a viewer needs a small patch of paint.
 // Keep only the compiled drawing commands, all in local metres.
+import { cityWeb } from './paths.ts';
 import { city, streetGroup } from '#city/index.ts';
 import { decode, type Street } from '#city/data.ts';
 import { localDecks, prepareDecks, deanCell, type DeanData } from '#city/dean.ts';
@@ -54,7 +55,7 @@ export function recordStreets(streets: Street[], x: number, z: number, size: num
 }
 const sha = (b: Buffer) => createHash('sha256').update(b).digest('hex');
 export async function buildStreetPlan(folder: string, records: Record<number, { ids: string }>) {
-  const read = (file: string) => readFileSync(join('public', city.webPath, file));
+  const read = (file: string) => readFileSync(join(cityWeb, file));
   const cells: Buffer[] = [Buffer.from('STR1')];
   const groups = new Map<number, Record<number, Street[]>>();
   for (let id = 0; id < city.grid.count; id++) {

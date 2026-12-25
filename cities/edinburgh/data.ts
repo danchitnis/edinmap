@@ -1,3 +1,4 @@
+import { validateStreets, type Section, type StreetModel } from './streetModel.ts';
 import { scottGrade } from './survey/scottSite.ts';
 import { city } from './index.ts';
 import type { Castle } from './castle.ts';
@@ -17,6 +18,9 @@ export {
   type Edge,
 } from '../../shared/tile.ts';
 export type Tile = BaseTile & {
+  power?: StreetModel;
+  sections?: Section[];
+  streetModel?: StreetModel;
   id?: number; // Set on decode for cells with stacked streets.
   castle?: Castle;
   boardwalk?: Edge[];
@@ -28,6 +32,22 @@ export type Tile = BaseTile & {
 export const { span, tileAt, origin } = city.grid;
 export async function decode(response: Response, id?: number) {
   const tile: Tile = await readTile(response, span);
+  if (
+    tile.sections &&
+    (tile.streetModel ||
+      tile.sections.length > 25 ||
+      tile.sections.some(
+        ([n, sha]) =>
+          !Number.isInteger(n) ||
+          n < 0 ||
+          n >= 24000 ||
+          (id !== undefined && Math.floor(n / 25) !== id) ||
+          !/^[0-9a-f]{64}$/.test(sha),
+      ))
+  )
+    throw Error('Invalid street section');
+  if (tile.power) tile.streetModel = tile.power;
+  if (tile.streetModel) validateStreets(tile.streetModel);
   if (id !== undefined) {
     if (tile.g) prepareGrade(tile, origin(id));
     if (id === 384 && tile.b[1]?.[0] === 78089638 && tile.b[1][5] === 'scott' && !tile.grade)

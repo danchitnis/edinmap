@@ -4,8 +4,8 @@
 set -eu
 viewer=$1
 destination=$2
-city=build/desktop/edinburgh
-cache="$city.lit.gz"
+city=${3:-build/desktop/edinburgh}
+cache="${EDINMAP_LIGHT_CACHE:-$city}.lit.gz"
 src=apps/desktop/lighting
 
 revision=$(plutil -extract revision raw -o - "$city/city.json")

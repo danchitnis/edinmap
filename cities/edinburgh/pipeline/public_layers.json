@@ -1,0 +1,554 @@
+[
+  {
+    "phase": 3,
+    "name": "Tram stops",
+    "geometry": "Point",
+    "item": "a8a01676c6804b3a9393cc27c6ee7ac2",
+    "url": "https://services-eu1.arcgis.com/FgpikkYuSUOuITxp/arcgis/rest/services/Tram_stops/FeatureServer/66",
+    "description": "Add names and stop markers along existing rails."
+  },
+  {
+    "phase": 3,
+    "name": "Secure cycle hangars",
+    "geometry": "Point",
+    "item": "82fe7ea9a700452c80e5433403a3fcb4",
+    "url": "https://edinburghcouncilmaps.info/arcgis/rest/services/Transport/TransportHubAtlas/MapServer/142",
+    "description": "Show covered residential storage separately from racks."
+  },
+  {
+    "phase": 3,
+    "name": "Cycle parking",
+    "geometry": "Point",
+    "item": "4771acc22eaa47b18642b225fcb390dc",
+    "url": "https://edinburghcouncilmaps.info/arcgis/rest/services/Transport/TransportHubAtlas/MapServer/139",
+    "description": "Check access, cover and capacity at each site."
+  },
+  {
+    "phase": 3,
+    "name": "Grit bins",
+    "geometry": "Point",
+    "item": "36c2450401d5458f80d3d43398637406",
+    "url": "https://edinburghcouncilmaps.info/arcgis/rest/services/Misc/INSPIRE/MapServer/4",
+    "description": "Compare the two council inventories below."
+  },
+  {
+    "phase": 3,
+    "name": "Communal bins",
+    "geometry": "Point",
+    "item": "283caa7cb2434db3874526d16efe8c67",
+    "url": "https://services-eu1.arcgis.com/FgpikkYuSUOuITxp/arcgis/rest/services/All_Communal_Bins/FeatureServer/27",
+    "description": "Group records by site, waste type and container size."
+  },
+  {
+    "phase": 3,
+    "name": "Lighting columns",
+    "geometry": "Point",
+    "item": "e57d7da4a91b44cebc8d4b2c2aaad9a4",
+    "url": "https://edinburghcouncilmaps.info/arcgis/rest/services/Atlas/Atlas/MapServer/103",
+    "description": "Improve the style or material of existing lamps."
+  },
+  {
+    "phase": 3,
+    "name": "Junction traffic counts",
+    "geometry": "Point",
+    "item": "8dbfc5f51e034eb39de3c15d95cfc5bc",
+    "url": "https://edinburghcouncilmaps.info/arcgis/rest/services/Transport/Transport/MapServer/33",
+    "description": "Show turning counts by survey date from 2016 to 2026."
+  },
+  {
+    "phase": 3,
+    "name": "Speed limits",
+    "geometry": "Line",
+    "item": "93e67b424a5b482bac8d2c2d21a86ced",
+    "url": "https://services-eu1.arcgis.com/FgpikkYuSUOuITxp/arcgis/rest/services/Speed_Limits/FeatureServer/178",
+    "description": "Colour road segments by published limit."
+  },
+  {
+    "phase": 3,
+    "name": "Core paths",
+    "geometry": "Line",
+    "item": "755c33ae91724441b2480e928301cd91",
+    "url": "https://edinburghcouncilmaps.info/arcgis/rest/services/Transport/CorePaths/MapServer/8",
+    "description": "Highlight the adopted path network."
+  },
+  {
+    "phase": 3,
+    "name": "National Cycle Network",
+    "geometry": "Line",
+    "item": "84bc093ed8024a3a8ad0c666f3a48da5",
+    "url": "https://services-eu1.arcgis.com/FgpikkYuSUOuITxp/arcgis/rest/services/National_Cycle_Network/FeatureServer/44",
+    "description": "Highlight signed long distance cycling routes."
+  },
+  {
+    "phase": 3,
+    "name": "Quiet Routes",
+    "geometry": "Line",
+    "item": "7cade621622749a4aed4d5ee1083357a",
+    "url": "https://services-eu1.arcgis.com/FgpikkYuSUOuITxp/arcgis/rest/services/Quiet_Routes/FeatureServer/48",
+    "description": "Show quieter routes for cycling."
+  },
+  {
+    "phase": 3,
+    "name": "Gritting routes",
+    "geometry": "Line",
+    "item": "ff0c918558bc435e9bb9fc313930a230",
+    "url": "https://edinburghcouncilmaps.info/arcgis/rest/services/Misc/INSPIRE/MapServer/9",
+    "description": "Show planned winter treatment routes."
+  },
+  {
+    "phase": 3,
+    "name": "Controlled parking zones",
+    "geometry": "Area",
+    "item": "e15a89cc48ee45be8fadf0f00ffcda21",
+    "url": "https://edinburghcouncilmaps.info/arcgis/rest/services/Misc/INSPIRE/MapServer/12",
+    "description": "Show where parking controls apply."
+  },
+  {
+    "phase": 3,
+    "name": "Low emission zone",
+    "geometry": "Area",
+    "item": "e44b3b260147448dbab87f7b8f0cd06b",
+    "url": "https://services-eu1.arcgis.com/FgpikkYuSUOuITxp/arcgis/rest/services/Low_Emission_Zone/FeatureServer/59",
+    "description": "Check the role of each polygon before combining them."
+  },
+  {
+    "phase": 3,
+    "name": "Parking bays",
+    "geometry": "Area",
+    "item": "b72828db4b1945e4adfab6ba9883147b",
+    "url": "https://edinburghcouncilmaps.info/arcgis/rest/services/Misc/INSPIRE/MapServer/11",
+    "description": "Already used. Keep bay types such as Blue Badge and loading."
+  },
+  {
+    "phase": 3,
+    "name": "Adopted roads",
+    "geometry": "Area",
+    "item": "d0adba74ef7441f68324a604a8dada7b",
+    "url": "https://edinburghcouncilmaps.info/arcgis/rest/services/Transport/Transport/MapServer/23",
+    "description": "Already used for streets and pavements."
+  },
+  {
+    "phase": 3,
+    "name": "Tramlines",
+    "geometry": "Line",
+    "item": "fcd8d11078284316ac4b40244b069a4a",
+    "url": "https://edinburghcouncilmaps.info/arcgis/rest/services/Misc/INSPIRE/MapServer/8",
+    "description": "Already used for the tracks."
+  },
+  {
+    "phase": 3,
+    "name": "Waiting and loading markings",
+    "geometry": "Line",
+    "item": "f8ddf20c780e4e50b0ad2290b43bb015",
+    "url": "https://edinburghcouncilmaps.info/arcgis/rest/services/Misc/INSPIRE/MapServer/10",
+    "description": "Already used for road markings."
+  },
+  {
+    "phase": 5,
+    "name": "Listed buildings",
+    "geometry": "Point",
+    "item": "de82a0a9072544228e512d3cfb501697",
+    "url": "https://edinburghcouncilmaps.info/arcgis/rest/services/Misc/INSPIRE/MapServer/36",
+    "description": "Link buildings to their official designation record."
+  },
+  {
+    "phase": 5,
+    "name": "Conservation areas",
+    "geometry": "Area",
+    "item": "32af5f3e804b4b4485a46a068ef4d77c",
+    "url": "https://edinburghcouncilmaps.info/arcgis/rest/services/Misc/INSPIRE/MapServer/17",
+    "description": "Highlight protected streets and neighbourhoods."
+  },
+  {
+    "phase": 5,
+    "name": "World Heritage Site",
+    "geometry": "Area",
+    "item": "9a58e8a82ad2409284673951cd16d691",
+    "url": "https://edinburghcouncilmaps.info/arcgis/rest/services/Localplans/LDP2030/MapServer/9",
+    "description": "Check the edition against the current HES boundary."
+  },
+  {
+    "phase": 5,
+    "name": "World Heritage Trust area",
+    "geometry": "Area",
+    "item": "d0fd9f3098384f15b20d526782392be9",
+    "url": "https://edinburghcouncilmaps.info/arcgis/rest/services/Misc/INSPIRE/MapServer/19",
+    "description": "The Trust covers a larger area than the designation."
+  },
+  {
+    "phase": 6,
+    "name": "Vacant and derelict land",
+    "geometry": "Area",
+    "item": "e877c1ae9ee14c47b61c2f8675540667",
+    "url": "https://edinburghcouncilmaps.info/arcgis/rest/services/Misc/INSPIRE/MapServer/31",
+    "description": "Show surveyed redevelopment sites with a date."
+  },
+  {
+    "phase": 6,
+    "name": "Business and industry",
+    "geometry": "Area",
+    "item": "e14548ecea6045d8a92b505f59856de5",
+    "url": "https://services-eu1.arcgis.com/FgpikkYuSUOuITxp/arcgis/rest/services/Business_and_Industry_Area/FeatureServer/30",
+    "description": "Show land allocated for employment."
+  },
+  {
+    "phase": 6,
+    "name": "Airport safeguarding",
+    "geometry": "Area",
+    "item": "1a61fc23e7b844a999bc3c453490bcec",
+    "url": "https://edinburghcouncilmaps.info/arcgis/rest/services/Atlas/Atlas/MapServer/63",
+    "description": "Explain height constraints. Check units and datum."
+  },
+  {
+    "phase": 6,
+    "name": "Green belt",
+    "geometry": "Area",
+    "item": "35b3bd6322d5438db142438d64e283e5",
+    "url": "https://edinburghcouncilmaps.info/arcgis/rest/services/Misc/INSPIRE/MapServer/32",
+    "description": "Show the planning boundary."
+  },
+  {
+    "phase": 6,
+    "name": "LDP landscape areas",
+    "geometry": "Area",
+    "item": "105e4ab5380c47c6a1b0d53eed28f25f",
+    "url": "https://services-eu1.arcgis.com/FgpikkYuSUOuITxp/arcgis/rest/services/LDP_SLA/FeatureServer/23",
+    "description": "Compare the plan edition with the next layer."
+  },
+  {
+    "phase": 6,
+    "name": "Special landscape areas",
+    "geometry": "Area",
+    "item": "d5ddbf730de745b6a6494835d598ad98",
+    "url": "https://edinburghcouncilmaps.info/arcgis/rest/services/Localplans/LDP2030/MapServer/12",
+    "description": "Check overlaps with the LDP layer."
+  },
+  {
+    "phase": 6,
+    "name": "Former landfill",
+    "geometry": "Area",
+    "item": "f5758745a64c4e11adc7043a057ba439",
+    "url": "https://edinburghcouncilmaps.info/arcgis/rest/services/Misc/INSPIRE/MapServer/30",
+    "description": "Historical record with incomplete geographic coverage."
+  },
+  {
+    "phase": 6,
+    "name": "PSL totals",
+    "geometry": "Area",
+    "item": "3b249ce2939c4563a613b160c9ae886f",
+    "url": "https://services-eu1.arcgis.com/FgpikkYuSUOuITxp/arcgis/rest/services/PSL_Totals/FeatureServer/0",
+    "description": "Check what the totals mean and how the areas were defined."
+  },
+  {
+    "phase": 7,
+    "name": "Council trees",
+    "geometry": "Point",
+    "item": "6c224ada230b4d349cfd739015c7846d",
+    "url": "https://services-eu1.arcgis.com/FgpikkYuSUOuITxp/arcgis/rest/services/Trees/FeatureServer/41",
+    "description": "Already used. Explore species, age, size and canopy spread."
+  },
+  {
+    "phase": 7,
+    "name": "Tree preservation orders",
+    "geometry": "Area",
+    "item": "0f8851bb110a4ac7adeca0a3feefa4b7",
+    "url": "https://edinburghcouncilmaps.info/arcgis/rest/services/Misc/INSPIRE/MapServer/16",
+    "description": "Show order boundaries. Several trees may share an order."
+  },
+  {
+    "phase": 7,
+    "name": "Open space audit 2016",
+    "geometry": "Area",
+    "item": "0645deebb7604f5b82a5d1bbbfc444c8",
+    "url": "https://edinburghcouncilmaps.info/arcgis/rest/services/Misc/INSPIRE/MapServer/15",
+    "description": "Show historic use and access categories."
+  },
+  {
+    "phase": 7,
+    "name": "Country parks",
+    "geometry": "Area",
+    "item": "55fad78f664c4e22b8a3d6fcb16f188a",
+    "url": "https://services-eu1.arcgis.com/FgpikkYuSUOuITxp/arcgis/rest/services/Country_Parks/FeatureServer/26",
+    "description": "Highlight park boundaries."
+  },
+  {
+    "phase": 7,
+    "name": "Local nature reserves",
+    "geometry": "Area",
+    "item": "35a96d756519412a8d1d5ce6f503c17a",
+    "url": "https://services-eu1.arcgis.com/FgpikkYuSUOuITxp/arcgis/rest/services/Local_Nature_Reserves/FeatureServer/50",
+    "description": "Layer name refers to 2021. Check for newer boundaries."
+  },
+  {
+    "phase": 7,
+    "name": "Local biodiversity sites",
+    "geometry": "Area",
+    "item": "038ff71c41f24203bccf2ae3c6fb5c27",
+    "url": "https://services-eu1.arcgis.com/FgpikkYuSUOuITxp/arcgis/rest/services/Local_Biodiversity_Sites_2/FeatureServer/18",
+    "description": "Highlight places of local ecological interest."
+  },
+  {
+    "phase": 7,
+    "name": "Local geodiversity sites",
+    "geometry": "Area",
+    "item": "0b8b3be327644d26bfe701f918ef1c3b",
+    "url": "https://services-eu1.arcgis.com/FgpikkYuSUOuITxp/arcgis/rest/services/Local_Geodiversity_Site/FeatureServer/0",
+    "description": "Explain rock, soil and landscape features."
+  },
+  {
+    "phase": 7,
+    "name": "Priority habitats",
+    "geometry": "Area",
+    "item": "8a8534d0c2f74e5998344fed4dcaba5f",
+    "url": "https://services-eu1.arcgis.com/FgpikkYuSUOuITxp/arcgis/rest/services/GBN_Priority_Habitats/FeatureServer/30",
+    "description": "Compare habitats with vegetation in the 3D scene."
+  },
+  {
+    "phase": 7,
+    "name": "Protected habitats",
+    "geometry": "Area",
+    "item": "dd1b84d54c914a6fa4e07166f92825ab",
+    "url": "https://services-eu1.arcgis.com/FgpikkYuSUOuITxp/arcgis/rest/services/GBN_Protected_Habitats/FeatureServer/29",
+    "description": "Check overlapping designations before adding totals."
+  },
+  {
+    "phase": 7,
+    "name": "Ramsar wetlands",
+    "geometry": "Area",
+    "item": "54b08b0b7f4d4dd48d1c075ab333ffd8",
+    "url": "https://services-eu1.arcgis.com/FgpikkYuSUOuITxp/arcgis/rest/services/RAMSAR_SCOTLAND/FeatureServer/49",
+    "description": "Show internationally important wetland areas."
+  },
+  {
+    "phase": 7,
+    "name": "Wetlands",
+    "geometry": "Area",
+    "item": "6e87fdafadf44122a02cc86412162e48",
+    "url": "https://services-eu1.arcgis.com/FgpikkYuSUOuITxp/arcgis/rest/services/GBN_Wetland/FeatureServer/45",
+    "description": "This query returned zero. Check the service before inferring any gap."
+  },
+  {
+    "phase": 7,
+    "name": "Open Rivers",
+    "geometry": "Line",
+    "item": "4df90491ce5b430885b391d66e31b868",
+    "url": "https://services-eu1.arcgis.com/FgpikkYuSUOuITxp/arcgis/rest/services/OS_Open_Rivers/FeatureServer/38",
+    "description": "Add names and continuity to rivers and burns."
+  },
+  {
+    "phase": 7,
+    "name": "Air quality management areas",
+    "geometry": "Area",
+    "item": "2e729fdcc2ad49ee985663f5de71ab0e",
+    "url": "https://edinburghcouncilmaps.info/arcgis/rest/services/Misc/INSPIRE/MapServer/29",
+    "description": "These are management boundaries. Use monitoring data for pollution levels."
+  },
+  {
+    "phase": 8,
+    "name": "Primary schools",
+    "geometry": "Point",
+    "item": "6619bea3f8cd4d2c8314468364e75344",
+    "url": "https://edinburghcouncilmaps.info/arcgis/rest/services/CouncilAssets/MiscAssets/MapServer/29",
+    "description": "Non-denominational locations."
+  },
+  {
+    "phase": 8,
+    "name": "Catholic primary schools",
+    "geometry": "Point",
+    "item": "77d6f52a090248a3a4722f1543dedbcb",
+    "url": "https://edinburghcouncilmaps.info/arcgis/rest/services/CouncilAssets/MiscAssets/MapServer/30",
+    "description": "Roman Catholic locations."
+  },
+  {
+    "phase": 8,
+    "name": "Secondary schools",
+    "geometry": "Point",
+    "item": "3f39bc3c316d4ea9a786f88abaf347f7",
+    "url": "https://edinburghcouncilmaps.info/arcgis/rest/services/CouncilAssets/MiscAssets/MapServer/31",
+    "description": "Non-denominational locations."
+  },
+  {
+    "phase": 8,
+    "name": "Catholic secondary schools",
+    "geometry": "Point",
+    "item": "c7109ecd2d2e48d79e1845e052bed571",
+    "url": "https://edinburghcouncilmaps.info/arcgis/rest/services/CouncilAssets/MiscAssets/MapServer/32",
+    "description": "Roman Catholic locations."
+  },
+  {
+    "phase": 8,
+    "name": "Primary catchments",
+    "geometry": "Area",
+    "item": "be57759ee5934142a981c38992ca9714",
+    "url": "https://edinburghcouncilmaps.info/arcgis/rest/services/AdminBoundaries/MiscBoundaries/MapServer/4",
+    "description": "Non-denominational, boundary service."
+  },
+  {
+    "phase": 8,
+    "name": "Primary catchments",
+    "geometry": "Area",
+    "item": "f5fdd9a8e7cc499582c14f55e7c97757",
+    "url": "https://edinburghcouncilmaps.info/arcgis/rest/services/Misc/INSPIRE/MapServer/20",
+    "description": "Non-denominational, INSPIRE copy."
+  },
+  {
+    "phase": 8,
+    "name": "Catholic primary catchments",
+    "geometry": "Area",
+    "item": "32dcc32257b9434b9a924450663493c2",
+    "url": "https://edinburghcouncilmaps.info/arcgis/rest/services/AdminBoundaries/MiscBoundaries/MapServer/5",
+    "description": "Roman Catholic boundaries."
+  },
+  {
+    "phase": 8,
+    "name": "Secondary catchments",
+    "geometry": "Area",
+    "item": "5d5090948a5d431bba5a9da5e250f6b9",
+    "url": "https://edinburghcouncilmaps.info/arcgis/rest/services/AdminBoundaries/MiscBoundaries/MapServer/6",
+    "description": "Non-denominational, boundary service."
+  },
+  {
+    "phase": 8,
+    "name": "Secondary catchments",
+    "geometry": "Area",
+    "item": "d6caf9a897054b2b8dcce712e8966de5",
+    "url": "https://edinburghcouncilmaps.info/arcgis/rest/services/Misc/INSPIRE/MapServer/22",
+    "description": "Non-denominational, INSPIRE copy."
+  },
+  {
+    "phase": 8,
+    "name": "Catholic secondary catchments",
+    "geometry": "Area",
+    "item": "19629f68e3e344aba7668926fe9e7b65",
+    "url": "https://edinburghcouncilmaps.info/arcgis/rest/services/AdminBoundaries/MiscBoundaries/MapServer/7",
+    "description": "Roman Catholic boundaries."
+  },
+  {
+    "phase": 8,
+    "name": "Natural neighbourhoods",
+    "geometry": "Area",
+    "item": "9961be54aa5649aebfb5f2cde53fa432",
+    "url": "https://edinburghcouncilmaps.info/arcgis/rest/services/Misc/INSPIRE/MapServer/27",
+    "description": "Resident-defined areas from 2004. Check recent developments."
+  },
+  {
+    "phase": 8,
+    "name": "Council localities",
+    "geometry": "Area",
+    "item": "19f10f5b3a0c4ca0ba3b5707a2ac383d",
+    "url": "https://edinburghcouncilmaps.info/arcgis/rest/services/Atlas/Atlas/MapServer/12",
+    "description": "Show the four service areas."
+  },
+  {
+    "phase": 8,
+    "name": "Council wards",
+    "geometry": "Area",
+    "item": "dc96624b1db849db926f59806e287d44",
+    "url": "https://edinburghcouncilmaps.info/arcgis/rest/services/Misc/INSPIRE/MapServer/24",
+    "description": "Explore local representation."
+  },
+  {
+    "phase": 8,
+    "name": "Community councils",
+    "geometry": "Area",
+    "item": "44ab8e84e98a4952a3c3e5c85b05e117",
+    "url": "https://services-eu1.arcgis.com/FgpikkYuSUOuITxp/arcgis/rest/services/Community_Council_Boundaries_from_28_March_2025/FeatureServer/189",
+    "description": "Boundaries from 28 March 2025."
+  },
+  {
+    "phase": 8,
+    "name": "Community councils to 2025",
+    "geometry": "Area",
+    "item": "53f1fdbc9e344778984441681f1c5bd4",
+    "url": "https://edinburghcouncilmaps.info/arcgis/rest/services/Misc/INSPIRE/MapServer/25",
+    "description": "Previous boundaries through 27 March 2025."
+  },
+  {
+    "phase": 8,
+    "name": "Polling districts 2026",
+    "geometry": "Area",
+    "item": "3dd8978cf6a24d58ba022d9e7c94560c",
+    "url": "https://edinburghcouncilmaps.info/arcgis/rest/services/Misc/INSPIRE/MapServer/84",
+    "description": "Compare only with the matching election."
+  },
+  {
+    "phase": 8,
+    "name": "Polling places 2026",
+    "geometry": "Point",
+    "item": "b7f984f5e0e54193b3eeba131632d44f",
+    "url": "https://edinburghcouncilmaps.info/arcgis/rest/services/Misc/INSPIRE/MapServer/83",
+    "description": "A building may serve several districts."
+  },
+  {
+    "phase": 8,
+    "name": "Polling districts 2024",
+    "geometry": "Area",
+    "item": "6504e769f85a4ad1b4eb48f12cc22e5c",
+    "url": "https://services-eu1.arcgis.com/FgpikkYuSUOuITxp/arcgis/rest/services/Polling_District_Boundaries_2024/FeatureServer/63",
+    "description": "Historical boundaries."
+  },
+  {
+    "phase": 8,
+    "name": "Polling places 2024",
+    "geometry": "Point",
+    "item": "db157ac86b4742049b90b746c1af8335",
+    "url": "https://services-eu1.arcgis.com/FgpikkYuSUOuITxp/arcgis/rest/services/Polling_Places_2024/FeatureServer/64",
+    "description": "Historical locations."
+  },
+  {
+    "phase": 8,
+    "name": "Polling districts 2022",
+    "geometry": "Area",
+    "item": "e56a3c00197543caaeb161aeffc9c3ec",
+    "url": "https://edinburghcouncilmaps.info/arcgis/rest/services/Misc/INSPIRE/MapServer/28",
+    "description": "Historical boundaries."
+  },
+  {
+    "phase": 8,
+    "name": "Polling places 2022",
+    "geometry": "Point",
+    "item": "1650151797b64252bbdc9afe40041749",
+    "url": "https://edinburghcouncilmaps.info/arcgis/rest/services/Misc/INSPIRE/MapServer/7",
+    "description": "Historical locations."
+  },
+  {
+    "phase": 5,
+    "name": "Shop survey 1986",
+    "geometry": "Point",
+    "item": "bfd596bbf3e344d586ca78dddc4a53ef",
+    "url": "https://edinburghcouncilmaps.info/arcgis/rest/services/Misc/INSPIRE/MapServer/0",
+    "description": "Earliest of the five open surveys found."
+  },
+  {
+    "phase": 5,
+    "name": "Shop survey 1996",
+    "geometry": "Point",
+    "item": "96b3885119b646a1ab8bc9172b2d7341",
+    "url": "https://edinburghcouncilmaps.info/arcgis/rest/services/Misc/INSPIRE/MapServer/1",
+    "description": "Compare uses along a selected street."
+  },
+  {
+    "phase": 5,
+    "name": "Shop survey 2004",
+    "geometry": "Point",
+    "item": "2b5062f7fd80416989f84206b4d9ffa7",
+    "url": "https://edinburghcouncilmaps.info/arcgis/rest/services/Misc/INSPIRE/MapServer/2",
+    "description": "Check locations against the next edition."
+  },
+  {
+    "phase": 5,
+    "name": "Shop survey 2010",
+    "geometry": "Point",
+    "item": "cdac8f6a6db740f38267ff8b861a82c8",
+    "url": "https://edinburghcouncilmaps.info/arcgis/rest/services/Misc/INSPIRE/MapServer/3",
+    "description": "The record count matches 2004. Check content before pairing."
+  },
+  {
+    "phase": 5,
+    "name": "Shop survey 2015",
+    "geometry": "Point",
+    "item": "0d85c1d2dda442439bd4d68768ab1f5c",
+    "url": "https://edinburghcouncilmaps.info/arcgis/rest/services/Misc/INSPIRE/MapServer/43",
+    "description": "Latest of the five surveys with explicit OGL terms."
+  }
+]

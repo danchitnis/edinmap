@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "streets": "node tools/streets.ts",
     "city:generate": "node cities/edinburgh/pipeline/assets.ts generate",
     "city:download": "node cities/edinburgh/pipeline/assets.ts download",
     "city:ensure": "node cities/edinburgh/pipeline/assets.ts ensure",

@@ -2,9 +2,30 @@
 # Package the native macOS viewer and create a Finder shortcut at the repo root.
 set -eu
 cd "$(dirname "$0")/.."
-test -f build/desktop/edinburgh/city.json || { echo 'Extract the data into build/desktop/edinburgh first.' >&2; exit 1; }
+base=build/desktop
+current="$base/Edinmap.app"
+city="$base/edinburgh"
+edition=
+if [ -n "${1:-}" ]; then
+  case "$1" in *[!a-zA-Z0-9_-]*) echo 'Expected a stage name' >&2; exit 1 ;; esac
+  city="build/staging/desktop/$1"
+  edition=$1
+elif [ -f "$current/Contents/Resources/edinburgh/city.json" ]; then
+  city="$current/Contents/Resources/edinburgh"
+  if [ -f "$current/Contents/Resources/street-stage.txt" ]; then
+    edition=$(cat "$current/Contents/Resources/street-stage.txt")
+  fi
+fi
+if [ -L "$current" ] || { [ -e "$current" ] && [ "$(plutil -extract CFBundleIdentifier raw -o - "$current/Contents/Info.plist")" != org.edinmap.viewer ]; }; then
+  echo "Unexpected app at $current" >&2
+  exit 1
+fi
+if [ -L Edinmap.app ] || [ -e Edinmap.app ]; then
+  test -L Edinmap.app && test "$(readlink Edinmap.app)" = "$current" || { echo 'Unexpected Edinmap.app shortcut' >&2; exit 1; }
+fi
+test -f "$city/city.json" || { echo "Missing map in $city" >&2; exit 1; }
 
-# Never overwrite an existing app, data directory or unrelated shortcut.
+# Keep the one existing Finder shortcut, including when replacing its target.
 ensure_link() {
   if [ -L "$2" ] && [ "$(readlink "$2")" = "$1" ]; then
     return
@@ -17,12 +38,19 @@ ensure_link() {
 }
 
 tools/cargo.sh build --locked --release
-app=build/desktop/Edinmap.app
+mkdir -p "$base/work" backups/retired-builds
+stage=$(mktemp -d "$base/work/package.XXXXXX")
+app="$stage/Edinmap.app"
+# A failed build must never leave another launchable copy behind.
+trap 'if [ -d "$app" ]; then mv "$app" "$(mktemp -d backups/retired-builds/failed.XXXXXX)/failed.bundle-backup"; fi' EXIT
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 
 # Keep generated icon sizes and Swift's module cache inside the checkout.
 icon="$app/Contents/Resources/Edinmap.icns"
-if [ ! -s "$icon" ] || [ apps/desktop/Edinmap.svg -nt "$icon" ] || [ tools/app-icon.swift -nt "$icon" ]; then
+cached="$current/Contents/Resources/Edinmap.icns"
+if [ -s "$cached" ] && [ "$cached" -nt apps/desktop/Edinmap.svg ] && [ "$cached" -nt tools/app-icon.swift ]; then
+  cp "$cached" "$icon"
+elif [ ! -s "$icon" ] || [ apps/desktop/Edinmap.svg -nt "$icon" ] || [ tools/app-icon.swift -nt "$icon" ]; then
   iconset=build/desktop/work/Edinmap.iconset
   export TMPDIR="$PWD/build/desktop/work/icon-tmp"
   export CLANG_MODULE_CACHE_PATH="$PWD/build/desktop/work/swift-modules"
@@ -46,10 +74,31 @@ cat > "$app/Contents/Info.plist" <<'PLIST'
 </dict></plist>
 PLIST
 plutil -lint "$app/Contents/Info.plist"
-sh apps/desktop/lighting/prepare.sh "$exe" "$app/Contents/Resources/transport.bin.gz"
-sh apps/desktop/lighting/landmarks.sh "$exe" "$app/Contents/Resources/floodlights.bin.gz"
+# Keep the verified edition with the launcher, independent of staging cleanup.
+revision=$(plutil -extract revision raw -o - "$city/city.json")
+case "$revision" in *[!0-9a-f]*|'') echo 'Invalid pack revision' >&2; exit 1 ;; esac
+export EDINMAP_LIGHT_CACHE="$base/work/$revision"
+cp -cR "$(cd "$city" && pwd -P)" "$app/Contents/Resources/edinburgh"
+if [ -n "$edition" ]; then printf '%s\n' "$edition" > "$app/Contents/Resources/street-stage.txt"; fi
+sh apps/desktop/lighting/prepare.sh "$exe" "$app/Contents/Resources/transport.bin.gz" "$city"
+sh apps/desktop/lighting/landmarks.sh "$exe" "$app/Contents/Resources/floodlights.bin.gz" "$city"
 codesign --force --sign - "$app"
 codesign --verify --strict "$app"
-touch "$app"
-ensure_link "$app" Edinmap.app
-echo 'Double-click Edinmap.app in the repository root or run open Edinmap.app'
+"$exe" --verify
+# Keep retired applications outside every build and preview search path.
+archive=
+if [ -d "$current" ]; then
+  archive=$(mktemp -d backups/retired-builds/app.XXXXXX)
+  mv "$current" "$archive/Edinmap.bundle-backup"
+fi
+if ! mv "$app" "$current"; then
+  if [ -n "$archive" ]; then mv "$archive/Edinmap.bundle-backup" "$current"; fi
+  exit 1
+fi
+rmdir "$stage"
+ensure_link "$current" Edinmap.app
+if [ ! -e "$base/edinburgh" ]; then
+  ensure_link "Edinmap.app/Contents/Resources/edinburgh" "$base/edinburgh"
+fi
+touch "$current"
+echo 'Open Edinmap.app in the repository root'

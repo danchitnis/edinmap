@@ -42,15 +42,26 @@ fn canopy(p:vec3<f32>)->bool{
  if scene.quality.x<.5{return false;}
  return leafNoise(p*3.5)+.58*leafNoise(p*12.)+.28*leafNoise(p*1.4)<.55+.055*scene.quality.x;
 }
+// The terrain under a reconstructed surface must be absent from the
+// sun pass too, or an invisible hillside casts bands across the road.
+fn coveredGround(uv:vec2<f32>)->bool {
+ let size=vec2<i32>(textureDimensions(streets));
+ let pixelIndex=clamp(vec2<i32>(uv*vec2<f32>(size)),vec2<i32>(0),size-1);
+ return abs(textureLoad(streets,pixelIndex,0).a-128./255.)<.001;
+}
 struct Caster{
  @builtin(position) clip:vec4<f32>,
- @location(0) world:vec3<f32>, @location(1) @interpolate(flat) kind:i32
+ @location(0) world:vec3<f32>, @location(1) @interpolate(flat) kind:i32,
+ @location(2) uv:vec2<f32>
 }
-@vertex fn sun_vertex(@location(0) point:vec3<f32>,@location(1) packed:u32,@location(3) a:vec4<f32>,@location(4) b:vec4<f32>)->Caster{
+@vertex fn sun_vertex(@location(0) point:vec3<f32>,@location(1) packed:u32,@location(2) uv:vec2<f32>,@location(3) a:vec4<f32>,@location(4) b:vec4<f32>)->Caster{
  let pos=placed(point,a,b);
- return Caster(scene.sun_matrix*vec4(pos,1.),pos,bitcast<i32>(packed)>>24u);
+ return Caster(scene.sun_matrix*vec4(pos,1.),pos,bitcast<i32>(packed)>>24u,uv);
 }
-@fragment fn sun_fragment(v:Caster){if v.kind == -1 && canopy(v.world){discard;}}
+@fragment fn sun_fragment(v:Caster){
+ if v.kind == -1 && canopy(v.world){discard;}
+ if v.kind == 100 && coveredGround(v.uv){discard;}
+}
 @vertex fn sun_horizon(@location(0) p:vec3<f32>)->@builtin(position) vec4<f32>{
  return scene.sun_matrix*vec4(p,1.);
 }
@@ -750,13 +761,14 @@ fn illuminate(v:Output,n:vec3<f32>,view:vec3<f32>,base:vec3<f32>,leaf:f32,d:f32)
  var leaf=0.;
  let ground=v.kind==100;
  if scene.map.x>=2. && ground {return vec4(mapGround(v.world,normal,base,false),1.);}
+ if ground && coveredGround(v.uv){discard;}
  if v.kind==101 {
    return vec4(seaLight(v.world,normal,-view,d),1.);
  }
  // Legacy arch meshes use an untagged deck. Only drape paint on the
  // upper carriageway, keeping the intersecting lower street separate.
  var deck=v.kind == -3;
- if v.kind==0 && normal.y>.98 && d<46. {
+ if v.kind==0 && normal.y>.98 && (d<70. || (buildingMap && d<900.)) {
    for(var i=0;i<16;i+=2){
      let a=scene.portals[i];
      let b=scene.portals[i+1];
@@ -769,10 +781,19 @@ fn illuminate(v:Output,n:vec3<f32>,view:vec3<f32>,base:vec3<f32>,leaf:f32,d:f32)
    if ground {let terrain=textureSampleLevel(streets,streetSampler,v.uv,0.);base=terrain.rgb;leaf=terrain.a;}
    let offset=v.world.xz-scene.paint.xy;
    let extent=max(abs(offset.x),abs(offset.y));
-   let paintRange=select(46.,145.,buildingMap);
+   let paintRange=select(70.,1050.,buildingMap);
    if scene.paint.z>0. && extent<scene.paint.z*.5 && d<paintRange {
-     let paint=textureSampleLevel(plan,streetSampler,.5+offset/scene.paint.z,0.);
-     let weight=(1.-smoothstep(.36,.5,extent/scene.paint.z))*(1.-smoothstep(paintRange*.54,paintRange,d));
+     let factor=1./scene.paint.z;
+     let uv=.5+offset*factor;
+     var paint=textureSampleLevel(plan,streetSampler,uv,0.);
+     if buildingMap && max(pixel.x,pixel.z)*factor*4096.>1.45 {
+       let b=pixel.xz*(.21*factor);
+       paint=.25*(textureSampleLevel(plan,streetSampler,uv+b,0.)+
+                  textureSampleLevel(plan,streetSampler,uv-b,0.)+
+                  textureSampleLevel(plan,streetSampler,uv+vec2(b.x,-b.y),0.)+
+                  textureSampleLevel(plan,streetSampler,uv+vec2(-b.x,b.y),0.));
+     }
+     let weight=(1.-smoothstep(select(.47,.43,buildingMap),.5,extent/scene.paint.z))*(1.-smoothstep(select(.68,.77,buildingMap)*paintRange,paintRange,d));
      leaf=mix(leaf,1.-smoothstep(.02,.072,distance(paint.rgb,vec3(.451,.553,.282))),weight*paint.a);
      base=mix(base,base*(1.-paint.a)+paint.rgb,weight);
      let sett=1.-smoothstep(.013,.045,distance(paint.rgb,vec3(.533,.471,.416)));

@@ -23,7 +23,11 @@ vec4 streetPlan(vec2 p) {
   if(nearArea.z<=0.)return base;
   vec2 local=(p-nearArea.xy)/nearArea.z;
   vec2 border=min(local,1.-local);
-  return mix(base,texture2D(nearPlan,local),smoothstep(0.,.12,min(border.x,border.y)));
+  float weight=smoothstep(0.,.12,min(border.x,border.y));
+  // The walk fade ends before either snapped canvas can move under it.
+  if(nearArea.z==192. || nearArea.z==96.)
+    weight*=1.-smoothstep(.18,.25,distance(p,cameraPosition.xz)/nearArea.z);
+  return mix(base,texture2D(nearPlan,local),weight);
 }
 `;
 
@@ -46,10 +50,11 @@ function brush(textureSlot: typeof plan, area: typeof planArea) {
     const snap = (n: number) => (Math.round((n * 4) / size) * size) / 4 - size / 2;
     const x = snap(cx),
       z = snap(cz);
-    const key = [x, z, size, revision].join('/');
+    const key = [x, z, size, pixels, revision].join('/');
     if (selection === key) return;
     selection = key;
-    if (!ctx) {
+    if (!ctx || ctx.canvas.width !== pixels) {
+      textureSlot.value?.dispose();
       const canvas = document.createElement('canvas');
       canvas.width = canvas.height = pixels;
       ctx = canvas.getContext('2d');
@@ -106,6 +111,9 @@ export function surfacePlan() {
               ? 1536
               : 0;
     main(tiles, cx, cz, size, low ? 1536 : 2048, revision);
-    near(tiles, cx, cz, walk ? 48 : 0, 1024, revision);
+    // Keep a sharp centre even on high-density desktop displays. The outer
+    // plan still covers oblique views and provides the lower-detail fallback.
+    const close = radius < 110 ? 144 : radius < 210 ? 272 : radius < 365 ? 480 : 0;
+    near(tiles, cx, cz, walk ? (low ? 96 : 192) : close, low ? 1536 : 3072, revision);
   };
 }

@@ -579,6 +579,24 @@ main[data-slopes] .elevation-ticks {
   justify-content: center;
   gap: 7px;
 }
+.measure-mode {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  color: #cfebf5;
+  font-size: 12px;
+}
+#measure-source {
+  color: #f2f9ff;
+  background-color: #18374a;
+  border: 1px solid #527687;
+  border-radius: 7px;
+  padding: 5px 8px;
+  font: inherit;
+  cursor: pointer;
+  pointer-events: auto;
+}
 #measure.empty .readout,
 #measure .steps:has(#clear[hidden]),
 #measure:not(.empty) #hint {
@@ -1297,4 +1315,96 @@ main[data-walking] {
 }
 main[data-walking]::before {
   display: none;
+}
+#public-overlay {
+  pointer-events: none;
+}
+#public-layers:not([hidden]) {
+  border-top: 1px solid #ffffff29;
+  padding: 12px 0 4px;
+  margin-top: 10px;
+  display: grid;
+  gap: 7px;
+  font-size: 13px;
+  grid-template-columns: minmax(0, 1fr);
+}
+#public-layers label,
+#public-layers strong {
+  font-weight: 700;
+}
+#public-layers input,
+#public-layers select {
+  min-width: 0;
+  color: #f2f7fa;
+  background: #163344;
+  border: 1px solid #587485;
+  border-radius: 7px;
+  font: inherit;
+  padding: 8px;
+}
+#public-layers small,
+#public-source {
+  font-size: 11px;
+  color: #b7d8e6;
+}
+#public-source {
+  color: #8bebf7;
+}
+#public-results {
+  max-height: 125px;
+  overflow: auto;
+}
+#public-layers button {
+  display: block;
+  font-size: 12px;
+  border-radius: 6px;
+  padding: 7px 4px;
+  background: #ffffff0a;
+  text-align: left;
+}
+#public-results button {
+  width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+#public-layers button:hover,
+#public-layers button:focus-visible {
+  background: #8bebf72b;
+}
+.pilot-places {
+  display: flex;
+  gap: 4px;
+  justify-content: space-between;
+  margin-bottom: 5px;
+}
+#public-detail:not(:empty) {
+  padding: 8px 10px;
+  line-height: 1.55;
+  background: #fff1;
+  border-left: 2px solid #ffd576;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+#public-symbols[data-centred] ~ #reticle {
+  visibility: hidden;
+}
+#public-symbols {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+#public-layers .street-toggle {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+#public-toggle {
+  accent-color: #69ddff;
+  width: 16px;
+  height: 16px;
+  margin: 0;
 }

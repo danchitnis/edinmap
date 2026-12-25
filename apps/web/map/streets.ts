@@ -227,6 +227,7 @@ export function streets(refresh: () => void) {
     target: Vector3,
     moving: boolean,
     sample: (x: number, z: number) => number | undefined,
+    symbols: readonly (readonly [number, number, ...unknown[]])[] = [],
   ) {
     if (!active) return;
     const distance = camera.position.distanceTo(target);
@@ -270,6 +271,7 @@ export function streets(refresh: () => void) {
       .filter((el) => el.offsetWidth)
       .map((el) => el.getBoundingClientRect());
     if (natural.value) boxes.push(new DOMRect(innerWidth / 2 - 15, innerHeight / 2 - 12, 30, 24));
+    for (const [x, z] of symbols) boxes.push(new DOMRect(x - 11, z - 11, 22, 22));
     const used = new Set<string>();
     const point = new Vector3();
     let candidates = labels;

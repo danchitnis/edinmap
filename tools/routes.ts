@@ -1,4 +1,6 @@
-import { cityInputs, checkDir } from './paths.ts';
+import { merchantStreet, streetRoutes, streetSamples } from '#city/streetRoutes.ts';
+import { loadSections, streetBlocked, streetHeight, nativeStreets } from '#city/streetModel.ts';
+import { cityWeb, cityInputs, checkDir } from './paths.ts';
 // Export web surface samples for replay in the native pack. Run after setup.
 import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
@@ -6,7 +8,6 @@ import { join } from 'node:path';
 import { gunzipSync } from 'node:zlib';
 import { fromFile } from 'geotiff';
 import { pilotTrees } from '#city/mile/street.ts';
-import { city } from '#city/index.ts';
 import { decode, tileAt } from '#city/data.ts';
 import { fittedHeight } from '#city/grades.ts';
 import { floorAt, obstacles, type Cell } from '#city/collision.ts';
@@ -17,13 +18,19 @@ import { crossings, regent } from '#city/oldTown.ts';
 import { road, roadFloor } from '#city/forth.ts';
 import { walkProfile, paceFactor } from '../modes/walking/walkProfile.ts';
 
-const read = (file: string) => readFileSync(join('public', city.webPath, file));
+const read = (file: string) => readFileSync(join(cityWeb, file));
 const load = <T>(file: string) => JSON.parse(gunzipSync(read(file)).toString()) as T;
 const castle = load<Castle>('castle.dat');
 const cells = new Map<number, Cell>();
 const spans = spanIndex(load<Span[]>('spans.dat'));
-for (const id of [343, 382, 383, 384, 385, 386, 387, 424, 425, 426]) {
+for (const id of [343, 346, 382, 383, 384, 385, 386, 387, 424, 425, 426]) {
   const data = await decode(new Response(read(id + '.bin')), id);
+  if (data.sections)
+    data.streetModel = await loadSections(
+      data.sections,
+      async (file) => Uint8Array.from(read(file)).buffer,
+      data.power,
+    );
   data.t = pilotTrees(data, id);
   fitSpans(data.d, spans);
   if (localDecks.has(id))
@@ -41,8 +48,86 @@ const checks: {
 }[] = [];
 function point(label: string, x: number, z: number, previous: number, ground = 0) {
   const expected = roadFloor(x, z, previous) ?? floorAt(cells, x, z, ground, previous);
+  // A mapped post can occupy a former straight-line bridge probe. Require
+  // its physical footprint and a walkable bypass on the very same deck.
+  if (
+    expected === undefined &&
+    (label === 'bridge deck' || label === 'upper road') &&
+    [...cells.values()].some((c) => streetBlocked(c.data.streetModel, x, z, previous))
+  ) {
+    checks.push({ label: 'bridge furniture', x, z, previous, expected: null });
+    for (const [dx, dz] of [
+      [0.45, 0],
+      [-0.45, 0],
+      [0, 0.45],
+      [0, -0.45],
+    ] as const) {
+      const h = floorAt(cells, x + dx, z + dz, ground, previous);
+      if (h !== undefined && Math.abs(h - previous) < 0.25) {
+        checks.push({
+          label: 'around bridge furniture',
+          x: x + dx,
+          z: z + dz,
+          previous,
+          expected: h,
+        });
+        return;
+      }
+    }
+  }
   assert.ok(expected !== undefined, label + ' ' + [x, z]);
   checks.push({ label, x, z, previous, expected });
+}
+if ([...cells.values()].some((cell) => cell.data.streetModel)) {
+  // Test both joins on the actual Merchant Street approach, including
+  // ground beyond the footprint occupied by the replacement arch.
+  for (const direction of [-1, 1]) {
+    let previous = 76;
+    for (let i = 0; i <= 500; i++) {
+      const d = direction === 1 ? i / 10 : 50 - i / 10;
+      const [x, z] = merchantStreet(d);
+      const h = streetHeight(cells.get(tileAt(x, z))?.data.streetModel, x, z);
+      const y = floorAt(cells, x, z, h ?? previous, previous);
+      assert.ok(
+        y !== undefined && (!i || Math.abs(y - previous) < 0.3),
+        'Merchant Street transition at ' + d,
+      );
+      if (d < 3 || d > 46) assert.ok(h !== undefined, 'Missing approach at ' + d);
+      checks.push({ label: 'Merchant Street transition', x, z, previous, expected: y });
+      previous = y;
+    }
+  }
+  for (const route of streetRoutes) {
+    const samples = streetSamples(route);
+    for (const direction of [samples, samples.toReversed()]) {
+      let last: number | undefined;
+      for (const [x, z] of direction) {
+        const expected = streetHeight(cells.get(tileAt(x, z))?.data.streetModel, x, z);
+        assert.ok(expected !== undefined, route.label + ' missing model at ' + x + ', ' + z);
+        const previous = last ?? expected;
+        const y = floorAt(cells, x, z, expected, previous);
+        assert.equal(y, expected, route.label + ' blocked or different level');
+        assert.ok(Math.abs(y - previous) < 0.3, route.label + ' discontinuity');
+        checks.push({ label: route.label, x, z, previous, expected });
+        last = y;
+      }
+    }
+  }
+  for (const { data } of cells.values()) {
+    if (!data.streetModel) continue;
+    for (const [x, z, previous] of nativeStreets(data.streetModel).solids) {
+      const otherLevel = floorAt(cells, x, z, previous, previous);
+      if (otherLevel !== undefined) {
+        assert.ok(
+          Math.abs(otherLevel - previous) > 0.55,
+          JSON.stringify({ x, z, previous, otherLevel }),
+        );
+        checks.push({ label: 'different level above post', x, z, previous, expected: otherLevel });
+        continue;
+      }
+      checks.push({ label: 'street furniture', x, z, previous, expected: null });
+    }
+  }
 }
 for (const c of [...crossings, regent]) {
   for (const v of [0, c.curb + 0.5, -c.curb - 0.5])

@@ -1,4 +1,6 @@
-import { desktopPack } from './paths.ts';
+import { publicFiles } from './public-files.ts';
+import { loadSections, nativeStreets } from '#city/streetModel.ts';
+import { webForPack, desktopPack } from './paths.ts';
 import { squareObstacles } from '#city/survey/square.ts';
 import { basin } from '#city/survey/gardens.ts';
 import { royalSites } from '#city/survey/studySites.ts';
@@ -34,7 +36,8 @@ import { enhancements } from '#city/facades.ts';
 import { crossings, regent } from '#city/oldTown.ts';
 
 const folder = process.argv[2] ?? desktopPack;
-const web = (name: string) => readFileSync(join('public', city.webPath, name));
+const cityWeb = webForPack(folder);
+const web = (name: string) => readFileSync(join(cityWeb, name));
 const pack = (name: string) => {
   const path = join(folder, name);
   assert.ok(lstatSync(path).isFile(), name);
@@ -64,6 +67,7 @@ const index = JSON.parse(pack('city.json').toString()) as {
     photographs: number;
     algorithm: string;
   };
+  publicLayers?: Record<string, string>;
   revision: string;
   pilot: boolean;
   tiles: Record<number, Entry>;
@@ -124,6 +128,12 @@ assert.equal(index.water, sha(pack('water.dat')));
 assert.equal(index.credits, sha(pack('credits.txt')));
 assert.equal(index.bridges, sha(pack('bridges.bin')));
 const expected = ['city.json', 'sources.json', 'water.dat', 'credits.txt', 'bridges.bin'];
+assert.deepEqual(index.publicLayers, publicFiles(web('manifest.json'), web));
+for (const [name, hash] of Object.entries(index.publicLayers ?? {})) {
+  expected.push(name);
+  assert.equal(hash, sha(pack(name)), name);
+  assert.equal(hash, sha(web(name)), name);
+}
 assert.equal(!!index.kit, !!index.districts);
 if (index.districts) {
   expected.push('survey.bin');
@@ -190,8 +200,22 @@ for (let i = 0; i < city.grid.count; i++) {
   const record = index.tiles[i]!;
   const file = i + '.tile';
   expected.push(file);
-  assert.equal(sha(pack(file)), record.hash, file);
+  const packed = pack(file);
+  assert.equal(sha(packed), record.hash, file);
   const tile = await decode(new Response(web(i + '.bin')), i);
+  if (tile.sections)
+    tile.streetModel = await loadSections(
+      tile.sections,
+      async (file) => Uint8Array.from(web(file)).buffer,
+      tile.power,
+    );
+  if (tile.streetModel) {
+    const raw = gunzipSync(packed);
+    const m = JSON.parse(raw.subarray(8, 8 + raw.readUInt32LE(4)).toString()) as {
+      streetModel: unknown;
+    };
+    assert.deepEqual(m.streetModel, nativeStreets(tile.streetModel), file);
+  }
   if (colours) {
     // Recompute all eligible matches, including empty cells. Neighbouring
     // mapped paint can change the tint but never the photographic references.

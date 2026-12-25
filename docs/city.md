@@ -1,5 +1,7 @@
 # Edinburgh 3D layer
 
+See [3D streets and public data](streets.md) for the optional reconstructed streets, public datasets, walking checks and preview commands.
+
 Turn on **Buildings and trees** to explore from above. Select the walking figure to descend near the current focus. The walker tries the centre first, then nearby open ground within 60 m. If the area is unavailable, return to the map and choose a new location. Leaving a walk restores the aerial layer choice, zoom and terrain scale around the new position.
 
 ## Coast, water and railways
@@ -15,7 +17,7 @@ The info button switches between **Slope**, **Terrain** and **Buildings & walk**
 
 The three crossing models use paired OSM ways for alignment, the southern LiDAR surface for deck and tower placement, and published structural dimensions. The [Queensferry Crossing](https://www.theforthbridges.org/about-the-forth-bridges/queensferry-crossing/queensferry-crossing-facts-figures/) has three cable-stayed towers. The [Forth Road Bridge](https://www.theforthbridges.org/about-the-forth-bridges/forth-road-bridge/forth-road-bridge-facts-figures/) has a suspended main span and a walkable deck. The [Forth Bridge](https://www.theforthbridges.org/about-the-forth-bridges/forth-bridge/forth-bridge-facts-figures/) carries the railway on three red cantilevers.
 
-The ground survey ends at N680000. The additional 1.4 km strip uses the mapped shoreline and estimated banks rising to the northern abutments. Values 0–52 encode the display heights there. This strip has no surveyed walking terrain. Walking can continue along the road bridge, including beyond the survey boundary. **Measure** still reports the original surveyed ground where available. It cannot measure bridge surfaces or the estimated north bank.
+The ground survey ends at N680000. The additional 1.4 km strip uses the mapped shoreline and estimated banks rising to the northern abutments. Values 0–52 encode the display heights there. This strip has no surveyed walking terrain. Walking can continue along the road bridge, including beyond the survey boundary. **Terrain** in Measure reports the original surveyed ground where available. **Street surface** can read modelled decks. The estimated north bank has no surveyed ground measurements.
 
 Run `PUBLIC_CITY_PILOT=1 npm run test:e2e -- tests/network.spec.ts` for fixed camera checks of the three crossings, a bridge walk, railway detail, Duddingston Loch and the mode picker.
 
@@ -50,7 +52,7 @@ The [walking profile](../modes/walking/walkProfile.ts) follows the same walkable
 
 **Gradient** is the signed percentage rise along this line. A median of slopes over distances of at least 1.5 m within 2 m of the centre limits the impact of noisy samples. A dash indicates insufficient data. **Speed** shows horizontal movement per second, including the effects of touch input, sprinting and collisions.
 
-The speed slider sets the pace on level ground. The simulated pace falls to about 70% on a 10% climb, peaks at 115% on a 7.5% descent and falls again on steeper descents. On very steep ground the minimum multiplier is 32% uphill and 40% downhill. These are navigation settings. The walking overlay uses reconstructed surfaces, while **Measure** continues to use the source terrain survey.
+The speed slider sets the pace on level ground. The simulated pace falls to about 70% on a 10% climb, peaks at 115% on a 7.5% descent and falls again on steeper descents. On very steep ground the minimum multiplier is 32% uphill and 40% downhill. These are navigation settings. The walking overlay uses reconstructed surfaces, and **Measure** offers the original terrain or a reconstructed street profile.
 
 ## Walking visibility
 
@@ -72,7 +74,7 @@ The shutter waits up to four seconds for pending city and terrain data, then ren
 
 ## New housing
 
-Some streets and homes on the current map were still earthworks when the survey was flown. In **Buildings and trees** and walking mode, nearby terrain follows an estimated finished surface around [these groups of homes](housing.md). Switch off the layer to see the original ground. **Measure** always reads the survey heights. Estimated road levels should not be used for engineering or accessibility decisions.
+Some streets and homes on the current map were still earthworks when the survey was flown. In **Buildings and trees** and walking mode, nearby terrain follows an estimated finished surface around [these groups of homes](housing.md). Switch off the layer to see the original ground. The **Terrain** option in Measure reads the survey heights. Estimated road levels should not be used for engineering or accessibility decisions.
 
 During generation, [estates.py](../cities/edinburgh/pipeline/estates.py) checks samples inside mapped homes and house-sized footprints within 32 m of residential roads. It requires at least 12 valid interior probes, with 85% showing less than 1.25 m of surface above ground. It rejects areas where the surface and ground grids appear to be copies. A cluster starts with at least six candidates and a 60% majority within 45 m. The scan includes nearby rows of homes and retains groups of eight or more. This can miss smaller developments and mistake gaps in the survey for new housing.
 

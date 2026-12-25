@@ -1,5 +1,13 @@
 import { Vector3, type PerspectiveCamera } from 'three';
-import { distance, profile, transect, type Ground, type Point } from './slope.ts';
+import {
+  distance,
+  profile,
+  streetProfile,
+  type StreetSampler,
+  transect,
+  type Ground,
+  type Point,
+} from './slope.ts';
 import { pivot, exaggeration } from './terrain.ts';
 
 function metres(m: number) {
@@ -23,6 +31,11 @@ function chart(heights: (number | undefined)[]) {
 
 export function inspector(refresh: () => void) {
   const root = document.querySelector<HTMLElement>('#measure')!;
+  const control = document.querySelector('select#measure-source');
+  if (!(control instanceof HTMLSelectElement)) throw Error('Missing measurement surface');
+  const source = control;
+  const estimate = document.querySelector<HTMLElement>('#estimate-note')!;
+  let revision = -1;
   const length = document.querySelector<HTMLElement>('#distance')!;
   const grade = document.querySelector<HTMLElement>('#grade')!;
   const delta = document.querySelector<HTMLElement>('#rise')!;
@@ -62,6 +75,10 @@ export function inspector(refresh: () => void) {
     else if (distance(a, point) < 0.5) hint.textContent = 'Choose a point at least 50 cm away';
     else select(a, point);
   }
+  source.onchange = () => {
+    estimate.hidden = source.value === 'terrain';
+    select(a, b);
+  };
   flip.onclick = () => select(b, a);
   reset.onclick = () => select();
 
@@ -70,15 +87,24 @@ export function inspector(refresh: () => void) {
     sample: Ground,
     preview: (x: number, z: number) => number | undefined,
     ready: boolean,
+    surface: StreetSampler,
+    version: number,
   ) {
     if (!line) return;
+    const street = source.value !== 'terrain';
+    const lower = source.value === 'lower';
+    if (street && revision !== version) {
+      reading = undefined;
+      revision = version;
+    }
+    if (street) ready = true;
     if (b && !ready) {
       reading = undefined;
       root.classList.add('empty');
       hint.textContent = 'Reading ground heights…';
     }
     if (b && !reading && ready) {
-      reading = profile(line, sample);
+      reading = street ? streetProfile(line, surface, lower) : profile(line, sample);
       if (reading) {
         const rise = Math.round(Math.abs(reading.rise) * 100);
         const percent = Math.round(Math.abs(reading.grade) * 10) / 10;
@@ -89,10 +115,17 @@ export function inspector(refresh: () => void) {
           ? 'Level'
           : (rise < 100 ? rise + ' cm' : (rise / 100).toFixed(2) + ' m') +
             (reading.rise > 0 ? ' rise' : ' fall');
+        if (!Number.isFinite(reading.grade)) {
+          grade.textContent = '—';
+          delta.textContent = 'Gap between surfaces';
+        }
         trace.setAttribute('d', chart(reading.heights));
         root.classList.remove('empty');
       } else {
-        hint.textContent = 'Ground data unavailable. Try another point.';
+        root.classList.add('empty');
+        hint.textContent = street
+          ? 'Street surface unavailable. Zoom into a modelled street.'
+          : 'Ground data unavailable. Try another point.';
       }
     }
     // Project the ground trace on top of the map so tree canopies cannot hide it.
@@ -106,7 +139,7 @@ export function inspector(refresh: () => void) {
       const [x, z] = entry.pos;
       const label = i === 0 ? startLabel : i === line.points.length - 1 ? endLabel : undefined;
       if (label) label.hidden = true;
-      const h = reading ? reading.heights[i] : preview(x, z);
+      const h = reading ? reading.heights[i] : street ? surface(x, z, lower) : preview(x, z);
       if (h === undefined) {
         pen = 'M';
         continue;
@@ -137,7 +170,11 @@ export function inspector(refresh: () => void) {
     pick,
     update,
     clear: () => select(),
+    get surfaceMode() {
+      return source.value;
+    },
     get patches() {
+      if (source.value !== 'terrain') return [];
       return line?.patches ?? [];
     },
   };

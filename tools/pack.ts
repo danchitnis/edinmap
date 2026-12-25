@@ -1,4 +1,6 @@
-import { cityInputs, desktopPack } from './paths.ts';
+import { publicFiles } from './public-files.ts';
+import { loadSections, streetMesh, nativeStreets } from '#city/streetModel.ts';
+import { cityWeb, cityInputs, desktopPack } from './paths.ts';
 import { airfield } from '#city/survey/airport.ts';
 import { squareObstacles, squareGardens } from '#city/survey/square.ts';
 import { rossFountain, basin } from '#city/survey/gardens.ts';
@@ -75,7 +77,7 @@ import { census, pilotTrees, streetFurniture } from '#city/mile/street.ts';
 import { loadRelief } from './relief.ts';
 import { fittedHeight } from '#city/grades.ts';
 
-const input = join('public', city.webPath),
+const input = cityWeb,
   cache = cityInputs;
 const pilot = process.argv.includes('--pilot');
 const output =
@@ -141,6 +143,9 @@ for (const [name, hash] of Object.entries(inventory))
   if (sha(read(name)) !== hash) throw Error('Wrong input: ' + name);
 if (existsSync(join(output, 'city.json'))) throw Error('Choose a fresh output directory');
 mkdirSync(output, { recursive: true });
+const publicLayers = publicFiles(manifest, read);
+for (const name of Object.keys(publicLayers ?? {}))
+  copyFileSync(join(input, name), join(output, name));
 const district =
   mile && !process.argv.includes('--no-districts')
     ? await districtInputs(sources.files['scotland.osm.pbf']!.sha256)
@@ -266,6 +271,12 @@ for (const [area, tileName] of tiles.entries()) {
   if (heights.length !== 10000 ** 2) throw Error('Invalid height raster');
   for (const id of ids) {
     const tile = await decode(new Response(read(id + '.bin')), id);
+    if (tile.sections)
+      tile.streetModel = await loadSections(
+        tile.sections,
+        async (file) => Uint8Array.from(read(file)).buffer,
+        tile.power,
+      );
     const trees = tile.t;
     tile.t = mile ? pilotTrees(tile, id) : [];
     const group = streetGroup(id);
@@ -398,6 +409,7 @@ for (const [area, tileName] of tiles.entries()) {
           ),
         ),
       ];
+    if (tile.streetModel) chunks.push(vertices(streetMesh(tile.streetModel)));
     if (gardens) chunks.push(vertices(gardens.mesh));
     if (district && id === city.grid.tileAt(basin[0] / 10, basin[1] / 10)) {
       chunks.push(vertices(rossFountain(ground)));
@@ -426,6 +438,7 @@ for (const [area, tileName] of tiles.entries()) {
     }
     const meta = Buffer.from(
       JSON.stringify({
+        streetModel: tile.streetModel && nativeStreets(tile.streetModel),
         instances: scene?.items,
         districtObstacles: scene?.circles,
         circles: furniture
@@ -546,6 +559,7 @@ writeFileSync(
       photo,
       sources: sha(read('sources.json')),
       credits: sha(readFileSync(join(output, 'credits.txt'))),
+      publicLayers,
       revision: sha(manifest),
       pilot,
       grid: city.grid,

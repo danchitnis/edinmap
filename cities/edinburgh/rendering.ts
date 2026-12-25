@@ -1,3 +1,4 @@
+import { streetMesh } from './streetModel.ts';
 import { castleCell, prepareCastle, type Castle } from './castle.ts';
 import { deanCell, prepareDecks, localDecks, type DeanData } from './dean.ts';
 import { tileAt, type Tile, type Building } from './data.ts';
@@ -61,6 +62,7 @@ export function webGeometry(id: number, data: Tile, detail: boolean) {
   // Keep the original wall segments for walking collisions.
   const gardens = squareGardens(data, id);
   const buffers = [geometry(gardens?.tile ?? data, detail, undefined, undefined, webBuilding(id))];
+  if (data.streetModel) buffers.push(streetMesh(data.streetModel));
   if (gardens) buffers.push(gardens.mesh);
   if (id === fountainCell) buffers.push(rossFountain());
   return buffers;

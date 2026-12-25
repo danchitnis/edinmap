@@ -9,8 +9,28 @@ use std::{
     sync::{mpsc, Arc},
 };
 
-pub const SIDE: u32 = 2048;
-pub const SPAN: f32 = 64.;
+pub const SIDE: u32 = 4096;
+pub const SPAN: f32 = 192.;
+const WALK_SHIFT: f32 = 20.;
+
+// Hold the texel grid fixed in world space when the worker recentres it.
+fn paint_centre(pos: Vec2, span: f32) -> Vec2 {
+    let texel = span / SIDE as f32;
+    (pos / texel).round() * texel
+}
+
+// Fit the view plus a pan margin. Bucket the scale so a scroll gesture does
+// not repaint four thousand pixels per side at every intermediate distance.
+pub fn map_span(distance: f32, aspect: f32, tilt: f32) -> f32 {
+    let footprint = 2. * (crate::atlas::FOV * 0.5).tan() * distance;
+    let width = footprint * aspect.max(1.2) * (1.28 + 0.42 * tilt.sin());
+    [
+        96., 128., 160., 208., 256., 320., 400., 512., 640., 800., 1024., 1280.,
+    ]
+    .into_iter()
+    .find(|s| *s >= width)
+    .unwrap_or(1280.)
+}
 #[derive(serde::Deserialize)]
 struct Op(u32, f64, bool, Vec<f64>, Vec<Vec<f64>>);
 
@@ -49,10 +69,14 @@ impl City {
 }
 pub struct Patch {
     pub centre: Vec2,
+    pub width: f32,
     pub pixels: Vec<u8>,
 }
-#[cfg(target_os = "macos")]
 pub fn raster(city: &City, centre: Vec2) -> Result<Patch> {
+    raster_at(city, centre, SPAN)
+}
+#[cfg(target_os = "macos")]
+pub fn raster_at(city: &City, centre: Vec2, span_m: f32) -> Result<Patch> {
     use core_graphics::{
         base::kCGImageAlphaPremultipliedLast,
         color_space::CGColorSpace,
@@ -60,6 +84,7 @@ pub fn raster(city: &City, centre: Vec2) -> Result<Patch> {
         geometry::{CGPoint, CGRect, CGSize},
     };
     let n = SIDE as usize;
+    let centre = paint_centre(centre, span_m);
     let mut ctx = CGContext::create_bitmap_context(
         None,
         n,
@@ -69,8 +94,8 @@ pub fn raster(city: &City, centre: Vec2) -> Result<Patch> {
         &CGColorSpace::create_device_rgb(),
         kCGImageAlphaPremultipliedLast,
     );
-    let start = centre - Vec2::splat(SPAN * 0.5);
-    let scale = f64::from(SIDE) / f64::from(SPAN);
+    let start = centre - Vec2::splat(span_m * 0.5);
+    let scale = n as f64 / f64::from(span_m);
     ctx.translate(0., n as f64);
     ctx.scale(scale, -scale);
     ctx.translate(-f64::from(start.x), -f64::from(start.y));
@@ -78,7 +103,7 @@ pub fn raster(city: &City, centre: Vec2) -> Result<Patch> {
     let span = city.grid.span as f32;
     for (id, chunk) in city.plan.iter().enumerate() {
         let origin = city.grid.origin(id as i32);
-        if (origin - start).max_element() > SPAN || (origin - start).min_element() < -span {
+        if (origin - start).max_element() > span_m || (origin - start).min_element() < -span {
             continue;
         }
         ctx.save();
@@ -96,7 +121,8 @@ pub fn raster(city: &City, centre: Vec2) -> Result<Patch> {
                 }
             }
             if (0..2).any(|j| {
-                min[j] - width > f64::from(start[j] + SPAN) || max[j] + width < f64::from(start[j])
+                min[j] - width > f64::from(start[j] + span_m)
+                    || max[j] + width < f64::from(start[j])
             }) {
                 continue;
             }
@@ -131,11 +157,12 @@ pub fn raster(city: &City, centre: Vec2) -> Result<Patch> {
     }
     Ok(Patch {
         centre,
+        width: span_m,
         pixels: ctx.data().to_vec(),
     })
 }
 #[cfg(not(target_os = "macos"))]
-pub fn raster(_: &City, _: Vec2) -> Result<Patch> {
+pub fn raster_at(_: &City, _: Vec2, _: f32) -> Result<Patch> {
     anyhow::bail!("No street raster adapter")
 }
 
@@ -144,18 +171,21 @@ pub fn available(city: &City) -> bool {
 }
 
 pub struct Worker {
-    request: mpsc::Sender<Vec2>,
+    request: mpsc::Sender<(Vec2, f32)>,
     result: mpsc::Receiver<Result<Patch>>,
     pending: bool,
-    last: Option<Vec2>,
+    last: Option<(Vec2, f32)>,
 }
 impl Worker {
+    pub fn pending(&self) -> bool {
+        self.pending
+    }
     pub fn new(city: Arc<City>) -> Self {
         let (request, recv) = mpsc::channel();
         let (send, result) = mpsc::channel();
         std::thread::spawn(move || {
-            while let Ok(p) = recv.recv() {
-                if send.send(raster(&city, p)).is_err() {
+            while let Ok((p, width)) = recv.recv() {
+                if send.send(raster_at(&city, p, width)).is_err() {
                     break;
                 }
             }
@@ -167,19 +197,25 @@ impl Worker {
             last: None,
         }
     }
-    pub fn update(&mut self, position: Option<Vec2>) -> Result<Option<Patch>> {
+    pub fn update(&mut self, position: Option<(Vec2, f32)>) -> Result<Option<Patch>> {
         let patch = self.result.try_recv().ok();
         if patch.is_some() {
             self.pending = false;
         }
-        if let Some(pos) = position {
+        if let Some((pos, width)) = position {
             if !self.pending
-                && self
-                    .last
-                    .is_none_or(|last| (pos - last).abs().max_element() > 10.)
+                && self.last.is_none_or(|(last, span)| {
+                    span != width
+                        || (pos - last).abs().max_element()
+                            > if width == SPAN {
+                                WALK_SHIFT
+                            } else {
+                                width * 0.08
+                            }
+                })
             {
-                self.request.send(pos)?;
-                self.last = Some(pos);
+                self.request.send((pos, width))?;
+                self.last = Some((pos, width));
                 self.pending = true;
             }
         }
@@ -192,6 +228,25 @@ mod tests {
     use super::*;
     use flate2::{write::GzEncoder, Compression};
     use std::io::Write;
+    #[test]
+    fn overhead_patch_covers_a_wide_view_and_retains_paint_detail() {
+        for d in [65., 120., 165., 250., 500.] {
+            let w = map_span(d, 1.85, 0.32);
+            assert!(w > 1.25 * d && w <= 2.1 * d);
+            if d <= 200. {
+                assert!(0.14 * SIDE as f32 / w > 1.5);
+            }
+        }
+    }
+    #[test]
+    fn walking_paint_stays_registered_across_updates() {
+        let start = Vec2::new(4635.5, 2344.5);
+        let shift = paint_centre(start + Vec2::splat(WALK_SHIFT), SPAN) - paint_centre(start, SPAN);
+        let pixels = shift * (SIDE as f32 / SPAN);
+        assert_eq!(pixels, pixels.round());
+        // The 70 m shader fade finishes inside both atlases.
+        assert!(shift.max_element() + 70. < SPAN * 0.5);
+    }
     #[test]
     fn validate_paths_before_rasterizing() {
         let check = |json: &str| {

@@ -18,7 +18,7 @@ pub(super) struct Cascade {
 pub(super) struct Shadows {
     pub layers: [Cascade; 4],
     pub sampler: w::Sampler,
-    near: w::RenderPipeline,
+    pub(super) near: w::RenderPipeline,
     distant: w::RenderPipeline,
 }
 fn projection(i: usize, centre: Vec3, sun: Vec3) -> Mat4 {
@@ -57,13 +57,13 @@ impl Shadows {
             mag_filter: w::FilterMode::Linear,
             ..Default::default()
         });
-        let attrs = w::vertex_attr_array![0=>Float32x3,1=>Uint32];
+        let attrs = w::vertex_attr_array![0=>Float32x3,1=>Uint32,2=>Float32x2];
         let make = |far: bool| {
             let buffers = [
                 w::VertexBufferLayout {
                     array_stride: if far { 16 } else { 24 },
                     step_mode: w::VertexStepMode::Vertex,
-                    attributes: &attrs,
+                    attributes: &attrs[..if far { 2 } else { 3 }],
                 },
                 instances::layout(),
             ];
@@ -268,6 +268,7 @@ impl Renderer {
                     continue;
                 }
                 pass.set_vertex_buffer(0, mesh.vertices.slice(..));
+                pass.set_bind_group(1, &mesh.shadow_mask, &[]);
                 pass.set_vertex_buffer(1, self.models.identity.slice(..));
                 pass.draw(0..mesh.count, 0..1);
                 if let Some((index, count)) = &mesh.indices {

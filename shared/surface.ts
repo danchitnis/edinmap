@@ -39,7 +39,8 @@ export function spatialIndex(
     insert({ tree: [x, z, r] }, r, [x, z]);
   }
   for (const point of fixtures) circle(...point);
-  for (const [x, z, , h] of tile.t) circle(x, z, Math.min(5.3, h * 0.021) + 3);
+  for (const [x, z, , h, , , , , , aspect] of tile.t)
+    if (aspect !== 0) circle(x, z, Math.min(5.3, h * 0.021) + 3);
   for (const [, , , , , name, rings] of tile.b) {
     const circles = landmarks.get(name);
     if (circles) for (const point of circles) circle(...point);
