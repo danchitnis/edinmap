@@ -5,7 +5,7 @@ test('Lochiel Avenue at street level and at true terrain scale', async ({ page }
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (e) => {
-    if (e.text().includes('Shader Error')) errors.push(e.text());
+    if (e.text().includes('WebGPU ')) errors.push(e.text());
   });
   await page.goto('/#pilot=327150.5,667434,132,0.06,90');
   await page.locator('#layers').click();

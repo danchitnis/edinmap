@@ -6,22 +6,13 @@ import { visibility } from './visibility.ts';
 const clamp = (zoom: number) => Math.min(50, Math.max(0.5, Math.round(zoom * 10) / 10));
 const label = (zoom: number) => zoom + '×';
 
-// The live view and capture share the same WebGL canvas. Copy it synchronously
-// after the render, before the browser discards the drawing buffer.
-function photograph(canvas: HTMLCanvasElement, done: (image: Blob | null) => void) {
+function photograph(frame: ImageData, done: (image: Blob | null) => void) {
   const output = document.createElement('canvas');
-  const w = (output.width = canvas.width),
-    h = (output.height = canvas.height);
+  const w = (output.width = frame.width),
+    h = (output.height = frame.height);
   const ctx = output.getContext('2d');
   if (!ctx) return done(null);
-  const sky = ctx.createLinearGradient(0, 0, 0, h);
-  sky.addColorStop(0, '#80b8dc');
-  sky.addColorStop(0.38, '#c6dbe6');
-  sky.addColorStop(0.58, '#c0cfd6');
-  sky.addColorStop(1, '#a7b0aa');
-  ctx.fillStyle = sky;
-  ctx.fillRect(0, 0, w, h);
-  ctx.drawImage(canvas, 0, 0);
+  ctx.putImageData(frame, 0, 0);
   const size = Math.max(12, Math.round(Math.min(w, h) / 82));
   ctx.font = size + 'px sans-serif';
   ctx.textAlign = 'right';
@@ -154,11 +145,11 @@ export function phoneCamera(
     }
     return loaded || !timeout;
   }
-  function capture() {
+  function capture(pixels: Promise<ImageData>) {
     clearTimeout(timeout);
     requested = false;
     const id = session;
-    photograph(canvas, (blob) => {
+    function complete(blob: Blob | null) {
       if (id !== session) return;
       shutter.disabled = false;
       if (!blob) {
@@ -179,7 +170,12 @@ export function phoneCamera(
       last.disabled = false;
       status.hidden = true;
       review(true);
-    });
+    }
+    void pixels
+      .then((frame) => {
+        if (session === id) photograph(frame, complete);
+      })
+      .catch(() => complete(null));
   }
   function heading(yaw: number) {
     const deg = ((Math.round((-yaw * 180) / Math.PI) % 360) + 360) % 360;

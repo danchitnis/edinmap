@@ -115,8 +115,6 @@ export function streets(refresh: () => void) {
   if (!context) throw new Error('Street rendering unavailable');
   const ctx = context;
   const texture = new CanvasTexture(canvas);
-  texture.flipY = false;
-  texture.anisotropy = 4;
   const text = document.createElement('div');
   text.id = 'street-names';
   const root = document.querySelector('main')!;

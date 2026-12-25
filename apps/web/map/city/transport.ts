@@ -4,7 +4,7 @@ import { origin, span } from '#city/data.ts';
 import { crossings } from '#city/forth.ts';
 import { bridgeModel } from '#city/bridges.ts';
 import { Batch } from '../../../../shared/geometry.ts';
-import { mesh } from './material.ts';
+import { mesh } from './geometry.ts';
 import { indexTracks, track } from '#city/track.ts';
 import { visibility, type walkingView } from './visibility.ts';
 

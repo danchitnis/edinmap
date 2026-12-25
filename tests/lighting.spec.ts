@@ -20,7 +20,7 @@ test('Edinburgh clock, lighting, saved sliders and live frame costs', async ({ p
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => {
-    if (/Shader Error|VALIDATE_STATUS|WebGL: INVALID|GL_INVALID/.test(m.text()))
+    if (/WebGPU initialization failed|WebGPU device lost|GPUValidationError/.test(m.text()))
       errors.push(m.text().slice(0, 2000));
   });
   const asset = page.waitForResponse('**/lamps.bin');
@@ -107,14 +107,11 @@ test('No timer queries and touch-sized clock controls', async ({ browser }, info
     timezoneId: 'America/Los_Angeles',
   });
   await page.addInitScript(() => {
-    const get = Object.getOwnPropertyDescriptor(WebGL2RenderingContext.prototype, 'getExtension')!
-      .value as (this: WebGL2RenderingContext, key: string) => unknown;
-    Object.defineProperty(WebGL2RenderingContext.prototype, 'getExtension', {
-      value: function (this: WebGL2RenderingContext, key: string): unknown {
-        if (key === 'EXT_disjoint_timer_query_webgl2') return null;
-        return get.call(this, key) as unknown;
-      },
-    });
+    const has = Object.getOwnPropertyDescriptor(GPUSupportedFeatures.prototype, 'has')!
+      .value as typeof GPUSupportedFeatures.prototype.has;
+    GPUSupportedFeatures.prototype.has = function (feature) {
+      return feature !== 'timestamp-query' && has.call(this, feature);
+    };
   });
   await page.goto('/');
   await expect(page.locator('#status')).toBeHidden();
@@ -194,7 +191,7 @@ test('Castle gate keeps its normal wash except on the documented blue evening', 
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => {
-    if (/Shader Error|VALIDATE_STATUS|GL_INVALID/.test(m.text()))
+    if (/WebGPU initialization failed|WebGPU device lost|GPUValidationError/.test(m.text()))
       errors.push(m.text().slice(0, 1000));
   });
   // Fixed flight camera on the Esplanade, looking west at the actual gate.

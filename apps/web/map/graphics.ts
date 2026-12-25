@@ -2,7 +2,7 @@ import { CityClock, civil, fromCivil } from '../../../shared/daylight.ts';
 
 export const clock = new CityClock();
 export const detailRadius = { value: 310 };
-const profiles = {
+export const profiles = {
   Performance: [70, 190, 1, 1, 1, 1, 1, 1, 0],
   Ultra: [100, 310, 2, 2, 2, 2, 2, 2, 2],
   Cinematic: [100, 500, 3, 3, 3, 3, 3, 3, 3],
@@ -29,64 +29,28 @@ const sliders: Record<Stage, number> = {
 };
 
 class Meter {
-  private ext: { TIME_ELAPSED_EXT: number; GPU_DISJOINT_EXT: number } | null;
   private samples = new Map<Stage, number>();
-  private pending: { name: Stage; query: WebGLQuery | null }[] = [];
-  private gl: WebGL2RenderingContext;
   lastShadow = 0;
-  constructor(gl: WebGL2RenderingContext) {
-    this.gl = gl;
-    this.ext = gl.getExtension('EXT_disjoint_timer_query_webgl2') as typeof this.ext;
-  }
+  generation = 0;
   sample(name: Stage, time: number) {
     if (!Number.isFinite(time) || time < 0 || time >= 1000) return;
     const old = this.samples.get(name) ?? time;
     this.samples.set(name, old + 0.09 * (time - old));
     if (name === 'GPU shadows' && time > 0) this.lastShadow = time;
   }
-  timed(name: Stage, render: (() => void) | null) {
-    const ext = this.ext,
-      gl = this.gl;
-    if (!ext || this.pending.length >= 12) {
-      render?.();
-      return;
-    }
-    const query = render ? gl.createQuery() : null;
-    if (!render || query) this.pending.push({ name, query });
-    if (query) gl.beginQuery(ext.TIME_ELAPSED_EXT, query);
-    try {
-      render?.();
-    } finally {
-      if (query) gl.endQuery(ext.TIME_ELAPSED_EXT);
-    }
-  }
   reset() {
-    for (const item of this.pending) if (item.query) this.gl.deleteQuery(item.query);
-    this.pending = [];
+    this.generation++;
     this.samples.clear();
     this.lastShadow = 0;
-  }
-  poll() {
-    const gl = this.gl;
-    if (this.ext && gl.getParameter(this.ext.GPU_DISJOINT_EXT)) {
-      this.reset();
-      return;
-    }
-    while (this.pending.length) {
-      const { name, query } = this.pending[0]!;
-      if (query && !gl.getQueryParameter(query, gl.QUERY_RESULT_AVAILABLE)) break;
-      this.pending.shift();
-      this.sample(name, query ? Number(gl.getQueryParameter(query, gl.QUERY_RESULT)) / 1e6 : 0);
-      if (query) gl.deleteQuery(query);
-    }
   }
   rows() {
     return [...this.samples.entries()].sort((a, b) => b[1] - a[1]);
   }
 }
 
-export function graphics(gl: WebGL2RenderingContext, refresh: () => void) {
-  const meter = new Meter(gl);
+export type Timing = (scene: number, shadow: number) => void;
+export function graphics(refresh: () => void) {
+  const meter = new Meter();
   const main = document.querySelector('main')!;
   const root = document.createElement('div');
   root.id = 'render-ui';
@@ -371,7 +335,6 @@ export function graphics(gl: WebGL2RenderingContext, refresh: () => void) {
       meter.reset();
       frames = elapsed = average = 0;
     } else {
-      if (!stats.hidden) meter.poll();
       average = average ? 0.91 * average + 0.09 * delta : delta;
       elapsed += delta;
       frames++;
@@ -407,15 +370,17 @@ export function graphics(gl: WebGL2RenderingContext, refresh: () => void) {
     }
     return active;
   }
-  function draw(start: number, shadow: (() => void) | null, scene: () => void) {
-    const now = performance.now();
-    if (stats.hidden || main.inert) {
-      shadow?.();
-      scene();
-    } else {
+  function draw(start: number, render: (timing?: Timing) => void) {
+    if (stats.hidden || main.inert) render();
+    else {
+      const now = performance.now();
+      const generation = meter.generation;
       meter.sample('CPU update', now - start);
-      meter.timed('GPU shadows', shadow);
-      meter.timed('GPU scene', scene);
+      render((scene, shadow) => {
+        if (generation !== meter.generation) return;
+        meter.sample('GPU scene', scene);
+        meter.sample('GPU shadows', shadow);
+      });
       meter.sample('CPU draw', performance.now() - now);
     }
     if (!main.inert && (clock.rate > 1 || !stats.hidden)) refresh();

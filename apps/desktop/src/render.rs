@@ -316,7 +316,18 @@ impl Renderer {
                 None,
             )
             .await?;
-        let shader = device.create_shader_module(w::include_wgsl!("scene.wgsl"));
+        // Both targets pair the same city materials with their own resource layout.
+        let shader = device.create_shader_module(w::ShaderModuleDescriptor {
+            label: Some("City"),
+            source: w::ShaderSource::Wgsl(
+                concat!(
+                    include_str!("scene.wgsl"),
+                    "\n",
+                    include_str!("../../../shared/shaders/city.wgsl")
+                )
+                .into(),
+            ),
+        });
         let timings = timings::Timings::new(&device, &queue);
         let bounce = device.create_shader_module(w::include_wgsl!("bounce.wgsl"));
         let fullscreen = |entry| {

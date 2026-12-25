@@ -1,10 +1,10 @@
 import './graphics.css';
 import { publicLayers } from './publicLayers.ts';
 import { graphics, clock } from './graphics.ts';
-import { cityLight } from './light.ts';
+import { startGPU } from './gpu/start.ts';
 import { angle, decodeView, encodeView, type View } from '../../../shared/view-link.ts';
 import { city as region } from '#city/index.ts';
-import { MathUtils, PerspectiveCamera, Scene, Vector3, WebGLRenderer } from 'three';
+import { MathUtils, PerspectiveCamera, Scene, Vector3 } from 'three';
 import { MapControls } from 'three/addons/controls/MapControls.js';
 import { openingView, terrainView } from '#city/view.ts';
 import ui from '../../../shared/interface.json' with { type: 'json' };
@@ -21,7 +21,7 @@ import { bridgeFloor } from '#city/dean.ts';
 import { transport } from './city/transport.ts';
 import { crossingAt, roadFloor } from '#city/forth.ts';
 import { cityLayer } from './city/layer.ts';
-import { walkingView, phoneView } from './city/visibility.ts';
+import { walkingView } from './city/visibility.ts';
 import { walker } from '../../../modes/walking/walk.ts';
 import { walking, exaggeration, pivot, slopes, natural, satellite, photoMix } from './terrain.ts';
 
@@ -90,15 +90,13 @@ export function start() {
   const progress = element('#status');
   const retry = element('#retry');
   const spacing = element('#spacing');
-  const context = canvas.getContext('webgl2', { antialias: true, alpha: true });
-  if (!context) {
-    message.textContent =
-      'This map needs WebGL 2. Enable hardware acceleration or try another browser.';
-    spinner.hidden = true;
-    spacing.textContent = 'WebGL unavailable';
-    return;
+  const gpu = startGPU(canvas, refresh);
+  function size(w: number, h: number, ratio: number) {
+    const width = Math.max(1, Math.round(w * ratio)),
+      height = Math.max(1, Math.round(h * ratio));
+    if (canvas.width !== width) canvas.width = width;
+    if (canvas.height !== height) canvas.height = height;
   }
-  const renderer = new WebGLRenderer({ canvas, context, alpha: true, antialias: true });
   const camera = new PerspectiveCamera(32, 1, 2, 160000);
   const scene = new Scene();
   const controls = new MapControls(camera, canvas);
@@ -297,9 +295,7 @@ export function start() {
     requestAnimationFrame(draw);
   }
 
-  void addWater(scene, refresh, exaggeration, pivot, walking).catch((error: unknown) =>
-    console.warn(error),
-  );
+  void addWater(scene, refresh).catch((error: unknown) => console.warn(error));
   const network = transport(scene, refresh);
   function focusGround(x: number, z: number) {
     for (const id of city.grades.cells.keys()) {
@@ -329,16 +325,12 @@ export function start() {
       cancelTap();
       showPanel(false);
       buildings.setAttribute('aria-pressed', 'true');
-      renderer.setClearColor(0xbfcfd7, 0);
     },
     restore() {
       buildings.setAttribute('aria-pressed', String(layer === 'dsm'));
-      renderer.setClearColor(0, 0);
-      renderer.setPixelRatio(Math.min(pixelRatio(), 2));
     },
   });
-  const lighting = cityLight(scene, renderer, refresh);
-  const hud = graphics(context, refresh);
+  const hud = graphics(refresh);
   popover('clock-toggle', element('#clock-panel'), hud.displayTime);
   popover('render-toggle', element('#render-settings'), hud.sync);
   let lastMotion = 0;
@@ -349,9 +341,10 @@ export function start() {
     const start = performance.now();
     scheduled = false;
     // During review the JPEG replaces the live frame entirely.
-    if (walk.phone.frozen()) return;
+    const renderer = gpu.current;
+    if (!renderer || walk.phone.frozen()) return;
     const phone = walk.phone.active();
-    phoneView.value = phone;
+
     // Apply look/slider changes before deciding which distant cells are visible.
     if (walking.value && walk.ready()) walk.frame(true);
     const target = controls.target;
@@ -369,8 +362,7 @@ export function start() {
     const levels = hud.begin(now, phone, now - lastMotion > 350);
 
     const ratio = (Math.min(pixelRatio(), 2) * levels[0]!) / 100;
-    if (!phone && renderer.getPixelRatio() !== ratio) renderer.setPixelRatio(ratio);
-
+    size(canvas.clientWidth, canvas.clientHeight, phone ? Math.min(pixelRatio(), 2) : ratio);
     const lens = phone ? walkingView(camera) : undefined;
     network(target.x, target.z, inWalk ? 1 : controls.getDistance(), enabled, inWalk, lens);
     const cityReady = city.update(
@@ -429,25 +421,38 @@ export function start() {
     library?.draw(camera, controls.target, stream.ground, inWalk);
     if (!inWalk)
       streetsLayer?.update(camera, controls.target, moving, stream.ground, library?.hits);
-    // The viewfinder owns the only WebGL viewport. For the shutter render
-    // that same projection once at photo resolution, with no UI or border.
     const capture = phone && walk.phone.captureReady(city.settled() && !loadingTerrain);
-    if (capture) {
-      const w = canvas.clientWidth,
-        h = canvas.clientHeight;
-      const ratio = 2400 / Math.max(w, h);
-      renderer.setDrawingBufferSize(Math.round(w * ratio), Math.round(h * ratio), 1);
+    if (capture)
+      size(
+        canvas.clientWidth,
+        canvas.clientHeight,
+        2400 / Math.max(canvas.clientWidth, canvas.clientHeight),
+      );
+    const shutter = walk.phone.shutterTime();
+    try {
+      hud.draw(start, (timing) =>
+        renderer.draw(
+          scene,
+          camera,
+          inWalk ? camera.position : target,
+          shutter ?? clock.instant(),
+          levels,
+          inWalk || natural.value,
+          shutter !== undefined,
+          timing,
+        ),
+      );
+      gpu.presented();
+    } catch (error) {
+      gpu.failed(error);
+      return;
     }
-    const updateShadow = lighting.update(
-      camera,
-      inWalk ? camera.position : target,
-      walk.phone.shutterTime() ?? clock.instant(),
-      inWalk || natural.value,
-      levels,
-      walk.phone.shutterTime() !== undefined,
-    );
-    hud.draw(start, updateShadow ? lighting.shadows : null, () => renderer.render(scene, camera));
-    if (capture) walk.phone.capture();
+    if (capture) {
+      walk.phone.capture(renderer.capture());
+      // The readback has its own copy. Release the large multisampled targets
+      // immediately, even if the user stays in review for a long time.
+      renderer.releaseFrame();
+    }
   }
   function move() {
     moving = true;
@@ -503,10 +508,9 @@ export function start() {
     refresh();
   }
   function resize() {
-    renderer.setPixelRatio(Math.min(pixelRatio(), 2));
     const w = canvas.clientWidth,
       h = canvas.clientHeight;
-    renderer.setSize(w, h, false);
+
     camera.setViewOffset(w, h, 0, walk.phone.active() ? 0 : viewOffset(), w, h);
     camera.updateProjectionMatrix();
     if (atHome) home();

@@ -61,20 +61,6 @@ export const regent = crossing(
   5.65,
 );
 
-// Clip only the reconstructed view, only while the replacement cell is resident.
-// Keep the DTM intact for slope, picking and the terrain-only view.
-export const tunnelMask = [...crossings, regent]
-  .map((c) => {
-    const { x, z, cos, sin, span, length } = c;
-    return `
- if(texelFetch(cityMask,ivec2(25,${c === regent ? 9 : 10}),0).r>.5){
-   vec2 delta=worldXZ-vec2(${x.toFixed(2)},${z.toFixed(2)});
-   vec2 axis=vec2(${cos},${sin});
-   if(abs(dot(delta,axis))<${length.toFixed(2)} && abs(dot(delta,vec2(-axis.y,axis.x)))<${span.toFixed(2)})discard;
- }`;
-  })
-  .join('');
-
 // The terrace runs over the shops. Two short sections pass through buildings.
 // The exposed surface samples cluster near 87 m, above Victoria Street.
 export const terrace = [

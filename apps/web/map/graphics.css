@@ -179,3 +179,22 @@ main #status.partial:not([hidden]):has(#retry:not([hidden])) {
     top: 226px;
   }
 }
+
+#gpu-requirements {
+  max-width: min(26rem, 90vw);
+  padding: 1.6rem;
+  border: 1px solid #ffffff29;
+  border-radius: 1rem;
+  background: #152936;
+  color: #fff;
+  line-height: 1.55;
+}
+#gpu-requirements::backdrop {
+  background: #08151bef;
+}
+#gpu-requirements button {
+  padding: 0.7rem 1.5rem;
+  color: #10232d;
+  background: #a2efd0;
+  border-radius: 0.55rem;
+}

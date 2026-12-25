@@ -28,7 +28,8 @@ test('City overview keeps roofs and tree cover beyond the detailed tiles', async
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   page.on('console', (message) => {
-    if (/Shader Error|GL_INVALID|WebGL: INVALID/.test(message.text())) errors.push(message.text());
+    if (/WebGPU initialization failed|WebGPU device lost|GPUValidationError/.test(message.text()))
+      errors.push(message.text());
   });
   const view = {
     ...decodeView(city, fixtures.map)!,

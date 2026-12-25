@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { test, type TestContext } from 'node:test';
-import { checkAssets, exportSite } from '../tools/web-deploy.ts';
+import { checkAssets, exportSite, checkRenderer } from '../tools/web-deploy.ts';
 
 function fixture(t: TestContext) {
   const root = mkdtempSync('.web-test-');
@@ -90,4 +90,16 @@ await test('a web export leaves sibling city packs and releases intact on succes
   assert.throws(() => exportSite(root, destination, manifest), /Unexpected web asset/);
   assert.equal(readFileSync(join(destination, 'index.html'), 'utf8'), 'first');
   for (const name of others) assert.equal(readFileSync(join(build, name), 'utf8'), 'retain');
+});
+
+await test('all production chunks must be free of legacy renderers and include shared WGSL', (t) => {
+  const { root, write } = fixture(t);
+  write('_astro/map.12345678.js', '');
+  assert.throws(() => checkRenderer(root), /Missing shared/);
+  write('_astro/map.12345678.js', 'fn facade( fn brdf(');
+  checkRenderer(root);
+  for (const signature of ['WebGLRenderer', 'gl_Position', 'getContext("webgl2")']) {
+    write('_astro/lazy.12345678.js', signature);
+    assert.throws(() => checkRenderer(root), /Legacy renderer in lazy/);
+  }
 });

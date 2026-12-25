@@ -66,7 +66,6 @@ export function createPhotos(refresh: () => void) {
         return;
       }
       const texture = new CanvasTexture(canvas);
-      texture.flipY = false;
       photo.value = texture;
     }
     const { pixels, block } = data;

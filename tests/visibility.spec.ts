@@ -10,7 +10,7 @@ test('Walking visibility follows the view from Arthur’s Seat', async ({ page }
   });
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (e) => {
-    if (e.text().includes('Shader Error')) errors.push(e.text());
+    if (e.text().includes('WebGPU ')) errors.push(e.text());
   });
   await page.goto('/#pilot=327529,672946,250,1.3,180');
   await expect(page.locator('#status')).toBeHidden();

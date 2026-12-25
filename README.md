@@ -87,6 +87,8 @@ Press the shutter or **Space**, then choose **Download** for a JPEG or **Retake*
 <details>
 <summary>For developers</summary>
 
+The browser build requires WebGPU on HTTPS or localhost. If the graphics device is unavailable, **Retry** keeps the current link and view. The web and desktop renderers share [city shaders](shared/shaders/city.wgsl). See the [WebGPU implementation and replay guide](docs/webgpu.md).
+
 The web client is in `apps/web`, the Rust client in `apps/desktop` and city-neutral grid, cache, tile decoding, surface queries, geometry and manifest code in `shared`. [Shared controls](shared/interface.json) define the tool order, labels, dimensions, map label thresholds, search behaviour and flight settings. [Shared icon paths](shared/icons.json) use a 24-unit grid. Astro emits SVG and Rust draws the same paths with egui. Edit those files first when changing both interfaces. Use `npm run ci:offline -- browser tests/interface.spec.ts` to check the opening, search and flight.
 
 The [opening camera](cities/edinburgh/opening.json) uses local metres and radians clockwise from north. The web imports it directly. New packs embed it in the atlas and the native viewer uses it for older Edinburgh atlases that lack a bearing. [Popsa’s 2025 traveller photos](https://popsa.com/perspectives/most-photographed-spots-in-scotland/) ranked Edinburgh Castle first in Scotland. The elevated composition takes its direction from the Vennel Steps to show the castle and the city beyond.

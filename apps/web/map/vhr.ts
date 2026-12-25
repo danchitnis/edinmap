@@ -52,26 +52,7 @@ export function mosaicUrl({ u, v, pixels }: View) {
 const mosaic = { value: null as Texture<ImageBitmap> | null };
 const mosaicArea = { value: new Vector4(0, 0, 1, 0) };
 export const mosaicUniforms = { mosaic, mosaicArea };
-export const mosaicShader = `
-uniform sampler2D mosaic;
-uniform vec4 mosaicArea;
-vec4 detailAt(vec2 p) {
-  if(mosaicArea.w <= 0.) return vec4(0.);
-  vec2 m=vec2(${offset.join(',')}) + p.x*(vec2(${dx.join(',')}) + p.x*vec2(${xx.join(',')}) + p.y*vec2(${xz.join(',')})) +
-         p.y*(vec2(${dz.join(',')}) + p.y*vec2(${zz.join(',')}));
-  vec2 uv=(m-mosaicArea.xy)/mosaicArea.z+.5;
-  vec2 edge=min(uv,1.-uv);
-  float weight=mosaicArea.w*smoothstep(0.,.075,min(edge.x,edge.y));
-  vec3 rgb=texture2D(mosaic,uv).rgb;
-  // Reject black margins / no-data and leave uncertain pixels to the local model.
-  return vec4(rgb,weight*smoothstep(.015,.075,max(rgb.r,max(rgb.g,rgb.b))));
-}
-float greenery(vec3 c) {
-  float excess=(2.*c.g-c.r-c.b)/max(.25,c.r+2.*c.g+c.b);
-  return smoothstep(.035,.13,excess)*smoothstep(.08,.22,c.g);
-}
-`;
-
+export const mosaicTransform = [...offset, ...dx, ...dz, ...xx, ...xz, ...zz];
 export function createMosaic(refresh: () => void) {
   const credit = document.querySelector<HTMLElement>('#vhr-credit')!;
   const notice = document.querySelector<HTMLElement>('#vhr-notice')!;
@@ -104,7 +85,6 @@ export function createMosaic(refresh: () => void) {
         throw Error('Unexpected WMS image size');
       }
       const next = new Texture(image);
-      next.flipY = false;
       next.needsUpdate = true;
       mosaic.value?.dispose();
       mosaic.value?.image.close();

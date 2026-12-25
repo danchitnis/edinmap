@@ -274,7 +274,7 @@ test('Satellite requests a 2 m map on zoom, falls back on outage and retries', a
   const requests: URL[] = [];
   const errors: string[] = [];
   page.on('console', (m) => {
-    if (m.text().includes('Shader Error')) errors.push(m.text());
+    if (m.text().includes('WebGPU ')) errors.push(m.text());
   });
   page.on('request', (r) => {
     if (r.url().includes('WMSServer')) requests.push(new URL(r.url()));

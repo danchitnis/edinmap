@@ -74,6 +74,28 @@ const roads = vectorTile(),
   centre = vectorTile(true);
 const offline = process.env.EDINMAP_OFFLINE === '1';
 async function prepare(page: Page) {
+  await page.addInitScript(() => {
+    const canvases: object[] = [HTMLCanvasElement.prototype];
+    if (typeof OffscreenCanvas !== 'undefined') canvases.push(OffscreenCanvas.prototype);
+    for (const canvas of canvases) {
+      const original = Object.getOwnPropertyDescriptor(canvas, 'getContext')!
+        .value as typeof HTMLCanvasElement.prototype.getContext;
+      Object.defineProperty(canvas, 'getContext', {
+        value: new Proxy(original, {
+          apply(target, self, args) {
+            if (/^(experimental-)?webgl2?$/i.test(String(args[0]))) {
+              console.error('Forbidden graphics context ' + String(args[0]));
+              return null;
+            }
+            return Reflect.apply(target, self, args) as unknown;
+          },
+        }),
+      });
+    }
+  });
+  page.on('console', (message) => {
+    if (message.text().startsWith('Forbidden graphics context')) throw Error(message.text());
+  });
   if (!offline) return page;
   await page.context().route(/^https?:\/\//, async (route) => {
     const req = route.request();

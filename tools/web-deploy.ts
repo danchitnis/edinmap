@@ -109,6 +109,24 @@ export function exportSite(source: string, destination: string, manifest = webMa
     if (!existsSync(previous)) rmSync(stage, { recursive: true, force: true });
   }
 }
+// Inspect the new output only. Older static releases must remain restorable.
+export function checkRenderer(root: string) {
+  const chunks = join(root, '_astro');
+  let shared = false;
+  for (const name of readdirSync(chunks)) {
+    if (!name.endsWith('.js')) continue;
+    const code = readFileSync(join(chunks, name), 'utf8');
+    if (
+      /WebGLRenderer|ShaderMaterial|gl_Position|gl_FragColor|gl_FragDepth|#version 300 es|EXT_disjoint_timer_query|['"`]webgl2?['"`]/.test(
+        code,
+      )
+    )
+      throw Error('Legacy renderer in ' + name);
+    if (code.includes('fn facade(') && code.includes('fn brdf(')) shared = true;
+  }
+  if (!shared) throw Error('Missing shared city WGSL');
+}
+
 export function checkWorker(overview: Buffer) {
   const worker = '.cloudflare/output/v1/workers/default';
   // This app is prerendered. A server bundle needs a separate review before shipping.
@@ -120,6 +138,7 @@ export function checkWorker(overview: Buffer) {
     throw Error('Unexpected Cloudflare Worker output');
   writeFileSync(join(worker, 'assets', 'city-overview.webp'), overview, { flag: 'wx' });
   const { total, bytes } = checkAssets(join(worker, 'assets'), true);
+  checkRenderer(join(worker, 'assets'));
   exportSite(join(worker, 'assets'), webBuild);
   console.log('Checked web assets:', total, 'files,', bytes, 'bytes in', webBuild);
 }

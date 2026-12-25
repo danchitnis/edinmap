@@ -20,7 +20,7 @@ for (const [place, location] of [
     const errors: string[] = [];
     page.on('pageerror', (e) => errors.push(e.message));
     page.on('console', (m) => {
-      if (m.text().includes('Shader Error')) errors.push(m.text());
+      if (m.text().includes('WebGPU ')) errors.push(m.text());
     });
     await page.goto('/#pilot=' + location);
     await page.locator('#about').click();

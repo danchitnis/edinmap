@@ -1,0 +1,524 @@
+import {
+  Mesh,
+  Matrix4,
+  OrthographicCamera,
+  Vector3,
+  Frustum,
+  type Scene,
+  type PerspectiveCamera,
+  type BufferGeometry,
+  type InterleavedBufferAttribute,
+} from 'three';
+import { skyAt } from '../../../../shared/daylight.ts';
+import shared from '../../../../shared/shaders/city.wgsl?raw';
+import web from './map.wgsl?raw';
+import terrain from './ground.wgsl?raw';
+import { lampIndex, nearestLights } from '../lamps.ts';
+import { visibility } from '../city/visibility.ts';
+import { tileAt } from '#city/data.ts';
+import { TerrainPatch } from '../terrain.ts';
+import { sea } from '../water.ts';
+import { markLight, lampSide } from './lightGrid.ts';
+import { installations, cones, siteGrid } from '../floodlights.ts';
+import { maps, resources, uploadBuffer } from './resources.ts';
+import { sceneBuffer, mapState, openings } from './scene.ts';
+import type { Timing } from '../graphics.ts';
+import { readFrame } from './capture.ts';
+import { timestamps } from './timing.ts';
+
+type Draw = {
+  buffers: GPUBuffer[];
+  index?: GPUBuffer;
+  format: GPUIndexFormat;
+  count: number;
+  pipeline: GPURenderPipeline;
+  cell: number;
+  dispose: () => void;
+};
+
+export async function renderer(
+  canvas: HTMLCanvasElement,
+  refresh: () => void,
+  lost: (message: string) => void,
+) {
+  const adapter = await navigator.gpu?.requestAdapter();
+  if (!adapter) throw Error('No WebGPU adapter available');
+  // Timestamp queries are optional. A rejected feature request may consume
+  // the adapter, so retry once on a fresh one with no extra requirements.
+  let device: GPUDevice;
+  if (adapter.features.has('timestamp-query')) {
+    try {
+      device = await adapter.requestDevice({ requiredFeatures: ['timestamp-query'] });
+    } catch (error) {
+      const basic = await navigator.gpu.requestAdapter();
+      if (!basic) throw error;
+      device = await basic.requestDevice();
+    }
+  } else device = await adapter.requestDevice();
+  try {
+    const ctx = canvas.getContext('webgpu');
+    if (!ctx) throw Error('No WebGPU canvas');
+    device.pushErrorScope('validation');
+    const result = await setup(device, ctx, canvas, refresh);
+    const error = await device.popErrorScope();
+    if (error) throw Error(error.message);
+    let disposed = false;
+    device.onuncapturederror = (e) => {
+      if (!disposed) lost(e.error.message);
+    };
+    void device.lost.then((info) => {
+      if (!disposed) lost(info.message);
+    });
+    return {
+      ...result,
+      adapter: adapter.info?.description || adapter.info?.architecture || 'WebGPU',
+      dispose() {
+        disposed = true;
+        result.dispose();
+        ctx.unconfigure();
+        device.destroy();
+      },
+    };
+  } catch (error) {
+    device.destroy();
+    throw error;
+  }
+}
+async function setup(
+  device: GPUDevice,
+  ctx: GPUCanvasContext,
+  canvas: HTMLCanvasElement,
+  refresh: () => void,
+) {
+  const format = navigator.gpu.getPreferredCanvasFormat();
+  ctx.configure({
+    device,
+    format,
+    alphaMode: 'premultiplied',
+    usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC,
+  });
+  const code = ['const OPENINGS = ' + openings.length + 'u;', web, terrain, shared].join('\n');
+  const module = device.createShaderModule({ code });
+  const errors = (await module.getCompilationInfo()).messages.filter((x) => x.type === 'error');
+  if (errors.length) throw Error(errors.map((x) => x.lineNum + ' ' + x.message).join('\n'));
+  const data = sceneBuffer();
+  const uniform = device.createBuffer({
+    size: data.byteLength,
+    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+  });
+  const sites = uploadBuffer(device, installations, GPUBufferUsage.STORAGE),
+    beams = uploadBuffer(device, cones, GPUBufferUsage.STORAGE);
+  const lampGrid = new Uint32Array(lampSide * lampSide);
+  const lampBins = uploadBuffer(device, lampGrid, GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST);
+  const siteBins = uploadBuffer(device, siteGrid, GPUBufferUsage.STORAGE);
+  const timer = timestamps(device);
+  const pending = new Set<Promise<void>>();
+  const vertex = GPUShaderStage.VERTEX,
+    fragment = GPUShaderStage.FRAGMENT,
+    both = vertex | fragment;
+  const patchLayout = device.createBindGroupLayout({
+    entries: [
+      { binding: 0, visibility: both, buffer: {} },
+      { binding: 1, visibility: vertex, texture: { sampleType: 'unfilterable-float' } },
+      { binding: 2, visibility: vertex, texture: { sampleType: 'unfilterable-float' } },
+    ],
+  });
+  const images = resources(device, patchLayout);
+  const layout = device.createBindGroupLayout({
+    entries: [
+      { binding: 0, visibility: both, buffer: {} },
+      { binding: 1, visibility: fragment, texture: { sampleType: 'depth' } },
+      { binding: 2, visibility: fragment, sampler: { type: 'comparison' } },
+      { binding: 5, visibility: both, sampler: {} },
+      ...maps().map((_, i) => ({ binding: i < 2 ? i + 3 : i + 4, visibility: both, texture: {} })),
+      { binding: 14, visibility: fragment, buffer: { type: 'read-only-storage' } },
+      { binding: 15, visibility: fragment, buffer: { type: 'read-only-storage' } },
+      { binding: 16, visibility: fragment, buffer: { type: 'read-only-storage' } },
+      { binding: 17, visibility: fragment, buffer: { type: 'read-only-storage' } },
+    ],
+  });
+  const main = device.createPipelineLayout({ bindGroupLayouts: [layout] });
+  const ground = device.createPipelineLayout({ bindGroupLayouts: [layout, patchLayout] });
+  const position: GPUVertexBufferLayout = {
+    arrayStride: 12,
+    attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x3' }],
+  };
+  const near: GPUVertexBufferLayout[] = [
+    position,
+    {
+      arrayStride: 20,
+      attributes: [
+        { shaderLocation: 1, offset: 0, format: 'float32x3' },
+        { shaderLocation: 2, offset: 12, format: 'float32x2' },
+      ],
+    },
+  ];
+  const packed: GPUVertexBufferLayout = {
+    arrayStride: 8,
+    attributes: [{ shaderLocation: 0, offset: 0, format: 'sint16x4' }],
+  };
+  function pipeline(entryPoint: string, fragment: string, buffers: GPUVertexBufferLayout[]) {
+    const shadow = entryPoint === 'caster',
+      sprite = entryPoint === 'bulb';
+    const blend: GPUBlendState | undefined = sprite
+      ? {
+          color: { srcFactor: 'src-alpha', dstFactor: 'one-minus-src-alpha' },
+          alpha: { srcFactor: 'one', dstFactor: 'one-minus-src-alpha' },
+        }
+      : undefined;
+    return device.createRenderPipelineAsync({
+      label: entryPoint,
+      layout: shadow ? 'auto' : entryPoint === 'survey' ? ground : main,
+      // Only the survey and water grids have consistent outward winding.
+      primitive: { cullMode: entryPoint === 'survey' || entryPoint === 'coast' ? 'back' : 'none' },
+      vertex: { module, entryPoint, buffers },
+      fragment: {
+        module,
+        entryPoint: fragment,
+        targets: shadow ? [] : [blend ? { format, blend } : { format }],
+      },
+      depthStencil: {
+        format: 'depth32float',
+        depthCompare: shadow ? 'less-equal' : 'greater-equal',
+        depthWriteEnabled: entryPoint !== 'sky' && !sprite,
+      },
+      multisample: { count: shadow ? 1 : 4 },
+    });
+  }
+  const [local, plain, walls, caster, sky, grid, water, sprites] = await Promise.all([
+    pipeline('local', 'shadeCity', near),
+    pipeline('skyline', 'shadeSkyline', [packed]),
+    pipeline('wall', 'shadeWall', [
+      {
+        arrayStride: 16,
+        attributes: [...packed.attributes, { shaderLocation: 1, offset: 8, format: 'sint16x4' }],
+      },
+    ]),
+    pipeline('caster', 'cut', near),
+    pipeline('sky', 'skyPixel', []),
+    pipeline('survey', 'groundPixel', [position]),
+    pipeline('coast', 'seaPixel', [position]),
+    pipeline('bulb', 'glow', []),
+  ]);
+  const shadowGroup = device.createBindGroup({
+    layout: caster.getBindGroupLayout(0),
+    entries: [{ binding: 0, resource: { buffer: uniform } }],
+  });
+  const compare = device.createSampler({ compare: 'less-equal' }),
+    sampler = device.createSampler({ magFilter: 'linear', minFilter: 'linear' });
+  let color: GPUTexture | undefined,
+    depth: GPUTexture | undefined,
+    shadow: GPUTexture | undefined,
+    group: GPUBindGroup | undefined;
+  let bound: GPUTextureView[] = [];
+  function releaseFrame() {
+    color?.destroy();
+    depth?.destroy();
+    color = depth = undefined;
+  }
+  function targets(shadowSize: number) {
+    const size = [canvas.width, canvas.height];
+    if (!color || color.width !== canvas.width || color.height !== canvas.height) {
+      releaseFrame();
+      const target = (format: GPUTextureFormat) =>
+        device.createTexture({
+          size,
+          format,
+          sampleCount: 4,
+          usage: GPUTextureUsage.RENDER_ATTACHMENT,
+        });
+      color = target(format);
+      depth = target('depth32float');
+    }
+    if (!shadow || shadow.width !== shadowSize) {
+      shadow?.destroy();
+      shadow = device.createTexture({
+        size: [shadowSize, shadowSize],
+        format: 'depth32float',
+        usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
+      });
+      group = undefined;
+      previous = '';
+    }
+    const views = maps().map(images.image);
+    if (!group || views.some((view, i) => view !== bound[i])) {
+      bound = views;
+      group = device.createBindGroup({
+        layout,
+        entries: [
+          { binding: 0, resource: { buffer: uniform } },
+          { binding: 1, resource: shadow.createView() },
+          { binding: 2, resource: compare },
+          { binding: 5, resource: sampler },
+          ...views.map((resource, i) => ({ binding: i < 2 ? i + 3 : i + 4, resource })),
+          { binding: 14, resource: { buffer: sites } },
+          { binding: 15, resource: { buffer: beams } },
+          { binding: 16, resource: { buffer: lampBins } },
+          { binding: 17, resource: { buffer: siteBins } },
+        ],
+      });
+    }
+    return { color, depth: depth!, shadow, group };
+  }
+  const cache = new Map<BufferGeometry, Draw>();
+  const buffer = (a: ArrayBufferView, usage?: number) => uploadBuffer(device, a, usage);
+  function upload(m: Mesh): Draw {
+    const g = m.geometry;
+    const old = cache.get(g);
+    if (old) return old;
+    const pos = g.getAttribute('position');
+    const params = g.getAttribute('params') as InterleavedBufferAttribute | undefined;
+    let pipeline = local,
+      buffers: GPUBuffer[],
+      cell = 0;
+    if (m.material instanceof TerrainPatch || m.material === sea) {
+      pipeline = m.material === sea ? water : grid;
+      buffers = [buffer(pos.array)];
+    } else if (params) buffers = [buffer(pos.array), buffer(params.data.array)];
+    else {
+      const raw = (pos as InterleavedBufferAttribute).data.array;
+      cell = tileAt(m.position.x, m.position.z);
+      if (g.hasAttribute('wall')) {
+        // WebGPU vertex strides must be multiples of four bytes. Preserve all seven fields.
+        const padded = new Int16Array(pos.count * 8);
+        for (let i = 0; i < pos.count; i++)
+          for (let j = 0; j < 7; j++) padded[i * 8 + j] = raw[i * 7 + j]!;
+        buffers = [buffer(padded)];
+        pipeline = walls;
+      } else {
+        buffers = [buffer(raw)];
+        pipeline = plain;
+      }
+    }
+    const draw: Draw = {
+      pipeline,
+      buffers,
+      cell,
+      dispose,
+      format: g.index?.array instanceof Uint16Array ? 'uint16' : 'uint32',
+      count: g.index?.count ?? pos.count,
+    };
+    if (g.index) draw.index = buffer(g.index.array, GPUBufferUsage.INDEX);
+    cache.set(g, draw);
+    g.addEventListener('dispose', dispose);
+    function dispose() {
+      g.removeEventListener('dispose', dispose);
+      cache.delete(g);
+      for (const b of buffers) b.destroy();
+      draw.index?.destroy();
+    }
+    return draw;
+  }
+  function emit(pass: GPURenderPassEncoder, m: Mesh, depthOnly = false) {
+    const draw = upload(m);
+    pass.setPipeline(depthOnly ? caster : draw.pipeline);
+    if (m.material instanceof TerrainPatch) pass.setBindGroup(1, images.patch(m.material));
+    for (let i = 0; i < draw.buffers.length; i++) pass.setVertexBuffer(i, draw.buffers[i]!);
+    if (draw.index) {
+      pass.setIndexBuffer(draw.index, draw.format);
+      pass.drawIndexed(draw.count);
+    } else pass.draw(draw.count, 1, 0, draw.cell);
+  }
+  const light = new OrthographicCamera(-175, 175, 175, -175, 1, 1200);
+  const last = new Vector3(Infinity),
+    lightMatrix = new Matrix4(),
+    frustum = new Frustum(),
+    sunFrustum = new Frustum();
+  let previous = '';
+
+  const lastDirection = new Vector3();
+  let index: Awaited<ReturnType<typeof lampIndex>> | undefined;
+  const ready = lampIndex()
+    .then((value) => {
+      index = value;
+      refresh();
+    })
+    .catch(() => console.warn('Lamp export unavailable'));
+  let exposure = 1,
+    previousTime = performance.now();
+  return {
+    ready,
+    capture: () => readFrame(device, ctx.getCurrentTexture()),
+    releaseFrame,
+    async finish() {
+      await device.queue.onSubmittedWorkDone();
+      await Promise.all(pending);
+    },
+    dispose() {
+      for (const draw of cache.values()) draw.dispose();
+      images.dispose();
+    },
+    bytes: () =>
+      [...cache.values()].reduce(
+        (n, d) => n + d.buffers.reduce((v, b) => v + b.size, 0) + (d.index?.size ?? 0),
+        0,
+      ),
+
+    textures: () =>
+      images.bytes() + 4 * (shadow?.width ?? 0) ** 2 + 32 * canvas.width * canvas.height,
+    draw(
+      scene: Scene,
+      camera: PerspectiveCamera,
+      origin: Vector3,
+      utc: number,
+      levels: number[],
+      active: boolean,
+      freeze: boolean,
+      measure?: Timing,
+    ) {
+      const { sun, moon, phase, lamps, homes, theta, eventDate } = skyAt(utc);
+      const shadowSize = [1, 512, 1024, 2048, 4096][levels[4]!]!;
+      const { color, depth, shadow, group } = targets(shadowSize);
+      const dir = sun.y > 0 ? sun : moon;
+      const shadowOn = active && shadowSize > 1 && dir.y > 0 && (sun.y > 0 || phase > 0.08);
+      const view = new Matrix4().copy(camera.matrixWorldInverse).setPosition(0, 0, 0);
+      // Reversed floating-point depth retains precision at telephoto distances.
+      // Keep Three's projection intact for controls, frustum tests and labels.
+      const vp = camera.projectionMatrix.clone();
+      vp.elements[10] = camera.near / (camera.far - camera.near);
+      vp.elements[14] = camera.far * vp.elements[10]!;
+      vp.multiply(view);
+      vp.toArray(data);
+      vp.invert().toArray(data, 16);
+      const visible: Mesh[] = [],
+        casters: Mesh[] = [];
+      frustum.setFromProjectionMatrix(
+        vp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse),
+      );
+      // Three's renderer normally updates local-to-world transforms. The
+      // WebGPU driver submits draws directly, so update before bounds tests.
+      scene.updateMatrixWorld();
+      scene.traverseVisible((obj) => {
+        if (obj instanceof Mesh) {
+          const m = obj as Mesh;
+          if (!m.frustumCulled || frustum.intersectsObject(m)) visible.push(m);
+          if (m.geometry.hasAttribute('params')) casters.push(m);
+        }
+      });
+      const key = casters.map((m) => m.geometry.id).join('/') + ':' + levels[5];
+      const changed =
+        shadowOn &&
+        (key !== previous ||
+          lastDirection.distanceToSquared(dir) > 2.5e-7 ||
+          last.distanceTo(origin) >= 28);
+      if (changed) {
+        previous = key;
+        last.copy(origin);
+        lastDirection.copy(dir);
+        light.position.copy(origin).addScaledVector(dir, 600);
+        light.lookAt(origin);
+        light.updateMatrixWorld();
+        lightMatrix.multiplyMatrices(light.projectionMatrix, light.matrixWorldInverse);
+        sunFrustum.setFromProjectionMatrix(lightMatrix);
+      }
+      lightMatrix.toArray(data, 32);
+      const eye = camera.position;
+      data.set(
+        [
+          eye.x,
+          eye.y,
+          eye.z,
+          visibility.value,
+          sun.x,
+          sun.y,
+          sun.z,
+          lamps,
+          moon.x,
+          moon.y,
+          moon.z,
+          phase,
+          dir.x,
+          dir.y,
+          dir.z,
+          +shadowOn,
+        ],
+        48,
+      );
+      data.set(
+        [
+          levels[5]!,
+          levels[6]!,
+          levels[7]!,
+          levels[2]!,
+          levels[3]!,
+          levels[8]!,
+          levels[4]!,
+          eventDate,
+        ],
+        68,
+      );
+      const nearby = nearestLights(index, origin, camera, active && lamps ? levels[7]! : 0);
+      data.set([homes, theta, nearby.count, nearby.limit + 16 + eye.distanceTo(origin)], 76);
+      if (nearby.count) lampGrid.fill(0);
+      for (let i = 0; i < nearby.count; i++) {
+        const { light: l, d } = nearby.close[i]!;
+        const { x, z } = l.position;
+        markLight(lampGrid, lampSide, 16, i, x - 15, z - 15, x + 15, z + 15);
+        l.position.toArray(data, 88 + 8 * i);
+        data[91 + 8 * i] = Math.min(1, (nearby.limit - d) / 15);
+        l.mask.toArray(data, 92 + 8 * i);
+      }
+
+      const now = performance.now();
+      const gain = 1 + lamps * (0.28 - 0.57 * Math.max(0, 1 - (nearby.close[0]?.d ?? 24) / 24));
+      if (!freeze) exposure += (gain - exposure) * (1 - Math.exp(-(now - previousTime) / 400));
+      previousTime = now;
+      if (nearby.count) device.queue.writeBuffer(lampBins, 0, lampGrid);
+      mapState(data, canvas, exposure, active);
+      device.queue.writeBuffer(uniform, 0, data);
+      const encoder = device.createCommandEncoder();
+      const timing = measure && timer?.(measure, changed);
+      if (changed) {
+        const p = encoder.beginRenderPass({
+          ...timing?.shadow,
+          colorAttachments: [],
+          depthStencilAttachment: {
+            view: shadow.createView(),
+            depthLoadOp: 'clear',
+            depthClearValue: 1,
+            depthStoreOp: 'store',
+          },
+        });
+        p.setBindGroup(0, shadowGroup);
+        for (const m of casters) if (sunFrustum.intersectsObject(m)) emit(p, m, true);
+        p.end();
+      }
+      const pass = encoder.beginRenderPass({
+        colorAttachments: [
+          {
+            view: color.createView(),
+            resolveTarget: ctx.getCurrentTexture().createView(),
+            loadOp: 'clear',
+            storeOp: 'discard',
+          },
+        ],
+        depthStencilAttachment: {
+          view: depth.createView(),
+          depthLoadOp: 'clear',
+          depthClearValue: 0,
+          depthStoreOp: 'discard',
+        },
+
+        ...timing?.scene,
+      });
+      pass.setBindGroup(0, group);
+      for (const m of visible) emit(pass, m);
+      if (active) {
+        pass.setPipeline(sky);
+        pass.draw(3);
+      }
+      if (nearby.count) {
+        pass.setPipeline(sprites);
+        pass.draw(6, nearby.count);
+      }
+      pass.end();
+      timing?.encode(encoder);
+      device.queue.submit([encoder.finish()]);
+      if (timing) {
+        const task = timing.collect();
+        pending.add(task);
+        void task.finally(() => pending.delete(task));
+      }
+    },
+  };
+}

@@ -1,3 +1,4 @@
+import { mesh, skylineMesh } from './geometry.ts';
 import { streetMask } from './streetCover.ts';
 import { streetHeight } from '#city/streetModel.ts';
 import { oldTownFloor, regent, crossings } from '#city/oldTown.ts';
@@ -5,14 +6,20 @@ import { bridgeFloor, bernardCell } from '#city/dean.ts';
 import { detailRadius } from '../graphics.ts';
 import { castleCell } from '#city/castle.ts';
 import { roadFloor } from '#city/forth.ts';
-import { offshore } from '../water.ts';
 import type { Mesh, Scene, PerspectiveCamera } from 'three';
-import { cityMask, landCover, landOrigin, loadOverview, natural, satellite } from '../terrain.ts';
 import { surfacePlan } from './surfaces.ts';
 import { type Cell, obstacles, floorAt } from '#city/collision.ts';
 import { tileAt, origin, span, markCrossings } from '#city/data.ts';
 import { visibility, walkingView } from './visibility.ts';
-import { mesh, skylineMesh } from './material.ts';
+import {
+  cityMask,
+  landCover,
+  landOrigin,
+  loadOverview,
+  natural,
+  satellite,
+} from '../terrainState.ts';
+import { offshore } from '../hydro.ts';
 import type { Grade } from '#city/grades.ts';
 import type { Request, Result, DetailLevel } from './model.worker.ts';
 
@@ -293,5 +300,11 @@ export function cityLayer(scene: Scene, refresh: () => void, notice: HTMLElement
     },
     grades,
     settled: () => pending.size === 0,
+    inventory: () => ({
+      near: [...loaded.keys()].sort((a, b) => a - b),
+      skyline: [...distant.keys()].sort((a, b) => a - b),
+      pending: pending.size,
+      failed: [...failed],
+    }),
   };
 }

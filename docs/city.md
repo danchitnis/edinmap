@@ -58,17 +58,17 @@ The speed slider sets the pace on level ground. The simulated pace falls to abou
 
 Open **Walk settings → Visibility** to change the distance at which terrain, trees and buildings fade completely into fog. The range is 200 m to 10 km in 100 m steps. Start at 500 m for a street, 5 km for the city skyline or 10 km to see hills beyond it. Longer views transfer more data. Reset restores 500 m. The value lasts until the page reloads.
 
-Nearby cells stay available in all directions for movement and collision checks. The worker loads more distant cells inside the camera view, prioritising those near the centre. It keeps the roof shapes and landmark meshes, simplifies the tree crowns and packs most vertices into eight bytes each. Walls with façade detail use 14 bytes per vertex to retain the building style and wall coordinates for zooming. The skyline has a separate geometry budget of 112 MiB, reduced to 48 MiB on narrow screens or when rendering slows. Distant buildings may stop short of the selected range near the survey edge or when that budget fills.
+Nearby cells stay available in all directions for movement and collision checks. The worker loads more distant cells inside the camera view, prioritising those near the centre. It keeps the roof shapes and landmark meshes, simplifies the tree crowns and packs most vertices into eight bytes each. Walls with façade detail use 14 bytes per vertex in transit and 16 bytes after GPU alignment to retain the building style and wall coordinates for zooming. The skyline has a separate geometry budget of 112 MiB, reduced to 48 MiB on narrow screens or when rendering slows. Distant buildings may stop short of the selected range near the survey edge or when that budget fills.
 
 Run `PUBLIC_CITY_PILOT=1 npm run test:e2e -- tests/visibility.spec.ts` to compare the three ranges from Arthur’s Seat and check that turning north loads different cells.
 
 ## Walking camera
 
-[The camera](../apps/web/map/city/phone.ts) moves the existing WebGL canvas into the phone and sets its projection to the viewfinder dimensions. Lens magnification scales the focal length at the same eye position. The field of view narrows as zoom increases. No device camera permission is needed.
+[The camera](../apps/web/map/city/phone.ts) moves the existing WebGPU canvas into the phone and sets its projection to the viewfinder dimensions. Lens magnification scales the focal length at the same eye position. The field of view narrows as zoom increases. No device camera permission is needed.
 
 The phone streams terrain, city cells and tracks within its viewing frustum. Tile boundaries include a margin for buildings that cross cells. The walking collision data stays cached, and only the viewfinder is rendered. Visibility increases with magnification up to 10 km. At 3× and above, the castle cell uses the detailed model when in view. Distant façades use the same window, door and masonry patterns as nearby buildings. The renderer measures how much wall each pixel covers, fading the patterns in as you zoom. A wall seen edge-on shows less detail than one facing the camera. A higher-resolution JPEG can resolve more windows than the live preview. These patterns are estimates informed by building type, mapped entrances and storey counts where available. Zoom cannot recover the exact appearance of an individual façade.
 
-The phone uses logarithmic depth for buildings, terrain and water so closely spaced surfaces such as windows and their frames remain distinct at long range. Regular walking and the aerial map keep the standard depth buffer.
+The map, walk and camera share a reversed 32-bit floating-point depth buffer for buildings, terrain and water. This keeps windows and their frames distinct at long range without writing fragment depth.
 
 The shutter waits up to four seconds for pending city and terrain data, then renders the same framing at 2400 pixels on the long edge. The JPEG includes the sky and a source credit. Live drawing pauses during review. Run `PUBLIC_CITY_PILOT=1 npm run test:e2e -- tests/phone.spec.ts` for desktop and portrait captures from Arthur’s Seat.
 

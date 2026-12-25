@@ -11,12 +11,16 @@ for (const touch of [false, true]) {
       const errors: string[] = [];
       page.on('pageerror', (e) => errors.push(e.message));
       page.on('console', (m) => {
-        if (m.text().includes('Shader Error')) errors.push(m.text());
+        if (m.text().includes('WebGPU ')) errors.push(m.text());
         if (m.type() === 'error') console.log(m.text().slice(0, 800));
       });
       const assets: string[] = [];
       page.on('request', (r) => {
-        if (r.url().includes('/city/v1/') && !r.url().endsWith('/water.dat')) assets.push(r.url());
+        // The opening map loads water and public overlay symbols independently
+        // of the buildings switch. City geometry must still load lazily.
+        const path = new URL(r.url()).pathname;
+        if (path.startsWith('/city/v1/') && !/\/(water|layers|layer-\d+)\.dat$/.test(path))
+          assets.push(path);
       });
       await page.goto('/#waverley');
       await expect(page.locator('#status')).toBeHidden();

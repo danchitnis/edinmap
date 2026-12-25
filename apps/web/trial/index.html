@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <link rel="icon" href="data:," />
+  <title>Edinmap · Renderer trial</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #11181b;
+      color: #ebf0f1;
+      font: 14px system-ui;
+      display: grid;
+      place-content: center;
+      min-height: 100vh;
+    }
+    main {
+      width: min(100vw, 1280px, 148vh);
+    }
+    header,
+    footer {
+      display: flex;
+      gap: 20px;
+      align-items: center;
+      padding: 14px 10px;
+    }
+    strong {
+      font-size: 17px;
+    }
+    #label {
+      color: #a1dccc;
+    }
+    #status {
+      margin-left: auto;
+      color: #c4d2d4;
+    }
+    canvas {
+      width: 100%;
+      aspect-ratio: 1.6;
+      display: block;
+      touch-action: none;
+    }
+    form {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      padding: 8px 10px 13px;
+    }
+    form[hidden] {
+      display: none;
+    }
+    select,
+    button {
+      border: 1px solid #486061;
+      background: #213538;
+      color: #ebf0f1;
+      border-radius: 6px;
+      padding: 9px 12px;
+      font: inherit;
+    }
+    button {
+      cursor: pointer;
+      background: #a1dccc;
+      color: #102b2d;
+      border-color: transparent;
+    }
+    footer {
+      font-size: 11px;
+      color: #b1babe;
+    }
+  </style>
+  <main>
+    <header>
+      <strong>Edinmap</strong><span id="label">Renderer trial</span
+      ><span id="status">Loading Edinburgh…</span>
+    </header>
+    <form hidden>
+      <select name="route" aria-label="Scene"></select
+      ><select name="profile" aria-label="Quality"></select
+      ><button type="submit">Load scene</button
+      ><button type="button" id="play" disabled>Replay path</button>
+    </form>
+    <canvas width="1280" height="800"></canvas>
+    <footer>
+      © OpenStreetMap contributors · Scottish Government LiDAR · City of Edinburgh Council / OS ·
+      Local benchmark
+    </footer>
+  </main>
+  <script type="module" src="./replay.ts"></script>
+</html>

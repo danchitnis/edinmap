@@ -1,4 +1,5 @@
 import { newPage, test, expect } from './offline/browser.ts';
+import { createCanvas, loadImage } from '@napi-rs/canvas';
 import { readFile } from 'node:fs/promises';
 
 test.skip(process.env['PUBLIC_CITY_PILOT'] !== '1', 'Requires a pilot build');
@@ -11,7 +12,7 @@ for (const touch of [false, true]) {
     const errors: string[] = [];
     page.on('pageerror', (e) => errors.push(e.message));
     page.on('console', (e) => {
-      if (e.text().includes('Shader Error')) errors.push(e.text());
+      if (e.text().includes('WebGPU ')) errors.push(e.text());
     });
     const requests = new Set<string>();
     page.on('request', (r) => {
@@ -72,7 +73,9 @@ for (const touch of [false, true]) {
       cy = box.y + box.height / 2;
     await page.mouse.move(cx, cy);
     await page.mouse.down();
-    await page.mouse.move(cx, cy - box.height * 0.074, { steps: 4 });
+    // From the summit the castle is about 120 m below the camera and
+    // 2.45 km away. Start at -0.09 rad and aim for -0.049 rad.
+    await page.mouse.move(cx, cy - box.height * 0.029, { steps: 4 });
     await page.mouse.up();
     await phone.locator('[data-lens="10"]').click();
     await expect.poll(() => requests.has('castle.dat')).toBe(true);
@@ -96,6 +99,13 @@ for (const touch of [false, true]) {
     await download.saveAs(filename);
     const bytes = await readFile(filename);
     expect(bytes.readUInt16BE()).toBe(0xffd8);
+    // Ignore the credits. A blank canvas or a shot of only sky can still
+    // produce a perfectly valid JPEG with the requested dimensions.
+    const ctx = createCanvas(96, 64).getContext('2d');
+    ctx.drawImage(await loadImage(bytes), 0, 0, 96, 64);
+    const pixels = ctx.getImageData(8, 8, 80, 48).data;
+    const red = pixels.filter((_, i) => i % 4 === 0);
+    expect(Math.max(...red) - Math.min(...red)).toBeGreaterThan(35);
     const size = await phone
       .locator('#photo')
       .evaluate((img: HTMLImageElement) => [img.naturalWidth, img.naturalHeight]);

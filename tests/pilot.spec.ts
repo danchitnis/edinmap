@@ -37,7 +37,7 @@ for (const site of streets ? streetSites : pilots) {
       const errors: string[] = [];
       page.on('pageerror', (e) => errors.push(e.message));
       page.on('console', (m) => {
-        if (m.text().includes('Shader Error')) errors.push(m.text());
+        if (m.text().includes('WebGPU ')) errors.push(m.text());
       });
       const assets = new Map<string, number>();
       await page.route(

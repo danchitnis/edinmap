@@ -1,4 +1,4 @@
-import { CanvasTexture, NearestFilter, Vector3 } from 'three';
+import { CanvasTexture, Vector3 } from 'three';
 import type { Tile } from '#city/data.ts';
 
 // Mask only the ground underneath loaded tops. The terrain elevation grid
@@ -50,9 +50,6 @@ export function streetMask() {
       ctx = canvas.getContext('2d');
       if (!ctx) return;
       const texture = new CanvasTexture(canvas);
-      texture.flipY = false;
-      texture.minFilter = texture.magFilter = NearestFilter;
-      texture.generateMipmaps = false;
       streetCover.value = texture;
     }
     const scale = ctx.canvas.width / size;

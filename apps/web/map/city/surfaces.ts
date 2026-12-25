@@ -10,27 +10,6 @@ const planArea = { value: new Vector3() };
 const nearPlan = { value: null as CanvasTexture | null };
 const nearArea = { value: new Vector3() };
 export const surfaceUniforms = { plan, planArea, nearPlan, nearArea };
-export const planShader = `
-uniform sampler2D plan;
-uniform vec3 planArea;
-uniform sampler2D nearPlan;
-uniform vec3 nearArea;
-vec4 streetPlan(vec2 p) {
-  vec2 uv=(p-planArea.xy)/max(1.,planArea.z);
-  vec2 d=min(uv,1.-uv);
-  if(planArea.z<=0. || min(d.x,d.y)<=0.)return vec4(0.);
-  vec4 base=texture2D(plan,uv);
-  if(nearArea.z<=0.)return base;
-  vec2 local=(p-nearArea.xy)/nearArea.z;
-  vec2 border=min(local,1.-local);
-  float weight=smoothstep(0.,.12,min(border.x,border.y));
-  // The walk fade ends before either snapped canvas can move under it.
-  if(nearArea.z==192. || nearArea.z==96.)
-    weight*=1.-smoothstep(.18,.25,distance(p,cameraPosition.xz)/nearArea.z);
-  return mix(base,texture2D(nearPlan,local),weight);
-}
-`;
-
 function brush(textureSlot: typeof plan, area: typeof planArea) {
   let ctx: CanvasRenderingContext2D | null = null;
   let selection = '';
@@ -60,8 +39,6 @@ function brush(textureSlot: typeof plan, area: typeof planArea) {
       ctx = canvas.getContext('2d');
       if (!ctx) return;
       const texture = new CanvasTexture(canvas);
-      texture.flipY = false;
-      texture.anisotropy = 4;
       textureSlot.value = texture;
     }
     const scale = ctx.canvas.width / size;

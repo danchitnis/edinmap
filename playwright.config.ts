@@ -1,5 +1,8 @@
 import { defineConfig } from '@playwright/test';
 
+// Carry explicit selection into workers, which have a separate argv.
+if (process.argv.some((arg) => arg.endsWith('webgpu.spec.ts'))) process.env.EDINMAP_TRIAL = '1';
+
 export default defineConfig({
   testDir: './tests',
   testMatch: '*.spec.ts',
