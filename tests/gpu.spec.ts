@@ -122,3 +122,70 @@ test('A rejected optional timing feature leaves CPU diagnostics available', asyn
   await expect(page.locator('#frame-rows')).toContainText('CPU draw');
   await expect(page.locator('#frame-rows')).toContainText('GPU timing unavailable');
 });
+
+test('High is optional, survives a reload and releases its second shadow cascade', async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  page.on('console', (message) => {
+    if (/WebGPU initialization failed|WebGPU device lost|GPUValidationError/.test(message.text()))
+      errors.push(message.text());
+  });
+  await page.addInitScript(() => {
+    const descriptor = Object.getOwnPropertyDescriptor(GPUDevice.prototype, 'createTexture')!;
+    const create = descriptor.value as typeof GPUDevice.prototype.createTexture;
+    GPUDevice.prototype.createTexture = function (options) {
+      const texture = create.call(this, options);
+      if (texture.format === 'depth32float' && texture.sampleCount === 1) {
+        document.body.dataset.shadow = texture.width + 'x' + texture.height;
+        if (texture.width === 4096 && texture.height === 2048) {
+          const destroy = texture.destroy.bind(texture);
+          texture.destroy = () => {
+            document.body.dataset.released = 'yes';
+            destroy();
+          };
+        }
+      }
+      return texture;
+    };
+    const viewport = Object.getOwnPropertyDescriptor(GPURenderPassEncoder.prototype, 'setViewport')!
+      .value as typeof GPURenderPassEncoder.prototype.setViewport;
+    GPURenderPassEncoder.prototype.setViewport = function (...args) {
+      if (args[0] === 2048 && args[2] === 2048) document.body.dataset.district = 'yes';
+      viewport.apply(this, args);
+    };
+  });
+  await page.goto('/');
+  const toggle = page.locator('#render-toggle');
+  const profile = page.getByLabel('Profile', { exact: true });
+  const body = page.locator('body');
+  const settings = page.locator('#render-settings');
+  await expect(page.locator('#status')).toBeHidden();
+  await toggle.click();
+  await expect(profile).toHaveValue('Ultra');
+  await expect(page.locator('#high-note')).toBeHidden();
+  await page.getByLabel('Slow frames').selectOption('Fixed quality');
+  await profile.selectOption('High');
+  const verifyHigh = async () => {
+    await expect(profile).toHaveValue('High');
+    await expect(page.locator('#high-note')).toBeVisible();
+    await expect(settings.getByLabel('Detail m')).toHaveValue('750');
+    await expect(settings.getByLabel('Shadows')).toHaveValue('4');
+    await expect(body).toHaveAttribute('data-shadow', '4096x2048');
+    await expect(body).toHaveAttribute('data-district', 'yes');
+  };
+  await verifyHigh();
+  await page.reload();
+  await toggle.click();
+  await verifyHigh();
+  await settings.getByLabel('Shadows').fill('3');
+  await expect(profile).toHaveValue('Custom');
+  await expect(body).toHaveAttribute('data-shadow', '2048x2048');
+  await expect(body).toHaveAttribute('data-released', 'yes');
+  await profile.selectOption('Ultra');
+  await expect(body).toHaveAttribute('data-shadow', '1024x1024');
+  await expect(settings.getByLabel('Detail m')).toHaveValue('310');
+  await expect(page.locator('#gpu-requirements')).toBeHidden();
+  expect(errors).toEqual([]);
+});

@@ -32,6 +32,8 @@ Keep the installed city and prepared releases when cleaning builds. The desktop 
 
 **Satellite** starts with a 10 m overview and blends in a 2 m image around the focus as you zoom in. Look for the **2 m · EU Copernicus Land** credit when it arrives. The grid spacing beside the blue dot describes LiDAR. If the image service is unavailable, the terrain remains usable and you can retry.
 
+On the web, **Graphics → Profile → High** enables a larger detail radius and two shadow maps for powerful GPUs. **Ultra** is the default. See the [profile comparison](docs/webgpu.md#graphics-profiles).
+
 ## Share a view
 
 Choose **Share → Copy link** on the map, on foot or in a drone. Open the URL in a browser, or select **Share** in the Mac app, paste with **⌘V** or **Paste**, then select **Open view**. The Mac app also accepts just the part starting with `#view=`. It reads that part offline and ignores the website address.

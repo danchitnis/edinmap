@@ -4,7 +4,7 @@
 
 **The Safari flyover still regressed.** It ran at 44.7 FPS against 52.0 FPS with WebGL 2, with six pauses longer than 100 ms across three runs. The typical frame and even the p95 hide these pauses. First draw also took longer at Ultra, by 21 ms in Safari and 37 ms in Chrome. Investigate loading pauses during fast camera motion before increasing scene complexity.
 
-Keep adaptive quality enabled. The web version shares the desktop city shaders, keeps a single shadow map and limits close detail. Leave the 750 m and 4096² experiments in the replay tool. The results below cover the local migration on `web-webgpu`. The public site was unchanged.
+This comparison predates the [High profile and native comparison](webgpu-high.md). The migration builds used one shadow map. High adds a 750 m nearby detail target and two 2048² cascades. A single 4096² shadow map remains experimental.
 
 ## Ultra motion results
 

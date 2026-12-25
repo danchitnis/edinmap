@@ -6,6 +6,7 @@ export const profiles = {
   Performance: [70, 190, 1, 1, 1, 1, 1, 1, 0],
   Ultra: [100, 310, 2, 2, 2, 2, 2, 2, 2],
   Cinematic: [100, 500, 3, 3, 3, 3, 3, 3, 3],
+  High: [100, 750, 3, 3, 4, 3, 3, 3, 3],
 };
 const labels = [
   'Scale',
@@ -18,6 +19,7 @@ const labels = [
   'Lamps',
   'Indirect',
 ];
+const maxSetting = (i: number) => (i === 0 ? 100 : i === 1 ? 750 : i === 4 ? 4 : 3);
 const policies = ['Automatic', 'Resolution first', 'Effects first', 'Fixed quality'];
 const key = 'edinmap.graphics.v1';
 type Stage = 'CPU update' | 'CPU draw' | 'GPU shadows' | 'GPU scene';
@@ -69,8 +71,11 @@ export function graphics(refresh: () => void) {
     </div>
   </section>
   <div id="render-settings" class="popover" hidden>
-    <div class="render-line"><select aria-label="Profile"><option>Performance</option><option>Ultra</option><option>Cinematic</option><option disabled>Custom</option></select>
+    <div class="render-line"><select aria-label="Profile">${Object.keys(profiles)
+      .map((name) => '<option>' + name + '</option>')
+      .join('')}<option disabled>Custom</option></select>
     <button id="render-stats">Stats · F3</button></div>
+    <div id="high-note" hidden>For powerful GPUs · 750 m detail and two shadow maps</div>
     <select aria-label="Slow frames">${policies.map((p) => '<option>' + p + '</option>').join('')}</select>
     <div id="render-sliders"></div>
   </div>
@@ -110,9 +115,7 @@ export function graphics(refresh: () => void) {
       saved.values.length === 9 &&
       saved.values.every(
         (v, i) =>
-          Number.isInteger(v) &&
-          v >= (i === 0 ? 50 : i === 1 ? 120 : 0) &&
-          v <= (i === 0 ? 100 : i === 1 ? 600 : 3),
+          Number.isInteger(v) && v >= (i === 0 ? 50 : i === 1 ? 120 : 0) && v <= maxSetting(i),
       )
     ) {
       profile.value = saved.profile;
@@ -199,7 +202,7 @@ export function graphics(refresh: () => void) {
     input.type = 'range';
     input.dataset.setting = String(i);
     input.min = i === 0 ? '50' : i === 1 ? '120' : '0';
-    input.max = i === 0 ? '100' : i === 1 ? '600' : '3';
+    input.max = String(maxSetting(i));
     input.setAttribute('aria-label', labels[i]!);
     input.value = String(chosen[i]);
     const out = document.createElement('output');
@@ -216,6 +219,7 @@ export function graphics(refresh: () => void) {
     return label;
   }
   function sync() {
+    get('#high-note').hidden = profile.value !== 'High';
     policy.disabled = profile.value === 'Cinematic';
     get('#render-stats').setAttribute('aria-pressed', String(!stats.hidden));
     root.querySelectorAll<HTMLInputElement>('[data-setting]').forEach((input) => {

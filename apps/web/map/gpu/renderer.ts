@@ -216,7 +216,7 @@ async function setup(
     depth?.destroy();
     color = depth = undefined;
   }
-  function targets(shadowSize: number) {
+  function targets(shadowSize: number, cascades: number) {
     const size = [canvas.width, canvas.height];
     if (!color || color.width !== canvas.width || color.height !== canvas.height) {
       releaseFrame();
@@ -230,10 +230,10 @@ async function setup(
       color = target(format);
       depth = target('depth32float');
     }
-    if (!shadow || shadow.width !== shadowSize) {
+    if (!shadow || shadow.width !== shadowSize * cascades || shadow.height !== shadowSize) {
       shadow?.destroy();
       shadow = device.createTexture({
-        size: [shadowSize, shadowSize],
+        size: [shadowSize * cascades, shadowSize],
         format: 'depth32float',
         usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
       });
@@ -309,21 +309,25 @@ async function setup(
     }
     return draw;
   }
-  function emit(pass: GPURenderPassEncoder, m: Mesh, depthOnly = false) {
+  function emit(pass: GPURenderPassEncoder, m: Mesh, cascade?: number) {
     const draw = upload(m);
-    pass.setPipeline(depthOnly ? caster : draw.pipeline);
+    pass.setPipeline(cascade !== undefined ? caster : draw.pipeline);
     if (m.material instanceof TerrainPatch) pass.setBindGroup(1, images.patch(m.material));
     for (let i = 0; i < draw.buffers.length; i++) pass.setVertexBuffer(i, draw.buffers[i]!);
     if (draw.index) {
       pass.setIndexBuffer(draw.index, draw.format);
-      pass.drawIndexed(draw.count);
-    } else pass.draw(draw.count, 1, 0, draw.cell);
+      pass.drawIndexed(draw.count, 1, 0, 0, cascade ?? 0);
+    } else pass.draw(draw.count, 1, 0, cascade ?? draw.cell);
   }
   const light = new OrthographicCamera(-175, 175, 175, -175, 1, 1200);
   const last = new Vector3(Infinity),
     lightMatrix = new Matrix4(),
     frustum = new Frustum(),
-    sunFrustum = new Frustum();
+    sunFrustum = new Frustum(),
+    districtFrustum = new Frustum();
+  // The district cascade uses the same light origin and basis as the near
+  // cascade. Keep these clip-space scales in sync with districtClip in WGSL.
+  const districtScale = new Matrix4().makeScale(0.25, 0.25, 0.5);
   let previous = '';
 
   const lastDirection = new Vector3();
@@ -355,7 +359,9 @@ async function setup(
       ),
 
     textures: () =>
-      images.bytes() + 4 * (shadow?.width ?? 0) ** 2 + 32 * canvas.width * canvas.height,
+      images.bytes() +
+      (shadow ? 4 * shadow.width * shadow.height : 0) +
+      32 * canvas.width * canvas.height,
     draw(
       scene: Scene,
       camera: PerspectiveCamera,
@@ -367,8 +373,11 @@ async function setup(
       measure?: Timing,
     ) {
       const { sun, moon, phase, lamps, homes, theta, eventDate } = skyAt(utc);
-      const shadowSize = [1, 512, 1024, 2048, 4096][levels[4]!]!;
-      const { color, depth, shadow, group } = targets(shadowSize);
+      // Level 4 packs both cascades into one atlas and one timed render pass.
+      // Level 5 is the replay-only, single 4096² experiment.
+      const shadowSize = [1, 512, 1024, 2048, 2048, 4096][levels[4]!]!;
+      const cascades = levels[4] === 4 ? 2 : 1;
+      const { color, depth, shadow, group } = targets(shadowSize, cascades);
       const dir = sun.y > 0 ? sun : moon;
       const shadowOn = active && shadowSize > 1 && dir.y > 0 && (sun.y > 0 || phase > 0.08);
       const view = new Matrix4().copy(camera.matrixWorldInverse).setPosition(0, 0, 0);
@@ -410,6 +419,10 @@ async function setup(
         light.updateMatrixWorld();
         lightMatrix.multiplyMatrices(light.projectionMatrix, light.matrixWorldInverse);
         sunFrustum.setFromProjectionMatrix(lightMatrix);
+        if (cascades === 2)
+          districtFrustum.setFromProjectionMatrix(
+            new Matrix4().multiplyMatrices(districtScale, lightMatrix),
+          );
       }
       lightMatrix.toArray(data, 32);
       const eye = camera.position;
@@ -480,7 +493,12 @@ async function setup(
           },
         });
         p.setBindGroup(0, shadowGroup);
-        for (const m of casters) if (sunFrustum.intersectsObject(m)) emit(p, m, true);
+        for (let c = 0; c < cascades; c++) {
+          const bounds = c === 0 ? sunFrustum : districtFrustum;
+          p.setViewport(c * shadowSize, 0, shadowSize, shadowSize, 0, 1);
+          p.setScissorRect(c * shadowSize, 0, shadowSize, shadowSize);
+          for (const m of casters) if (bounds.intersectsObject(m)) emit(p, m, c);
+        }
         p.end();
       }
       const pass = encoder.beginRenderPass({

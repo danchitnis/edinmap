@@ -53,8 +53,13 @@ fn packedCity(p:vec4i,cell:u32)->Output{
  return v;
 }
 struct Shadow { @builtin(position) pos:vec4f, @location(0) world:vec3f, @location(1) @interpolate(flat) kind:i32 }
-@vertex fn caster(@location(0) p:vec3f,@location(1) info:vec3f)->Shadow {
- return Shadow(clip(scene.shadow*vec4f(p,1.)),p,i32(ceil(info.z)));
+// The right half of the High atlas covers 1.4 km in light space.
+fn districtClip(p:vec4f)->vec4f {
+ return p*vec4f(.25,.25,.5,1.);
+}
+@vertex fn caster(@location(0) p:vec3f,@location(1) info:vec3f,@builtin(instance_index) cascade:u32)->Shadow {
+ let q=scene.shadow*vec4f(p,1.);
+ return Shadow(clip(select(q,districtClip(q),cascade==1u)),p,i32(ceil(info.z)));
 }
 @fragment fn cut(v:Shadow) {
  if v.kind == -1 && canopy(v.world) {discard;}
@@ -64,16 +69,29 @@ fn daylightVisibility(p:vec3f,n:vec3f)->f32 {
  let light=scene.shadow*vec4f(p+n*.08,1.);
  let uv=light.xyz*vec3f(.5,-.5,.5)+.5;
  let rim=max(abs(uv.x-.5),abs(uv.y-.5));
- if rim>=.5 || uv.z<=0. || uv.z>=1. {return 1.;}
- let step=1./f32(textureDimensions(depth).x);
+ let dual=scene.effects.z==4.;
+ var outside=1.;
+ if dual && rim>.38 {
+   // One hardware-filtered comparison at distance. Fade before the edge
+   // so a filter footprint can never cross into the neighbouring cascade.
+   let far=districtClip(light).xyz*vec3f(.5,-.5,.5)+.5;
+   let edge=max(abs(far.x-.5),abs(far.y-.5));
+   if edge<.49 && far.z>0. && far.z<1. {
+     let shade=textureSampleCompareLevel(depth,compare,vec2f(.5+.5*far.x,far.y),far.z-.0003);
+     outside=mix(shade,1.,smoothstep(.38,.49,edge));
+   }
+ }
+ if rim>=.49 || uv.z<=0. || uv.z>=1. {return outside;}
+ let step=1./vec2f(textureDimensions(depth));
+ let center=vec2f(select(uv.x,uv.x*.5,dual),uv.y);
  let width=i32(scene.effects.z>=2.);
  var result=0.;
  for(var i= -width;i<=width;i++){
   for(var j= -width;j<=width;j++){
-   result+=textureSampleCompareLevel(depth,compare,uv.xy+vec2f(f32(i),f32(j))*step,uv.z-.0002);
+   result+=textureSampleCompareLevel(depth,compare,center+vec2f(f32(i),f32(j))*step,uv.z-.0002);
   }
  }
- return mix(result/f32((2*width+1)*(2*width+1)),1.,smoothstep(.38,.49,rim));
+ return mix(result/f32((2*width+1)*(2*width+1)),outside,smoothstep(.38,.49,rim));
 }
 fn paving(p:vec2f,base:vec3f,footprint:vec2f)->vec3f {
  let uv=(p-scene.road.xy)/max(1.,scene.road.z);

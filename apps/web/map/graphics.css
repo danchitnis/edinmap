@@ -85,6 +85,11 @@
   max-height: calc(100% - 110px);
   overflow: auto;
 }
+#render-ui #high-note {
+  margin-top: 6px;
+  line-height: 1.4;
+  color: var(--accent);
+}
 #render-ui #render-settings > select {
   width: 100%;
   margin: 5px 0 7px;

@@ -6,7 +6,7 @@ import { extras, presets, routes } from '../apps/web/trial/scenarios.ts';
 
 await test('renderer trial has three rounds with isolated WebGPU extras', () => {
   const jobs = matrix();
-  assert.equal(jobs.length, 123);
+  assert.equal(jobs.length, 150);
   assert.equal(new Set(jobs.map((j) => JSON.stringify(j))).size, jobs.length);
   for (const profile of presets)
     for (const route of routes)
