@@ -1,16 +1,26 @@
 import { origin, type Tile } from './data.ts';
 import { Batch, type Buffers, type V } from '../../shared/geometry.ts';
 import { building, type BuildingOverride } from './mesh.ts';
+import { surface, type Frontages } from './frontages.ts';
+import { crownOffset } from './crown.ts';
 
 // Reuse the surveyed roofs and landmarks. At skyline distances the street
 // furniture, tree trunks and collision data can stay in the worker.
-export function skyline(id: number, tile: Tile, landmarks: Buffers[], override?: BuildingOverride) {
+export function skyline(
+  id: number,
+  tile: Tile,
+  landmarks: Buffers[],
+  override?: BuildingOverride,
+  plans?: Frontages,
+) {
   const batch = new Batch();
   for (const [i, b] of tile.b.entries())
-    if (!override?.(batch, b, tile.f?.[i], i)) building(batch, b, [], false, tile.f?.[i]);
+    if (!override?.(batch, b, tile.f?.[i], i))
+      building(batch, b, [], false, tile.f?.[i], tile.grade, undefined, surface(plans?.[i]));
   for (const tree of tile.t) {
     if (tree[9] === 0) continue;
-    const [tx, tz, y, h, r, dx, dz, form] = tree;
+    const [tx, tz, y, h, r, , , form] = tree;
+    const [dx, dz] = crownOffset(tree);
     const x = (tx + dx) / 10,
       z = (tz + dz) / 10;
     const top: V = [x, (y + h) / 10, z];

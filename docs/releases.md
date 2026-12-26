@@ -4,7 +4,7 @@ Each GitHub Release pairs an existing Git tag with the web database and one comp
 
 ## Prepare locally
 
-Use a full clone on macOS with a clean working tree on `main`. Install Node 24 or 26 and the dependencies with `npm ci`. Have the [web data and previews](city.md#rebuild-the-assets), [full desktop pack](desktop.md) in `build/desktop/edinburgh` and the repo-local Cargo dependency cache ready. Run `tools/cargo.sh build --locked --release` once if the cache needs populating. Restore the [reviewed rendering files](blender-materials.md) in `data/edinburgh/blender/`. Both archives include only `materials.bin` and `landmarks.bin` from this folder. Packaging builds the verifier offline and checks the existing city data. Rebuild changed data before packaging.
+Use a full clone on macOS with a clean working tree on `main`. Install Node 24 or 26 and the dependencies with `npm ci`. Have the [web data and previews](city.md#rebuild-the-assets), [full desktop pack](desktop.md) in `build/desktop/edinburgh` and the repo-local Cargo dependency cache ready. Run `tools/cargo.sh build --locked --release` once if the cache needs populating. Restore the [reviewed rendering files](blender-materials.md) in `data/edinburgh/blender/`. The Mac archive includes `materials.bin` and `landmarks.bin`. The web archive also includes `facades.bin`. Preparation requires the six reviewed editable scenes for a separate artist download. Packaging builds the verifier offline and checks the existing city data. Rebuild changed data before packaging.
 
 ```sh
 npm run release:prepare
@@ -26,6 +26,7 @@ This local check verifies the commit and tag recorded in `source.txt`, filenames
 
 | File | Purpose |
 | --- | --- |
+| `blender-sources.zip` | Optional download of six editable Blender projects and credits. Neither viewer requires it. |
 | `web-v1.tar` | Web cells, meshes, streets, previews, metadata and web credits |
 | `edinburgh-v1.tar.aaa`, then `.aab` etc. as needed | One complete city, split into 1,900 MiB parts for [GitHub's per-file limit](https://docs.github.com/en/repositories/releasing-projects-on-github/about-releases) |
 | `city.json`, `database-files.txt` | Native index and web city file inventory |

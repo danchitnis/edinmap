@@ -97,7 +97,7 @@ async function main() {
     );
     return;
   }
-  const assets = await inspect(dir, commit, tag);
+  const assets = await inspect(dir, commit, tag, !!saved);
   console.log('Verified ' + assets.length + ' local files for ' + tag + ' at ' + commit);
   if (action === 'verify') return;
   if (action === 'local') {

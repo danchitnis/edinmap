@@ -1,4 +1,4 @@
-"""Build the Edinburgh EMT4 city materials and embedded section meshes.
+"""Build the Edinburgh EMT5 city materials and embedded section meshes.
 
 In Blender: --background --factory-startup --python-exit-code 1
 --python tools/bake-city.py -- OUTPUT_DIR
@@ -188,7 +188,7 @@ def sections():
 
 
 def main(out):
-    data, grain = street["architecture"]["architecture_pack"](out)
+    data, grain, openings = street["architecture"]["architecture_pack"](out)
     for tile in street["materials"](grain):
         append(data, tile)
     append(data, street["crown"](out))
@@ -196,12 +196,14 @@ def main(out):
         if not np.isfinite(tile).all() or tile[:, :, 0].std() < 0.015:
             raise ValueError("Invalid city material")
         append(data, tile)
-    assert len(data) == 4 + 24 * 1398100
+    for tile in openings:
+        append(data, tile)
+    assert len(data) == 4 + 28 * 1398100
     data.extend(sections())
     bpy.ops.wm.save_as_mainfile(filepath=str(out / "sections.blend"), compress=True)
     (out / "materials.bin").write_bytes(data)
     print(
-        "Edinburgh EMT4 · 24 materials and 6 sections ·", len(data), "bytes", flush=True
+        "Edinburgh EMT5 · 28 materials and 6 sections ·", len(data), "bytes", flush=True
     )
 
 

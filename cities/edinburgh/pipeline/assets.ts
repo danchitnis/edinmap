@@ -116,7 +116,7 @@ async function download(work: string, host: string | undefined) {
         : join(host ?? '', relative, name),
     }));
   const names = [...plan(files, target, '.'), ...plan(previews, 'public/views', '../views')];
-  // Release archives carry the original pair beside v1/. The live site
+  // Release archives carry the runtime bakes beside v1/. The live site
   // serves only the compressed, profile-specific browser payloads.
   if (host && !remote && existsSync(join(host, '../blender'))) {
     names.push(...plan(blender, blenderRoot, '../blender'));

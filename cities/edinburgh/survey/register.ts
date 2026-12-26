@@ -1,4 +1,5 @@
 // Build-time register. Only the camera and credit fields below cross into the apps.
+import { openingSurvey } from './joinery.ts';
 import { city } from '../index.ts';
 import buildings from './observations.json' with { type: 'json' };
 import streets from './streets.json' with { type: 'json' };
@@ -42,6 +43,17 @@ export function surveyPhotos(includeCastle = true): Photo[] {
         facade.family,
         facade.feature,
       );
+    }
+    const opening = openingSurvey.get(id);
+    if (opening) {
+      const [window, door] = opening;
+      detail.push(
+        window === 'unclear'
+          ? 'Window unclear'
+          : (window === 'darkFrame' ? 'dark frame' : window) + ' windows',
+      );
+      if (door)
+        detail.push(door === 'lightSlits' ? 'light door with narrow glazing' : door + ' door');
     }
     if (n?.surface) {
       tags.push('Roads');

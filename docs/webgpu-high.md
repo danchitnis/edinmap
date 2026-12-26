@@ -1,12 +1,12 @@
 # Web High compared with native Edinmap
 
-**Keep Ultra as the web default.** Choose **Graphics → Profile → High** on a powerful GPU to get more nearby city geometry and longer shadows. High brings the nearby detail target from 310 m to 750 m and uses two 2048² shadow maps. It keeps the web memory limits and supports adaptive quality. [Compare the presets](webgpu.md#graphics-profiles).
+**Keep Ultra as the web default.** Choose **Graphics → Profile → High** on a powerful GPU to get more nearby city geometry and longer shadows. High brings the nearby detail target from 310 m to 750 m and uses two 2048² shadow maps. It keeps the web memory limits and now uses fixed quality. The measurements below predate the Blender assets. [Compare the presets](webgpu.md#graphics-profiles).
 
 Chrome High finished frames faster than native Ultra at Holyrood and the Castle, tied it within 0.1 ms over Old Town, and took about 1.6 ms longer at Castlehill. The difference was largest at the Castle at night. Chrome High took 12.1 ms, native Ultra took 21.9 ms and native Cinematic took 24.4 ms. Native draws more detailed roof surfaces, façades, window reflections and distant lighting. The screenshots show the difference especially clearly at night.
 
 In Chrome, switching from Ultra to High added between 0 and 1.2 ms to median frame time across these views. At Holyrood the nearby cell count rose from four to eleven. At the Castle it rose from three to nine. Native Ultra loaded 21 nearby cells in both views. The native and browser renderers do different work for each cell.
 
-**The Castle at night is the main limitation in Safari.** High delivered 24.9 FPS there during paced motion, versus 29.6 FPS on Ultra and 27.9 FPS on Cinematic. Chrome High reached 85.2 FPS in that sweep. In Safari the fixed-quality street and Old Town views held about 59–60 FPS. Leave adaptation enabled, particularly for night flights. Each paced sweep ran once, so small differences between profiles may reflect normal variation.
+**The Castle at night is the main limitation in Safari.** High delivered 24.9 FPS there during paced motion, versus 29.6 FPS on Ultra and 27.9 FPS on Cinematic. Chrome High reached 85.2 FPS in that sweep. In Safari the fixed-quality street and Old Town views held about 59–60 FPS. For smoother night flights on slower devices, try Ultra with Automatic enabled. Each paced sweep ran once, so small differences between profiles may reflect normal variation.
 
 Safari's synchronized frame times include the browser queue wait and cluster near the 16.7 ms refresh interval even in lighter scenes. Compare the separate paced motion measurements when judging how smooth a browser view feels. The native profiler does not measure display pacing.
 

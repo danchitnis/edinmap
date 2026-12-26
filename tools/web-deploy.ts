@@ -57,7 +57,8 @@ export function checkAssets(root: string, built: boolean, manifest = webManifest
     if (!stat.isFile()) throw Error('Expected a regular web file at ' + path);
     const generated =
       built && (name === '_headers' || /^_astro\/[\w.-]+[.-][\w-]{8}\.(js|css|woff2?)$/.test(name));
-    const bake = built && /^blender-(?:base|fine|\d{1,3})-([0-9a-f]{64})\.dat$/.exec(name);
+    const bake =
+      built && /^(?:blender-(?:base|fine|\d{1,3})|district\d{1,2})-([0-9a-f]{64})\.dat$/.exec(name);
     if (!generated && !bake && !expected.delete(name)) throw Error('Unexpected web asset ' + path);
     const sha = bake
       ? bake[1]

@@ -155,6 +155,9 @@ fn highlight(n:vec3<f32>,v:vec3<f32>,l:vec3<f32>,rough:f32)->f32{
 // District façades share a 3 by 3.2 unit grid with the instanced trim.
 // The compiler fits each wall to an integer number of bays and storeys.
 fn district(v:Output,normal:vec3<f32>,view:vec3<f32>,pixel:vec2<f32>)->vec3<f32>{
+ let style=v.kind%100;
+ let design=v.kind/100%10;
+ let doorPaint=v.kind/1000;
  let family=v.kind%20;
  let grid=v.uv/vec2(3.,3.2);
  let ij=floor(grid);
@@ -166,8 +169,8 @@ fn district(v:Output,normal:vec3<f32>,view:vec3<f32>,pixel:vec2<f32>)->vec3<f32>
  let brick=family==14;
  let render=family==13 || family==15;
  let modern=family==17;
- let shop=v.kind>=51 && ij.y==0.;
- let door=v.kind<20 && ij.y==0. && i32(ij.x)%5==1;
+ let shop=style>=51 && ij.y==0.;
+ let door=style<20 && ij.y==0. && i32(ij.x)%5==1;
  let sash=ashlar || family==12 || family==19;
  var wall=v.color;
  if family==16 {
@@ -175,7 +178,7 @@ fn district(v:Output,normal:vec3<f32>,view:vec3<f32>,pixel:vec2<f32>)->vec3<f32>
   let rib=fract(v.uv.x*4.);
   wall*=1.+fine*(.13*smoothstep(.65,.78,rib)-.12*smoothstep(.85,.95,rib));
   if ij.y==0. && i32(ij.x)%4==1 && f.y<.9 {
-    wall=vec3(.24,.29,.31)+.045*step(.55,fract(v.uv.y*7.))*fine;
+    wall=select(vec3(.24,.29,.31),vec3(.62,.19,.17),design==9)+.045*step(.55,fract(v.uv.y*7.))*fine;
   }
   if ij.y==1. && f.y>.35 && f.y<.62 && q.x<.46 {pane=1.;wall=vec3(.17,.27,.32);}
   return wall;
@@ -196,8 +199,10 @@ fn district(v:Output,normal:vec3<f32>,view:vec3<f32>,pixel:vec2<f32>)->vec3<f32>
  }
  if v.uv.y<.04{return wall*.73;}
  let frame=select(select(vec3(.84,.81,.73),vec3(.22,.30,.32),modern||brick),vec3(.96,.95,.9),render);
- let width=select(select(select(.205,.19,ashlar),.246,family==15||family==18),.358,modern);
- let cap=select(.265,.329,modern);
+ let broad=design==6 || design==7;
+ let baseWidth=select(select(select(.205,.19,ashlar),.246,family==15||family==18),.358,modern);
+ let width=select(select(baseWidth,.295,broad),.177,design==8);
+ let cap=select(select(.265,.329,modern),.192,broad);
  let surround=select(select(vec3(.79,.73,.62),vec3(.62,.41,.32),family==12),frame,render||modern);
  let glass=mix(vec3(.093,.14,.18),vec3(.31,.41,.46),s*.5+f.y*.36);
 
@@ -216,18 +221,34 @@ fn district(v:Output,normal:vec3<f32>,view:vec3<f32>,pixel:vec2<f32>)->vec3<f32>
     if arch&&f.y>.67 {pane=1.;return glass;}
     if q.x>.173||f.y>.67 {return surround;}
     joinery=vec3((f.x-.5)/.346+.5,f.y/.67,-1.-s);
-    let paint=select(vec3(.13,.24,.22),vec3(.29,.1,.097),s>.56);
+    var paint=select(vec3(.13,.24,.22),vec3(.29,.1,.097),s>.56);
+    switch doorPaint {
+      case 1,8: { paint=vec3(.86,.85,.79); }
+      case 2: { paint=vec3(.105,.115,.127); }
+      case 3: { paint=vec3(.56,.115,.10); }
+      case 4: { paint=vec3(.075,.21,.42); }
+      case 5: { paint=vec3(.105,.30,.19); }
+      case 6: { paint=vec3(.4,.42,.44); }
+      case 7: { paint=vec3(.33,.19,.11); }
+      default: {}
+    }
     let panel=abs(fract(vec2(f.x*6.,f.y*4.5))-.5);
     return paint*(.74+.26*step(max(panel.x,panel.y),.39));
    }
  }else{
    if q.x<width+.048&&q.y<cap+.036 {masonry=0.;wall=surround*select(1.,.76,f.y>.74);}
    if q.x<width&&q.y<cap {
-    if !modern {joinery=vec3((f-.5)/(2.*vec2(width,cap))+.5,1.+s);}
+    if !modern || design>0 {joinery=vec3((f-.5)/(2.*vec2(width,cap))+.5,1.+s);}
     let rim=q.x>width-.022||q.y>cap-.02;
-    let bar=q.x<.009 || (q.y<.011 && !modern);
-    let divider=sash && fine>.25 && (abs(q.x-width*.37)<.006 || abs(q.y-.123)<.005);
-    let transom=!sash && abs(f.y-.64)<.012;
+    var bar=q.x<.009 || (q.y<.011 && !modern);
+    if design>0 {
+      // Keep the visible divisions when Blender detail fades out.
+      bar=(design==2 && (abs(q.x-width/3.)<.006 || q.y<.01 || abs(q.y-cap*.5)<.006))
+        || (design==3 && q.x<.01) || (design==5 && q.y<.012)
+        || (design==6 && (abs(f.y-.5-cap*.42)<.011 || (q.x<.008 && f.y>.5+cap*.42)));
+    }
+    let divider=design==0 && sash && fine>.25 && (abs(q.x-width*.37)<.006 || abs(q.y-.123)<.005);
+    let transom=design==0 && !sash && abs(f.y-.64)<.012;
     if !(rim||bar||divider||transom){window(s);}
     return select(glass,frame,rim||bar||divider||transom);
    }
@@ -240,8 +261,9 @@ fn facade(v:Output,normal:vec3<f32>,view:vec3<f32>,footprint:vec2<f32>)->vec3<f3
  // never get an additional generic door in the wall shader.
  // Legacy relief adds 65 to a simple wall style. Its actual upper
  // windows already have a mesh, including the frames and sills.
- let relief=v.kind>65;
- let style=select(v.kind,v.kind-65,relief);
+ let code=v.kind%100;
+ let relief=code>65;
+ let style=select(code,code-65,relief);
  let kind=style%20;
  if kind>=11{return district(v,normal,view,footprint);}
  let shop=kind==8 || kind>=10;
@@ -325,6 +347,16 @@ fn lampVisibility(mask:vec4<f32>,sector:i32,r:f32)->f32{
 // roughness out along with the colour before switching to distant geometry.
 var<private> relief:vec3<f32>;
 var<private> finish:vec2<f32>;
+// A surveyed footway top (streetModel kind 2) can cover older road
+// paint, e.g. the seats at John's Place. Keep footway tar, setts and
+// cycle markings. Never transfer carriageway asphalt onto that surface.
+fn streetPaint(base:vec3f,paint:vec4f)->vec4f {
+ if all(abs(base-vec3f(182,173,158)/255.)<vec3f(.001)) &&
+    distance(paint.rgb,vec3f(80,85,90)/255.)<.096 {
+   return vec4f(base,paint.a);
+ }
+ return paint;
+}
 fn surfaceTile(layer:i32,uv:vec2<f32>,span:vec2<f32>,u:vec3<f32>,v:vec3<f32>,amount:f32)->f32{
  let lod=log2(max(1.,f32(textureDimensions(materials).x)*max(span.x,span.y)));
  let sample=textureSampleLevel(materials,materialSampler,uv,layer,lod);
@@ -349,16 +381,26 @@ fn cloudSky(dir:vec3<f32>,sky:vec3<f32>)->vec3<f32>{
 
 // The frame is premultiplied over a separate room plane. The shift is
 // bounded by the spare border around the render, including at grazing angles.
-fn opening(base:vec3<f32>,view:vec3<f32>,n:vec3<f32>,pixel:vec2<f32>,blend:f32)->vec3<f32>{
+fn opening(base:vec3<f32>,view:vec3<f32>,n:vec3<f32>,pixel:vec2<f32>,blend:f32,reading:i32)->vec3<f32>{
+ let design=reading%10;
  let uv=joinery.xy;
  let lod=log2(max(1.,max(pixel.x,pixel.y)*(.4921875*f32(textureDimensions(materials).x))));
  let seed=abs(joinery.z)-1.;
  if joinery.z<0. {
+   // Retain the underlying paint. Only the Alnwickhill study supports this
+   // panel relief. Mapped and observed entrances have their own geometry.
+   if reading/10!=8 {return base;}
    let paint=textureSampleLevel(materials,materialSampler,vec2(.25+.5*uv.x,uv.y),9,lod).rgb;
-   let tint=select(vec3(.64,.85,.79),vec3(.8,.57,.48),seed>.56);
-   return mix(base,paint*tint,blend);
+   return mix(base,base*clamp(paint.g*1.36,.38,1.25),blend);
  }
- let frame=textureSampleLevel(materials,materialSampler,vec2(.175+.65*uv.x,uv.y),8,lod);
+ // The original frame and mullions remain authoritative without a match.
+ // Sample the room only through panes, leaving the painted joinery untouched.
+ if (design==0 || design>=7) && pane==0. {return base;}
+ var frame=vec4f(0.);
+ if design>=2 && design<=6 {
+   let layer=select(22+design,8,design==6);
+   frame=textureSampleLevel(materials,materialSampler,vec2(.175+.65*uv.x,uv.y),layer,lod);
+ }
  let glass=1.-frame.a;
  let tangent=cross(vec3(0.,1.,0.),n);
  let offset=vec2(dot(view,tangent),view.y)/max(.48,dot(view,n));
@@ -392,9 +434,9 @@ fn dressedWall(v:Output,normal:vec3f,view:vec3f,footprint:vec2f,amount:f32,fade:
     }
     // Rendered housing, sheet-clad sheds and modern panels have no masonry
     // grid. Leave glazing, painted doors and shopfronts in their own pass.
-    if detailed && v.kind<=59 && pane==0. && joinery.z==0. && masonry==0. {
+    if detailed && v.kind%100<=59 && pane==0. && joinery.z==0. && masonry==0. {
       let family=v.kind%20;
-      if family>=13 && family<=17 && family!=14 && !(v.kind>=51 && v.uv.y<3.2) {
+      if family>=13 && family<=17 && family!=14 && !(v.kind%100>=51 && v.uv.y<3.2) {
         let metal=family>=16;
         let scale=select(vec2(.29),vec2(.32,.22),metal);
         let tile=surfaceTile(select(17,18,metal),v.uv*scale,footprint*scale,cross(up,normal),up,amount);
@@ -407,7 +449,7 @@ fn dressedWall(v:Output,normal:vec3f,view:vec3f,footprint:vec2f,amount:f32,fade:
       wall*=1.-.19*amount*foundation;
     }
     if detailed && joinery.z!=0. {
-      wall=opening(wall,view,normal,footprint,amount);
+      wall=opening(wall,view,normal,footprint,amount,v.kind/100);
     }
     return wall;
 }

@@ -209,6 +209,8 @@ def crown(out):
     path = out / "foliage.png"
     scene.render.image_settings.file_format = "PNG"
     scene.render.image_settings.color_mode = "RGBA"
+    scene.render.filepath = "//foliage.png"
+    bpy.ops.wm.save_as_mainfile(filepath=str(out / "foliage.blend"), compress=True)
     scene.render.filepath = str(path)
     bpy.ops.render.render(write_still=True)
     pixels = np.empty((SIZE, SIZE, 4), dtype="f4")

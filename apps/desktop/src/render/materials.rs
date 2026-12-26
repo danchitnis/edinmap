@@ -4,7 +4,7 @@ use super::*;
 use std::path::PathBuf;
 
 const SIDE: u32 = 512;
-const CITY: u32 = 24;
+const CITY: u32 = 28;
 const LEVELS: u32 = SIDE.ilog2() + 1;
 const TILE_BYTES: usize = ((4 * SIDE * SIDE - 1) / 3 * 4) as usize;
 
@@ -14,7 +14,7 @@ struct Pack<'a> {
 }
 
 fn payload(bytes: &[u8]) -> Option<Pack<'_>> {
-    let data = bytes.strip_prefix(b"EMT4")?;
+    let data = bytes.strip_prefix(b"EMT5")?;
     let (tiles, extra) = data.split_at_checked(CITY as usize * TILE_BYTES)?;
     if extra.len() > 128 * 1024 {
         return None;
@@ -127,7 +127,7 @@ mod tests {
 
     #[test]
     fn checks_header_layers_and_all_mips() {
-        let mut pack = b"EMT4".to_vec();
+        let mut pack = b"EMT5".to_vec();
         assert!(payload(&[]).is_none());
         pack.resize(4 + CITY as usize * TILE_BYTES, 0);
         assert!(payload(&pack).is_none());

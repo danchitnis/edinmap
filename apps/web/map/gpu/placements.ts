@@ -1,4 +1,5 @@
 import type { Tile } from '#city/data.ts';
+import { crownOffset } from '#city/crown.ts';
 
 // Match complete ABC ACD rectangles emitted by Batch.quad. Cut roof triangles,
 // partial bays and open passages must never acquire a new sill or drainpipe.
@@ -21,7 +22,7 @@ export function placements(p: ArrayLike<number>, a: ArrayLike<number>, trees: Ti
     list.push(x, y, z, cos, w, h, d, sin);
   }
   for (let i = 0, j = 0; i + 17 < p.length; i += 9, j += 15) {
-    const style = Math.ceil(a[j + 2]!);
+    const style = Math.ceil(a[j + 2]!) % 100;
     if (style <= 0 || style > 95) continue;
     const x = p[i]!,
       y = p[i + 1]!,
@@ -96,27 +97,36 @@ export function placements(p: ArrayLike<number>, a: ArrayLike<number>, trees: Ti
       style < 51
     )
       trim(5, 0.19 / len, floor, 1, rise - 0.12);
-    if (style > 30 || ![1, 2, 3, 6, 7].includes(family) || left < 0 || right > 256 || high > 100)
+    if (
+      style > 30 ||
+      ![1, 2, 3, 6, 7, 11, 12, 13, 14, 15, 18, 19].includes(family) ||
+      left < 0 ||
+      right > 256 ||
+      high > 100
+    )
       continue;
-    const pitch = family > 2 ? 3.45 : 2.9,
-      width = pitch * 0.502;
+    const pitch = family >= 11 ? 3 : family > 2 ? 3.45 : 2.9,
+      width = pitch * (family === 15 || family === 18 ? 0.59 : 0.502);
+    const rowHeight = family >= 11 ? 3.2 : storey;
     for (let bay = Math.floor(left / pitch); bay <= right / pitch; bay++) {
       const u = (bay + 0.5) * pitch;
       if (u - width * 0.5 < left || u + width * 0.5 > right) continue;
-      for (let row = 0; row <= high / storey; row++) {
-        const low = (row + 0.237) * storey;
+      for (let row = 0; row <= high / rowHeight; row++) {
+        const low = (row + 0.237) * rowHeight;
         if (
           (row === 0 && style < 20 && bay % 5 === 1) ||
           low < bottom + 0.19 ||
-          low + 0.57 * storey > high
+          low + 0.57 * rowHeight > high
         )
           continue;
         trim(4, (u - left) / du, floor + (low * h) / dv, (width * len) / du);
       }
     }
   }
-  for (const [x, z, y, h, r, dx, dz, form, , aspect = 10] of trees) {
+  for (const tree of trees) {
+    const [x, z, y, h, r, , , form, , aspect = 10] = tree;
     if (!aspect || h <= 0 || r <= 0) continue;
+    const [dx, dz] = crownOffset(tree);
     // Offset crowns follow the measured lean. Rotate the sprays without
     // stretching individual leaves or shifting the root of the trunk.
     add(

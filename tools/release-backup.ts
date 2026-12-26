@@ -56,7 +56,7 @@ export function backupInfo(folder = latest) {
 export async function verifyBackup(folder = latest) {
   const info = backupInfo(folder);
   if (!info) throw Error('No published backup in ' + folder);
-  await inspect(join(folder, 'assets'), info.commit, info.tag);
+  await inspect(join(folder, 'assets'), info.commit, info.tag, true);
   return info;
 }
 

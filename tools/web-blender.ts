@@ -3,6 +3,8 @@ import { readFileSync, existsSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 import hashes from '../cities/edinburgh/pipeline/blender.json' with { type: 'json' };
 import { blenderRoot } from './paths.ts';
+import { frontageGroup, type Frontages } from '#city/frontages.ts';
+import { city } from '#city/index.ts';
 
 const hash = (data: Buffer) => createHash('sha256').update(data).digest('hex');
 
@@ -29,18 +31,19 @@ export function webBlender(manifest: Record<string, string>) {
   const inventory: Record<string, string> = {};
   function add(key: string, bytes: Buffer) {
     const compressed = gzipSync(bytes);
-    const name = 'blender-' + key + '-' + hash(compressed) + '.dat';
+    const name =
+      (key.startsWith('district') ? '' : 'blender-') + key + '-' + hash(compressed) + '.dat';
     files.set(name, compressed);
     inventory[key] = name;
   }
   const materials = reviewed(blenderRoot + '/materials.bin', hashes['materials.bin']);
   if (materials) {
-    const layers = 24,
+    const layers = 28,
       stride = 1398100,
       top = 512 * 512 * 4;
     const end = 4 + layers * stride;
     if (
-      materials.toString('ascii', 0, 4) !== 'EMT4' ||
+      materials.toString('ascii', 0, 4) !== 'EMT5' ||
       materials.toString('ascii', end, end + 4) !== 'KIT1'
     )
       throw Error('Invalid Blender materials');
@@ -58,11 +61,26 @@ export function webBlender(manifest: Record<string, string>) {
     add('base', Buffer.concat([...small, materials.subarray(end)]));
     add('fine', Buffer.concat(large));
   }
-  const models = reviewed(blenderRoot + '/landmarks.bin', hashes['landmarks.bin']);
   if (
-    models &&
-    geometryDigest(manifest) === 'e1abe7c69a0e83ac308063a542788b24740d96a00fb5582222203aabe0e8e90c'
-  ) {
+    geometryDigest(manifest) !== 'e1abe7c69a0e83ac308063a542788b24740d96a00fb5582222203aabe0e8e90c'
+  )
+    return { files, inventory };
+  const shells = reviewed(blenderRoot + '/facades.bin', hashes['facades.bin']);
+  if (shells) {
+    const cells = JSON.parse(shells.toString('utf8', 4)) as Frontages[];
+    if (shells.toString('ascii', 0, 4) !== 'EFA1' || cells.length !== city.grid.count)
+      throw Error('Invalid city frontages');
+    const groups = new Map<number, Record<number, Frontages>>();
+    cells.forEach((parts, id) => {
+      const key = frontageGroup(id);
+      const block = groups.get(key) ?? {};
+      block[id] = parts;
+      groups.set(key, block);
+    });
+    for (const [key, block] of groups) add('district' + key, Buffer.from(JSON.stringify(block)));
+  }
+  const models = reviewed(blenderRoot + '/landmarks.bin', hashes['landmarks.bin']);
+  if (models) {
     const cells = new Map<number, Buffer[]>();
     let p = 72;
     for (let i = 0; i < models.readUInt32LE(68); i++) {

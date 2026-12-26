@@ -8,6 +8,14 @@ In **Layers → Public data**, choose a dataset. Search a place or reference, se
 
 The viewer reads public layers from the installed map edition. The data is refreshed when compiling a new map. No viewer polls the council, NaPTAN or timetable provider for updates. The web viewer retains its existing external terrain and imagery services.
 
+## Seat placement
+
+Run `node tools/check-seats.ts build/checks/benches.csv` to check every loaded street section against the current edition. The report records each OpenStreetMap node, its British National Grid position, height, rendering decision and reason. Set `CITY_STREET_STAGE` to check a staged web edition.
+
+The renderer checks the centre, ends and front and back edges of each rotated bench against road and cycle surfaces and nearby bridge decks at the same height. Street paint supplies a fallback where 3D surfaces are missing. Raised pavement takes precedence over road paint. Filtering a seat also removes its walking obstruction and keeps the original record available for deduplication.
+
+The current edition contains 2,438 bench records. The 27 identified level 0 seats inside Edinburgh Waverley (OpenStreetMap way 5208866) would otherwise rise onto the glass roof or North Bridge because the compiled street layer omits the station floor. A further 66 overlap modelled roads, eight overlap cycle tracks and 29 overlap painted streets. These are rendering conflicts. They do not imply incorrect real-world seat locations. Recheck the station node IDs when refreshing the source extract.
+
 ## What the local street edition contains
 
 The compiler visited all 960 cells in the 25 km by 15 km survey. It added road, pavement, cycle or stair faces in 598 cells. Including furniture brings the count to 641 cells. A further 73 cells have power infrastructure only. Water, missing measurements and gaps in the source network remain possible anywhere.
@@ -59,7 +67,9 @@ npm run streets -- web december
 
 To test a local timetable, append the path to a Scottish BODS GTFS ZIP to the **stage** command. The parser reads calendar exceptions and pickup restrictions, and keeps trips whose times exceed 24 hours on their original service day. Times are converted from local noon minus 12 hours. The raw archive, complete attribute tables and build reports stay outside public assets.
 
-Run `npm run streets -- bundle december` to update the single **Edinmap.app** launcher after the checks. The installer clones the map into the app, prepares matching lighting on capable Macs, signs the bundle and verifies the embedded edition before switching. The previous bundle moves to `backups/retired-builds/` with a non-launchable extension. Quit and reopen Edinmap after installing a new edition. Local `npm run dev` checks the corresponding web stage against the installed revision. Keep that stage for local development. Production web builds use the separate release inputs.
+Run `npm run streets -- bundle december` to update the single **Edinmap.app** launcher after the checks. The installer clones the map into the app, prepares matching lighting on capable Macs, signs the bundle and verifies the embedded edition before switching. The previous bundle moves to `backups/retired-builds/` with a non-launchable extension. Quit and reopen Edinmap after installing a new edition. Local `npm run dev` checks the corresponding web stage against the installed revision. Keep the installed web stage for local development. Production web builds use the release inputs under `public/` so provisional timetables stay local.
+
+After verifying the installation, the matching desktop staging copy can be retired. The **mac**, **walk** and **check** actions then use the installed pack for that stage. The **pack** and **bundle** actions always use a separate staging destination. A source verification failure after changing geometry or survey records means the installed pack needs rebuilding before it can pass the updated checks.
 
 The two viewers share one set of triangles and solid footprints. They exclude 1,157 tree trunks that overlap or touch the carriageway clearance. The original survey records remain available. Walking uses a 192 m wide detail texture on Mac and up to 192 m on the web. The texture grid stays aligned to world coordinates as the camera moves. The web worker loads 125 m sections near the camera. It checks each section against the hash in its owning cell. The desktop builder joins all sections in each cell. Public datasets have independent checksums. Four datasets load for the overview symbols. Other datasets load when selected. The web manifest digest becomes the desktop revision. The pack check rejects mismatched editions, incomplete calendars and unexpected files.
 

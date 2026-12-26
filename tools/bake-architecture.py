@@ -217,6 +217,76 @@ def door(x, wood, brass):
     bpy.context.object.data.materials.append(brass)
 
 
+def street_joinery(wood, brass, white):
+    # Three more matched pairs. Open panes retain alpha for the room pass.
+    dark = paint("Anthracite aluminium", (0.049, 0.071, 0.084), 0.42)
+    cream = paint("Painted timber", (0.88, 0.85, 0.74))
+    blue = paint("Midnight blue", (0.025, 0.056, 0.124))
+    red = paint("Oxide red", (0.30, 0.044, 0.028))
+    glass = paint("Obscure glass", (0.16, 0.26, 0.32))
+    oak = paint("Honey oak", (0.32, 0.155, 0.061))
+    for x, frame in [(12, cream), (16, white), (20, dark)]:
+        for side in (-1, 1):
+            box(frame, x + side * 0.6, 0, 0, 0.1, 0.15, 2)
+            box(frame, x, 0, side * 0.955, 1.1, 0.15, 0.09)
+    # Six over six, putty bars and a projecting meeting rail.
+    for side in (-1, 1):
+        box(cream, 12 + side * 0.183, 0, 0, 0.029, 0.052, 1.82)
+        box(cream, 12, 0, side * 0.47, 1.1, 0.052, 0.029)
+    box(cream, 12, -0.038, 0, 1.1, 0.11, 0.081)
+    box(brass, 12, -0.108, 0.032, 0.14, 0.034, 0.034)
+    # Unequal casements with a top light, then a dark picture window.
+    box(white, 16.187, 0, 0, 0.085, 0.14, 1.82)
+    box(white, 15.82, 0, 0.51, 0.74, 0.13, 0.082)
+    box(brass, 16.256, -0.09, -0.05, 0.024, 0.05, 0.15)
+    box(dark, 19.74, 0, 0, 0.063, 0.14, 1.82)
+    box(dark, 19.595, 0, 0.35, 0.29, 0.14, 0.056)
+    for x, paintwork in [(14, blue), (18, red), (22, oak)]:
+        box(wood, x, 0.03, 0, 1.13, 0.12, 2)
+        box(paintwork, x, -0.046, 0, 0.972, 0.075, 2)
+        for side in (-1, 1):
+            box(paintwork, x + side * 0.45, -0.09, 0, 0.075, 0.048, 2)
+        box(brass, x + 0.381, -0.132, 0, 0.068, 0.07, 0.19)
+        box(brass, x + 0.316, -0.18, 0.035, 0.163, 0.036, 0.029)
+    for side in (-1, 1):
+        for z in (-0.48, 0.48):
+            box(wood, 14 + side * 0.207, -0.09, z, 0.37, 0.022, 0.814)
+            box(blue, 14 + side * 0.207, -0.107, z, 0.31, 0.035, 0.752, 0.016)
+    box(brass, 14, -0.137, 0.022, 0.3, 0.044, 0.072)
+    for row in range(3):
+        box(glass, 18, -0.093, 0.23 + row * 0.251, 0.66, 0.035, 0.198)
+        box(red, 18, -0.12, 0.23 + row * 0.251, 0.041, 0.05, 0.2)
+        box(wood, 18, -0.093, -0.29 - row * 0.24, 0.72, 0.023, 0.028)
+    box(dark, 22, -0.091, 0, 0.774, 0.027, 1.83)
+    for i in range(9):
+        box(oak, 21.66 + i * 0.085, -0.118, 0, 0.078, 0.044, 1.84)
+    box(glass, 21.79, -0.152, 0.28, 0.128, 0.04, 1.16)
+    # Plain one-over-one sashes on Marchmont Road and Hartington Place.
+    # Alnwickhill Terrace has broad white casements with split top lights.
+    for x in (24, 28):
+        for side in (-1, 1):
+            box(white, x + side * 0.604, 0, 0, 0.092, 0.161, 2)
+            box(white, x, 0, side * 0.954, 1.124, 0.153, 0.092)
+    box(white, 24, -0.045, -0.03, 1.13, 0.107, 0.073)
+    box(white, 24, -0.11, 0.009, 1.13, 0.033, 0.026)
+    box(white, 28, -0.024, 0.418, 1.14, 0.13, 0.092)
+    box(white, 28, -0.021, 0.675, 0.062, 0.12, 0.46)
+    for x, colour in [(26, dark), (30, white)]:
+        box(wood, x, 0.03, 0, 1.12, 0.15, 2)
+        box(colour, x, -0.064, 0, 0.968, 0.06, 1.99)
+        for side in (-1, 1):
+            box(colour, x + 0.458 * side, -0.089, 0, 0.055, 0.06, 2)
+        box(brass, x, -0.125, -0.09, 0.34, 0.044, 0.065)
+        box(brass, x + 0.36, -0.132, 0.02, 0.053, 0.06, 0.171)
+        for side in (-1, 1):
+            box(wood, x + 0.206 * side, -0.099, -0.553, 0.35, 0.019, 0.70)
+            box(colour, x + 0.206 * side, -0.116, -0.553, 0.309, 0.034, 0.652)
+    box(glass, 26, -0.099, 0.5, 0.689, 0.019, 0.773)
+    box(dark, 26, -0.12, 0.5, 0.052, 0.04, 0.773)
+    for side in (-1, 1):
+        box(glass, 30 + 0.136 * side, -0.103, 0.518, 0.094, 0.028, 0.67)
+
+
 def architecture(out):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     scene = bpy.context.scene
@@ -230,16 +300,16 @@ def architecture(out):
     scene.world.color = (0.27, 0.34, 0.45)
     scene.view_settings.view_transform = "AgX"
     scene.render.resolution_percentage = 100
-    scene.render.resolution_x = SIZE * 6
+    scene.render.resolution_x = SIZE * 16
     scene.render.resolution_y = SIZE
-    bpy.ops.object.camera_add(location=(5, -6, 0), rotation=(pi / 2, 0, 0))
+    bpy.ops.object.camera_add(location=(15, -6, 0), rotation=(pi / 2, 0, 0))
     scene.camera = bpy.context.object
     scene.camera.data.type = "ORTHO"
-    scene.camera.data.ortho_scale = 12
+    scene.camera.data.ortho_scale = 32
     wood = paint("Walnut", (0.062, 0.031, 0.019))
     brass = paint("Brass", (0.75, 0.38, 0.09), 0.74)
     white = paint("Ivory", (0.79, 0.74, 0.62))
-    for i in range(6):
+    for i in range(16):
         light(
             "Skylight",
             (i * 2 - 0.35, -1.65, 1.8),
@@ -251,15 +321,18 @@ def architecture(out):
         room(2 * i, i, wood, brass, white)
     joinery(8, wood, brass, white)
     door(10, wood, brass)
+    street_joinery(wood, brass, white)
     path = out / "joinery.png"
     scene.render.image_settings.file_format = "PNG"
     scene.render.image_settings.color_mode = "RGBA"
+    scene.render.filepath = "//joinery.png"
+    bpy.ops.wm.save_as_mainfile(filepath=str(out / "joinery.blend"), compress=True)
     scene.render.filepath = str(path)
     bpy.ops.render.render(write_still=True)
     image = bpy.data.images.load(str(path))
-    pixels = np.empty(6 * SIZE * SIZE * 4, dtype="f4")
+    pixels = np.empty(16 * SIZE * SIZE * 4, dtype="f4")
     image.pixels.foreach_get(pixels)
-    tiles = np.split(pixels.reshape(SIZE, 6 * SIZE, 4), 6, axis=1)
+    tiles = np.split(pixels.reshape(SIZE, 16 * SIZE, 4), 16, axis=1)
     for tile in tiles:
         if not np.isfinite(tile).all() or tile[:, :, :3].std() < 0.02:
             raise ValueError("Invalid architectural bake")
@@ -273,14 +346,18 @@ def architecture_pack(out):
     out.mkdir(exist_ok=True, parents=True)
     print("Blender", bpy.app.version_string, flush=True)
     grain = surfaces["bake_grain"](SIZE)
-    data = bytearray(b"EMT4")
+    bpy.ops.wm.save_as_mainfile(filepath=str(out / "mineral.blend"), compress=True)
+    data = bytearray(b"EMT5")
     for layer in range(4):
         surfaces["append_mips"](data, surfaces["material"](grain, layer))
-    for tile in architecture(out):
+    openings = list(architecture(out))
+    # Keep the whole editable study. Only export the frames with matches in
+    # the joinery survey and the locally supported glazed door relief.
+    for tile in openings[:4] + openings[14:16]:
         surfaces["append_mips"](data, tile)
     # Low-frequency cloud cover, local detail, grain and rain streaks.
     a, b, c = grain.transpose(2, 0, 1)
     streaks = sum(np.roll(b, k, axis=0) for k in range(28)) / 28
     weather = np.stack((a, b, c, streaks / streaks.std()), axis=2)
     surfaces["append_mips"](data, (0.5 + 0.16 * weather).clip(0, 1))
-    return data, grain
+    return data, grain, openings[6:14:2]

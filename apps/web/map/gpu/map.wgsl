@@ -134,6 +134,7 @@ fn paving(world:vec3f,base:vec3f,footprint:vec2f)->vec3f {
  if scene.near.z>0. && all(nearUV>=vec2f(0)) && all(nearUV<=vec2f(1)) {
    c=mix(c,textureSampleLevel(closeRoads,smoothSampler,nearUV,0.),1.-smoothstep(.18,.25,length(scene.eye.xz-p)/scene.near.z));
  }
+ c=streetPaint(base,c);
  // Resolve the stone courses in the two street-plan paving swatches.
  var color=c.rgb;
  let d=distance(world,scene.eye.xyz);

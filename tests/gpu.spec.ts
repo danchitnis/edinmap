@@ -165,10 +165,13 @@ test('High is optional, survives a reload and releases its second shadow cascade
   await toggle.click();
   await expect(profile).toHaveValue('Ultra');
   await expect(page.locator('#high-note')).toBeHidden();
-  await page.getByLabel('Slow frames').selectOption('Fixed quality');
+  const policy = page.getByLabel('Slow frames');
+  await policy.selectOption('Resolution first');
   await profile.selectOption('High');
   const verifyHigh = async () => {
     await expect(profile).toHaveValue('High');
+    await expect(policy).toBeDisabled();
+    await expect(policy).toHaveValue('Fixed quality');
     await expect(page.locator('#high-note')).toBeVisible();
     await expect(settings.getByLabel('Detail m')).toHaveValue('750');
     await expect(settings.getByLabel('Shadows')).toHaveValue('4');
@@ -181,6 +184,8 @@ test('High is optional, survives a reload and releases its second shadow cascade
   await verifyHigh();
   await settings.getByLabel('Shadows').fill('3');
   await expect(profile).toHaveValue('Custom');
+  await expect(policy).toBeEnabled();
+  await expect(policy).toHaveValue('Resolution first');
   await expect(body).toHaveAttribute('data-shadow', '2048x2048');
   await expect(body).toHaveAttribute('data-released', 'yes');
   await profile.selectOption('Ultra');
@@ -242,4 +247,70 @@ test('Blender textures follow the requested profile while walking', async ({ pag
   expect(requests.filter((x) => x === 'base')).toHaveLength(1);
   expect(requests.filter((x) => x === 'fine')).toHaveLength(1);
   await expect(page.locator('#gpu-requirements')).toBeHidden();
+});
+
+test('Slow frames keep the Lauriston Place landmark through Ultra, Cinematic and High', async ({
+  page,
+}) => {
+  const view = encodeView(city, {
+    ...decodeView(city, fixtures.walk)!,
+    x: 3086,
+    y: 85,
+    z: -600,
+    bearing: 2.95,
+    heading: 2.95,
+    pitch: 0.35,
+    names: false,
+    network: false,
+  });
+  await page.addInitScript(() => {
+    // Check the scene submitted each frame. A texture can stay allocated even
+    // when the renderer has stopped drawing the landmark.
+    const pass = GPURenderPassEncoder.prototype;
+    const original = Object.getOwnPropertyDescriptor(pass, 'setPipeline')!
+      .value as typeof pass.setPipeline;
+    let landmark = false;
+    pass.setPipeline = function (pipeline) {
+      if (pipeline.label === 'landmarkVertex') landmark = true;
+      if (pipeline.label === 'sky') {
+        document.body.dataset.landmark = String(landmark);
+        landmark = false;
+      }
+      original.call(this, pipeline);
+    };
+  });
+  await page.goto('/' + view);
+  await expect(page.locator('#walk-hint')).toContainText('WASD');
+  await page.locator('#render-toggle').click();
+  test.skip(await page.locator('#blender-note').isHidden(), 'Optional Blender pack unavailable');
+  const body = page.locator('body');
+  const profile = page.getByLabel('Profile', { exact: true });
+  const policy = page.getByLabel('Slow frames');
+  const levels = page.locator('#render-sliders output');
+  await page.locator('#render-stats').click();
+  await expect(body).toHaveAttribute('data-landmark', 'true');
+  // Let the display cadence measurement finish, then simulate a slow GPU.
+  await page.evaluate(async () => {
+    for (let i = 0; i < 26; i++) await new Promise(requestAnimationFrame);
+    const frame = window.requestAnimationFrame.bind(window);
+    window.requestAnimationFrame = (callback) => window.setTimeout(() => frame(callback), 80);
+  });
+  await expect(policy).toHaveValue('Automatic');
+  await expect(levels.nth(1)).toHaveText('217');
+  await expect(levels.nth(2)).toHaveText('2');
+  await expect(levels.nth(5)).toHaveText('2');
+  await expect(body).toHaveAttribute('data-landmark', 'true');
+  await profile.selectOption('Cinematic');
+  await expect(policy).toHaveValue('Fixed quality');
+  await expect(levels).toHaveText(['100', '500', '3', '3', '3', '3', '3', '3', '3']);
+  await expect(body).toHaveAttribute('data-landmark', 'true');
+  await profile.selectOption('High');
+  await page.evaluate(async () => {
+    for (let i = 0; i < 32; i++) await new Promise(requestAnimationFrame);
+  });
+  await expect(levels).toHaveText(['100', '750', '3', '3', '4', '3', '3', '3', '3']);
+  await expect(body).toHaveAttribute('data-landmark', 'true');
+  await profile.selectOption('Performance');
+  await expect(policy).toHaveValue('Automatic');
+  await expect(body).toHaveAttribute('data-landmark', 'false');
 });

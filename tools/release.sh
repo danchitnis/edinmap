@@ -41,7 +41,7 @@ done
 build/desktop/target/release/edinmap "$pack" --verify
 # Exclude local account names and extended attributes from archive headers.
 owner=(--uid 0 --gid 0 --uname root --gname wheel --no-xattrs --no-acls)
-# Bundle only the two approved rendering files, outside the city database.
+# The desktop uses two bakes. Only the web archive needs the fitted frontages.
 node --input-type=module -e '
   import { readFileSync, lstatSync } from "node:fs";
   import { createHash } from "node:crypto";
@@ -57,7 +57,8 @@ tar -cf - "${owner[@]}" -C "${pack%/*}" edinburgh "${rendering[@]}" | split -b 1
 node --input-type=module -e 'import {readFileSync} from "node:fs"; for(const file of Object.keys(JSON.parse(readFileSync("public/city/v1/manifest.json"))))console.log("v1/"+file)' > "$out/web-list"
 (cd public/city && tar -cf "$out/web-v1.tar" "${owner[@]}" -T "$out/web-list" credits.txt v1/{manifest,coverage,estates,sources}.json)
 tar -rf "$out/web-v1.tar" "${owner[@]}" -C public lamps.bin views/buildings.jpg views/slope.jpg views/terrain.jpg
-tar -rf "$out/web-v1.tar" "${owner[@]}" "${rendering[@]}"
+tar -rf "$out/web-v1.tar" "${owner[@]}" "${rendering[@]}" blender/facades.bin
+node tools/blender-sources.ts "$out/blender-sources.zip"
 mv "$out/web-list" "$out/database-files.txt"
 cp "$pack/credits.txt" "$pack/city.json" "$out/"
 (

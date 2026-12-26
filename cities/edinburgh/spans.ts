@@ -1,3 +1,4 @@
+import { shoreLanding } from './survey/shore.ts';
 import { beam } from './bridges.ts';
 import type { Edge } from './data.ts';
 import { deckStyle, type Batch, type V } from '../../shared/geometry.ts';
@@ -12,8 +13,9 @@ export function fitSpans(edges: Edge[], index: ReturnType<typeof spanIndex>) {
   for (const e of edges) {
     const row = index.get(e.slice(0, 4).join());
     if (!row) continue;
-    e[4] = row[4] ?? e[4];
-    e[5] = row[5] ?? e[5];
+    const landing = shoreLanding(e);
+    e[4] = landing?.[0] ?? row[4] ?? e[4];
+    e[5] = landing?.[1] ?? row[5] ?? e[5];
     e[6] = row[6];
   }
 }
@@ -37,7 +39,16 @@ export function spanMeshes(m: Batch, edges: Edge[], walkway?: Edge[]) {
     if (!len || !w) return [];
     const nx = (v - z) / len,
       nz = (x - u) / len;
-    return [[end(x, z, y, nx, nz, w), end(u, v, h, -nx, -nz, w), walkway?.includes(edge)] as const];
+    return [
+      [
+        end(x, z, y, nx, nz, w),
+        end(u, v, h, -nx, -nz, w),
+        walkway?.includes(edge),
+        // The mapped links continue across the quay. Rail only the
+        // over-water section from the two Ocean Mist landings.
+        (x === 46059 || x === 46023) && !!shoreLanding(edge),
+      ] as const,
+    ];
   });
   for (const list of joins.values()) {
     if (list.length !== 2) continue;
@@ -56,7 +67,7 @@ export function spanMeshes(m: Batch, edges: Edge[], walkway?: Edge[]) {
     (e.z + side * e.nz * e.w) / 10,
   ];
   m.followElevation = true;
-  for (const [a, b, metal] of pieces) {
+  for (const [a, b, metal, gangway] of pieces) {
     const depth = a.w > 22 ? -0.58 : -0.26;
     m.quad(
       p(a, -1),
@@ -66,6 +77,17 @@ export function spanMeshes(m: Batch, edges: Edge[], walkway?: Edge[]) {
       metal ? 0x747c80 : 0x807e79,
       metal ? 0 : deckStyle,
     );
+    if (gangway) {
+      for (const side of [-1, 1]) {
+        for (const height of [0.5, 1])
+          beam(m, p(a, side, height), p(b, -side, height), 0.057, 0xe1ded4);
+        for (const [end, sign] of [
+          [a, side],
+          [b, -side],
+        ] as const)
+          beam(m, p(end, sign), p(end, sign, 1), 0.065, 0x64696d);
+      }
+    }
     if (metal) {
       // River side of the northbound walkway under Belford Bridge.
       for (const h of [0.12, 0.6, 1.1]) beam(m, p(a, -1, h), p(b, 1, h), 0.062, 0x374349);

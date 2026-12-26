@@ -225,3 +225,63 @@ await test('scheduled departures respect service days, exceptions, midnight, Edi
   assert.match(scheduled(calendar, journeys, utc('2027-03-30T12:00'))[0]!, /ended 2027-03-29/);
   assert.match(scheduled(calendar, journeys, utc('2027-03-25T12:00'))[0]!, /starts/);
 });
+
+await test('Waverley platform seats do not rise through the station or block North Bridge', () => {
+  const m: StreetModel = {
+    version: 1,
+    vertices: [],
+    faces: [],
+    objects: [
+      [13502042282, 'bench', 3365.51, -1404.47, 1.317, true, false, 68.565],
+      [13502042283, 'bench', 3369.35, -1405.5, 1.317, true, false, 68.646],
+      [13502042287, 'bench', 3358.86, -1407.57, -1.8246, true, false, 66.146],
+      [13502042288, 'bench', 3366.18, -1409.4, 1.317, true, false, 68.424],
+      [1, 'bench', 3369.35, -1405.5, 1.317, true, false, 68.646],
+    ],
+  };
+  assert.equal(streetMesh(m).positions.length, 0);
+  assert.equal(nativeStreets(m).solids.length, 0);
+  const under = {
+    ...m,
+    objects: [[2, 'bench', 3369.35, -1405.5, 1.317, true, false, 50.6]],
+  } as StreetModel;
+  assert.ok(streetMesh(under).positions.length > 0);
+});
+await test('a bench must clear the traffic surface at both ends', () => {
+  for (const kind of [1, 2, 5]) {
+    const m = sample();
+    m.faces = [
+      [kind, 0, 1, 2],
+      [kind, 1, 2, 3],
+    ];
+    m.objects = [[7, 'bench', -0.4, 1, 0, true, false, 50]];
+    const road = streetMesh({ ...m, objects: [] });
+    assert.equal(streetMesh(m).positions.length > road.positions.length, kind === 2);
+    assert.equal(streetBlocked(m, 0.2, 1, 50), kind === 2);
+  }
+});
+
+await test('a painted lane only excludes benches where there is no raised pavement', () => {
+  const s: StreetModel = {
+    version: 1,
+    vertices: [],
+    faces: [],
+    objects: [[3, 'bench', 0, 0, Math.PI / 2, true, false, 50]],
+    streetPaint: [['road', 'tar', 35, 0, [[-50, 22, 50, 22]]]],
+  };
+  assert.equal(streetMesh(s).positions.length, 0);
+  assert.equal(nativeStreets(s).solids.length, 0);
+  const pavement: StreetModel = {
+    ...s,
+    streetPaint: [
+      ...s.streetPaint!,
+      ['pavement', 'slab', 0, 0, [[-20, -20, 20, -20, 20, 20, -20, 20]]],
+    ],
+  };
+  assert.ok(streetMesh(pavement).positions.length > 0);
+  assert.ok(streetBlocked(pavement, 0, 0.64, 50));
+  const raised = sample();
+  raised.streetPaint = [['carriageway', 'tar', 0, 0, [[0, 0, 20, 0, 20, 20, 0, 20]]]];
+  raised.objects = [[4, 'bench', 1, 1, 0, true, false, 50]];
+  assert.ok(nativeStreets(raised).solids.length > 0);
+});

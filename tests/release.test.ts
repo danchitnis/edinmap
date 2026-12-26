@@ -104,6 +104,7 @@ function packageFixture(dir: string, commit: string, tag: string) {
     'edinburgh-v1.tar.aaa',
     'edinburgh-v1.tar.aab',
     'web-v1.tar',
+    'blender-sources.zip',
     'credits.txt',
     'database-files.txt',
     'sizes.txt',
@@ -123,7 +124,7 @@ await test('preflight checks the exact files, source, tag, checksums and part se
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   packageFixture(dir, 'revision', 'v0.1.0');
   const check = () => inspect(dir, 'revision', 'v0.1.0');
-  assert.equal((await check()).length, 9);
+  assert.equal((await check()).length, 10);
   await assert.rejects(inspect(dir, 'other', 'v0.1.0'), /checkout/);
   await assert.rejects(inspect(dir, 'revision', 'v0.2.0'), /checkout/);
   const b = join(dir, 'edinburgh-v1.tar.aab'),

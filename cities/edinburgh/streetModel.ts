@@ -1,6 +1,7 @@
+import { contains, edgePoint, type Street } from '../../shared/tile.ts';
 import { Batch, deckStyle, type V } from '../../shared/geometry.ts';
 import { bridgeCell, crossings, regent } from './oldTown.ts';
-import { stationCell } from './dean.ts';
+import { localDecks, stationCell } from './dean.ts';
 
 // Positions are local metres, Y is absolute. Only top faces are walkable.
 // The same triangles are drawn, measured and exported to the native pack.
@@ -29,6 +30,8 @@ export type StreetModel = {
   vertices: V[];
   faces: Face[];
   objects: Fixture[];
+  // Shared reference to the loaded cell's street paint for areas without 3D tops.
+  streetPaint?: Street[];
   spans?: [number, number, number, number, number, number, number, number, number, number][];
 };
 type Index = { cells: Map<number, Face[]>; solids: Solid[] };
@@ -108,11 +111,11 @@ function prepare(s: StreetModel) {
   furniture(s, undefined, solids);
   return data;
 }
-export function streetHeight(s: StreetModel | undefined, x: number, z: number) {
+function surfaceAt(s: StreetModel | undefined, x: number, z: number) {
   if (!s) return;
   const faces = prepare(s).cells.get(key(Math.floor(x / 8), Math.floor(z / 8)));
   if (!faces) return;
-  for (const [, i, j, k] of faces) {
+  for (const [kind, i, j, k] of faces) {
     const a = s.vertices[i]!,
       b = s.vertices[j]!,
       c = s.vertices[k]!;
@@ -125,10 +128,93 @@ export function streetHeight(s: StreetModel | undefined, x: number, z: number) {
     const m = ((x - a[0]) * q - (z - a[2]) * w) / det,
       n = (u * (z - a[2]) - v * (x - a[0])) / det;
     if (m >= -0.00001 && n >= -0.00001 && m + n <= 1.00001)
-      return a[1] + m * (b[1] - a[1]) + n * (c[1] - a[1]);
+      return { kind, height: a[1] + m * (b[1] - a[1]) + n * (c[1] - a[1]) };
   }
   return undefined;
 }
+export function streetHeight(s: StreetModel | undefined, x: number, z: number) {
+  return surfaceAt(s, x, z)?.height;
+}
+
+// OSM level=0 seats inside Edinburgh Waverley (way 5208866). Surface
+// sections store terrain heights but lose the station floor tag. Keep the
+// records for deduplication, without projecting seats onto the roof/deck.
+const platformSeats = new Set([
+  13502042278, 13502042279, 13502042281, 13502042282, 13502042283, 13502042284, 13502042285,
+  13502042286, 13502042287, 13502042288, 13043161140, 13043161141, 13043161142, 13043161143,
+  13043161144, 13043161145, 13043161146, 13043161147, 13043161149, 13043098858, 13043098859,
+  13043169995, 13043169996, 13043183073, 13043183074, 13043183075, 13043183076,
+]);
+// Follow the surface paint order in streets.ts. An adopted pavement or
+// verge takes precedence over a line drawn with an estimated road width.
+function trafficPaint(streets: Street[], x: number, z: number) {
+  let road = false,
+    foot = false;
+  for (const [kind, , width, , paths] of streets) {
+    if (kind === 'carriageway' || kind === 'verge' || kind === 'pavement') {
+      let inside = false;
+      for (const ring of paths) if (contains(ring, x, z)) inside = !inside;
+      if (!inside) continue;
+      if (kind === 'carriageway') return true;
+      foot = true;
+    } else if (kind === 'road' || kind === 'cycle_lane' || kind === 'cycle_track') {
+      if (kind === 'road' && (road || foot)) continue;
+      for (const p of paths)
+        for (let i = 2; i < p.length; i += 2) {
+          const a = p[i - 2]!,
+            b = p[i - 1]!,
+            c = p[i]!,
+            d = p[i + 1]!,
+            r = width / 2;
+          if (
+            x < Math.min(a, c) - r ||
+            x > Math.max(a, c) + r ||
+            z < Math.min(b, d) - r ||
+            z > Math.max(b, d) + r
+          )
+            continue;
+          if (edgePoint([a, b, c, d, 0, 0], x, z).dist > r) continue;
+          if (kind !== 'road') return true;
+          road = true;
+        }
+    }
+  }
+  return road && !foot;
+}
+
+export function benchConflict(s: StreetModel, object: Fixture) {
+  const [id, , x, z, a, , , base] = object;
+  if (platformSeats.has(id)) return 'Waverley level 0';
+  const height = streetHeight(s, x, z) ?? base;
+  const cos = Math.cos(a),
+    sin = Math.sin(a);
+  // Check the seat and backrest as well as the anchor. A path below
+  // a bridge remains usable when the deck is on a different level.
+  let painted = false;
+  for (const u of [-0.85, 0, 0.85])
+    for (const v of [-0.235, 0, 0.26]) {
+      const px = x + cos * u - sin * v,
+        pz = z + sin * u + cos * v;
+      const surface = surfaceAt(s, px, pz);
+      if (surface && Math.abs(surface.height - height) < 0.55) {
+        if (surface.kind === 1) return 'Road';
+        if (surface.kind === 5) return 'Cycle track';
+      }
+      let onDeck = false;
+      for (const decks of localDecks.values())
+        for (const deck of decks) {
+          const [along, across] = deck.local(px, pz);
+          if (along < 0 || along > deck.length || Math.abs(across) > deck.half) continue;
+          onDeck = true;
+          if (Math.abs(across) < deck.road && Math.abs(deck.level(along) - height) < 0.8)
+            return 'Bridge road';
+        }
+      if (!surface && !onDeck && !painted && s.streetPaint)
+        painted = trafficPaint(s.streetPaint, px * 10, pz * 10);
+    }
+  return painted ? 'Painted road or cycle lane' : undefined;
+}
+
 export function streetBlocked(s: StreetModel | undefined, x: number, z: number, h: number) {
   return (
     !!s &&
@@ -159,8 +245,10 @@ export function nativeStreets(s: StreetModel) {
 function furniture(s: StreetModel, m?: Batch, solids?: Solid[]) {
   const metal = 0x34434a,
     trim = 0xb5bec0;
-  for (const [, kind, x, z, a, solid, shelter, base, slim] of s.objects) {
+  for (const object of s.objects) {
+    const [, kind, x, z, a, solid, shelter, base, slim] = object;
     const y = streetHeight(s, x, z) ?? base;
+    if (kind === 'bench' && benchConflict(s, object)) continue;
     if (m) m.anchor = y;
     const panel = (
       u: number,

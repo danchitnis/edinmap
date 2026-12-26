@@ -2,7 +2,7 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { cityPython, webStage } from './paths.ts';
+import { cityPython, desktopPack, installedStage, webStage } from './paths.ts';
 import { createHash } from 'node:crypto';
 import { merchantStreet, streetRoutes, streetSamples } from '#city/streetRoutes.ts';
 
@@ -11,9 +11,15 @@ if (!mode || !name || !/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,48}$/.test(name))
   throw Error('Supply an action and a local stage name.');
 const root = join('build', 'staging'),
   web = join(webStage, name),
-  pack = join(root, 'desktop', name),
+  stagedPack = join(root, 'desktop', name),
   work = join(root, 'checks', name),
   exe = join('build', 'desktop', 'target', 'release', 'edinmap');
+// Once installed, the staged desktop copy can be retired. Only read-only
+// actions may reuse the launcher's pack, and only after checking the stage.
+const pack =
+  ['check', 'walk', 'mac'].includes(mode) && !existsSync(stagedPack) && installedStage() === web
+    ? desktopPack
+    : stagedPack;
 const env = { ...process.env, CITY_STREET_STAGE: web };
 function run(command: string, ...args: string[]) {
   const r = spawnSync(command, args, { stdio: 'inherit', env });

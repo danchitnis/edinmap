@@ -2,7 +2,7 @@
 
 The web and desktop apps share 57 modelled building parts, the Ross Fountain, St Andrew Square garden details and the airport surface markings. On the web, turn on **Layers → Buildings and trees**. The [web worker](../apps/web/map/city/model.worker.ts) builds the models from the existing city tiles. Walking, drone and distant camera views use the same building designs. The web app still starts on Slope.
 
-The desktop package compiles the models offline and adds [Royal Mile façade relief](royal-mile.md), citywide housing styles, trees and street furniture. The full photographic register stays out of the web renderer. The survey dialog loads its own camera and credit list.
+The desktop package compiles the models offline and adds [Royal Mile façade relief](royal-mile.md), citywide housing styles, trees and street furniture. The web app streams [fitted district finishes](blender-materials.md#trees-and-buildings) by location. Three mapped houseboats along The Shore have separate hulls and cabins. The full photographic register stays out of the web renderer. The survey dialog loads its own camera and credit list.
 
 ## What the viewer shows
 
@@ -56,6 +56,14 @@ node --test tests/survey.test.ts tests/housing.test.ts
 ```
 
 The first command rewrites the recorded samples after checking every hash. The second checks the measurements without modifying the register. Normal pack builds and offline CI need only the checked-in observations. The verifier recomputes every reference and checks that all pinned walls survived compilation.
+
+### Window and door evidence
+
+The [opening register](../cities/edinburgh/survey/openings.json) uses the original façade photo IDs. The visual review distinguished window divisions, frame or width in 763 images and marked 427 unclear. Only 96 images supported a door colour or shutter reading. Shadow, distance and occlusion limit what can be inferred. The classes describe visible appearance. They do not establish window operation, exact pane counts or current paint. The additional street photographs and the 16 validation images are outside this register.
+
+[Matching](../cities/edinburgh/survey/joinery.ts) applies direct details to the identified wall only. A fitted housing group can supply a window estimate from compatible views within 115 m and a door palette within 35 m. Elsewhere, local windows require two agreeing views within 95 m. Conflicting readings leave the corresponding detail unchanged. A local palette never places an entrance. Heriot Row and Maritime House have a recorded door bay and paint. Four Square has a red roller shutter. Mapped entrances retain priority.
+
+Run `node tools/check-openings.ts` with the web tiles and reviewed Blender export. It verifies the encoded designs against the photo matches. It writes `build/checks/opening-coverage.csv` for all 960 cells (625 m wide, British National Grid centre coordinates) and `build/checks/opening-sources.csv` with the readings and credits. Counts cover fitted building parts in the web export. Multiple parts can belong to one property. A local estimate is no substitute for a photograph of that property.
 
 ### Check against hidden observations
 

@@ -9,6 +9,7 @@ import { squareGardens } from './survey/square.ts';
 import { basin, rossFountain } from './survey/gardens.ts';
 import { openModels, geometry, type BuildingOverride } from './mesh.ts';
 import { Batch } from '../../shared/geometry.ts';
+import { surface, type Frontages } from './frontages.ts';
 export async function prepareLocal(
   id: number,
   data: Tile,
@@ -36,6 +37,7 @@ export async function prepareLocal(
       missing.push('castle.dat');
     }
   }
+  if (data.streetModel && data.s) data.streetModel.streetPaint = data.s;
 }
 // Match both the source footprint and its tile slot before replacing a model.
 // The skyline and the two near levels share the same silhouette.
@@ -58,10 +60,18 @@ export function landmarkNeeded(id: number, data: Tile, b: Building, part: number
   );
 }
 const fountainCell = tileAt(basin[0] / 10, basin[1] / 10);
-export function webGeometry(id: number, data: Tile, detail: boolean) {
+export function webGeometry(id: number, data: Tile, detail: boolean, plans?: Frontages) {
   // Keep the original wall segments for walking collisions.
   const gardens = squareGardens(data, id);
-  const buffers = [geometry(gardens?.tile ?? data, detail, undefined, undefined, webBuilding(id))];
+  const buffers = [
+    geometry(
+      gardens?.tile ?? data,
+      detail,
+      undefined,
+      (_, part) => surface(plans?.[part]),
+      webBuilding(id),
+    ),
+  ];
   if (data.streetModel) buffers.push(streetMesh(data.streetModel));
   if (gardens) buffers.push(gardens.mesh);
   if (id === fountainCell) buffers.push(rossFountain());

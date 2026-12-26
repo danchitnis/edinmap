@@ -100,12 +100,22 @@ const required = [
   'sizes.txt',
   'SHA256SUMS',
 ];
-export async function inspect(dir: string, commit: string, tag: string): Promise<Asset[]> {
+export async function inspect(
+  dir: string,
+  commit: string,
+  tag: string,
+  archived = false,
+): Promise<Asset[]> {
   if (!lstatSync(dir).isDirectory()) throw Error('Expected a release directory.');
   // Finder may write metadata when the maintainer inspects a release.
   const names = readdirSync(dir)
     .filter((name) => name !== '.DS_Store' || !lstatSync(join(dir, name)).isFile())
     .sort();
+  // Backups predating the editable scenes remain verifiable.
+  const expected =
+    archived && !names.includes('blender-sources.zip')
+      ? required
+      : [...required, 'blender-sources.zip'];
   const parts = names.filter((name) => /^edinburgh-v1\.tar\.[a-z]{3}$/.test(name));
   if (
     !parts.length ||
@@ -120,8 +130,8 @@ export async function inspect(dir: string, commit: string, tag: string): Promise
           ),
     ) ||
     names.length > 1000 ||
-    names.length !== parts.length + required.length ||
-    required.some((n) => !names.includes(n))
+    names.length !== parts.length + expected.length ||
+    expected.some((n) => !names.includes(n))
   )
     throw Error('Unexpected or missing release files.');
   const assets: Asset[] = [];
@@ -207,7 +217,7 @@ export async function syncDraft(
       '-f',
       'name=Edinburgh Map ' + tag,
       '-f',
-      'body=Download all edinburgh-v1.tar.* parts for the offline Mac viewer or web-v1.tar for the web app. Verify downloads with SHA256SUMS. See docs/desktop.md and README.md in this tag for setup. Derived city database under ODbL 1.0. See credits.txt for attribution and source terms.',
+      'body=Download all edinburgh-v1.tar.* parts for the offline Mac viewer or web-v1.tar for the web app. The separate blender-sources.zip contains editable scenes and is optional for both viewers. Verify downloads with SHA256SUMS. See docs/desktop.md and README.md in this tag for setup. Derived city database under ODbL 1.0. See credits.txt for attribution and source terms.',
       '--jq',
       '.id',
     );

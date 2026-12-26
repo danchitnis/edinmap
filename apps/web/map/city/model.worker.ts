@@ -11,6 +11,31 @@ import { spanIndex, fitSpans, type Span } from '#city/spans.ts';
 import { origin, decode, type Street, type Tile } from '#city/data.ts';
 import { skyline } from '#city/skyline.ts';
 import { type Buffers } from '../../../../shared/geometry.ts';
+import { frontageGroup, type Frontages } from '#city/frontages.ts';
+import { bakes, fetchBake } from '../gpu/bakes.ts';
+
+// Share the compact finish plans across near/skyline jobs. Never transfer
+// the photographic register or refit the neighbourhood survey in the browser.
+const districts = new Map<string, Promise<Record<number, Frontages>>>();
+async function frontages(id: number, missing: string[]) {
+  const name = bakes['district' + frontageGroup(id)];
+  if (!name) return;
+  const pending =
+    districts.get(name) ??
+    fetchBake(name, AbortSignal.timeout(15000)).then(
+      (data) => JSON.parse(new TextDecoder().decode(data)) as Record<number, Frontages>,
+    );
+  districts.delete(name);
+  districts.set(name, pending);
+  if (districts.size > 4) districts.delete(districts.keys().next().value!);
+  try {
+    return (await pending)[id];
+  } catch {
+    if (districts.get(name) === pending) districts.delete(name);
+    missing.push(name);
+    return;
+  }
+}
 
 const jobs = new Map<number, AbortController>();
 export type DetailLevel = boolean | 'skyline';
@@ -91,6 +116,7 @@ async function load(
     id,
   );
   const missing: string[] = [];
+  const finishes = frontages(id, missing);
   if (data.sections && focus && detail !== 'skyline') {
     const parts = nearbySections(data.sections, origin(id), ...focus);
     try {
@@ -138,16 +164,17 @@ async function load(
         }
       }),
   );
+  const plans = await finishes;
   if (signal.aborted) return;
   if (detail === 'skyline') {
-    const packed = skyline(id, data, extras, webBuilding(id));
+    const packed = skyline(id, data, extras, webBuilding(id), plans);
     self.postMessage(
       { id, serial, detail, skyline: packed, buffers: [], missing } satisfies Result,
       { transfer: [packed.plain.buffer, packed.facades.buffer] },
     );
     return;
   }
-  const buffers = [...webGeometry(id, data, detail), ...extras];
+  const buffers = [...webGeometry(id, data, detail, plans), ...extras];
   const transfer = new Set(buffers.flatMap((b) => [b.positions.buffer, b.attributes.buffer]));
   if (data.grade) transfer.add(data.grade.nodes.buffer as ArrayBuffer);
   transfer.add(data.land.buffer as ArrayBuffer);

@@ -12,7 +12,7 @@ export const releaseDir = join('build', 'releases');
 export const webStage = join('build', 'staging', 'web');
 // Only local development and installed-pack checks follow the app. Never
 // supply local timetable data to a production web build implicitly.
-function installedStage() {
+export function installedStage() {
   const resources = join('build', 'desktop', 'Edinmap.app', 'Contents', 'Resources');
   const marker = join(resources, 'street-stage.txt');
   if (!existsSync(marker)) return;

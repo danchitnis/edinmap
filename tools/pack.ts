@@ -287,6 +287,7 @@ for (const [area, tileName] of tiles.entries()) {
       prepareDecks(tile, id, id === deanCell ? compressed<DeanData>('dean.dat') : undefined);
     if (id === castleCell) prepareCastle(tile, compressed<Castle>('castle.dat'));
     const streets = tile.s;
+    if (tile.streetModel) tile.streetModel.streetPaint = streets;
     const { x, z } = origin(id);
     ctx.setTransform(2, 0, 0, 2, -2 * x, -2 * z);
     ctx.clearRect(x, z, span, span);

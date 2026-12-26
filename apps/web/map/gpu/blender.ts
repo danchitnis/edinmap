@@ -11,7 +11,7 @@ import { bakes, fetchBake } from './bakes.ts';
 import { placements, crown } from './placements.ts';
 import { uploadBuffer } from './resources.ts';
 
-const layers = 24;
+const layers = 28;
 const smallBytes = (4 * layers * (256 * 256 * 4 - 1)) / 3;
 function sections(bytes: ArrayBuffer) {
   const data = new DataView(bytes);

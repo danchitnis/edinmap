@@ -177,8 +177,104 @@ function inch(m: Batch, b: Building) {
   wing.gable(0, 0, 5.15, 3.58, 9.16, 2.09);
   wing.box(0, 10.68, 1.52, 0.79, 1.52, 0.52, stone);
 }
+// The Shore, OSM ways 98964607, 99972414 and 105262377 are houseboats.
+// Use each mapped waterline. Only Ocean Mist has a reviewed exterior view
+// (see docs/blender-materials.md). The others retain simple massing.
+function vessel(m: Batch, b: Building) {
+  const ring = b[6][0]!;
+  const ocean = b[0] === 197929214;
+  const deck = ocean ? 5.4 : b[0] === 199944828 ? 4.4 : 4.3;
+  const x = ring.filter((_, i) => !(i % 2)),
+    z = ring.filter((_, i) => i % 2);
+  const cx = (Math.min(...x) + Math.max(...x)) / 20,
+    cz = (Math.min(...z) + Math.max(...z)) / 20;
+  const centre: V = [cx, deck, cz];
+  m.anchor = b[1] / 10;
+  for (let i = 0; i < ring.length; i += 2) {
+    const p = (j: number, h: number): V => [
+      ring[j % ring.length]! / 10,
+      h,
+      ring[(j + 1) % ring.length]! / 10,
+    ];
+    const side = (low: number, high: number, c: number) =>
+      m.quad(p(i, low), p(i + 2, low), p(i + 2, high), p(i, high), c);
+    side(0, deck - 0.15, ocean ? 0x18202a : 0x38434a);
+    side(deck - 0.15, deck, ocean ? 0x963c32 : 0x606a70);
+    m.tri(centre, p(i, deck), p(i + 2, deck), 0x957960);
+    // Place portholes along the long hull plates, following each side's
+    // actual bearing. The reveal projects just clear of the steel.
+    const [ax, , az] = p(i, 0),
+      [bx, , bz] = p(i + 2, 0);
+    const length = Math.hypot(bx - ax, bz - az);
+    if (ocean && length > 15) {
+      const along = (bx - ax) / length,
+        across = (bz - az) / length;
+      const port = (d: number, y: number, offset: number): V => [
+        ax + along * d - across * offset,
+        y,
+        az + across * d + along * offset,
+      ];
+      for (let d = 1.5; d < length - 1; d += 2.35) {
+        for (let j = 0; j < 10; j++) {
+          const rim = (k: number, r: number): V =>
+            port(
+              d + r * Math.cos((k * Math.PI) / 5),
+              deck - 0.84 + r * Math.sin((k * Math.PI) / 5),
+              0.044,
+            );
+          m.quad(rim(j, 0.22), rim(j + 1, 0.22), rim(j + 1, 0.166), rim(j, 0.166), 0xad8e57);
+          m.tri(port(d, deck - 0.84, 0.044), rim(j, 0.166), rim(j + 1, 0.166), 0x344c58);
+        }
+      }
+    }
+  }
+  const white = 0xece9de,
+    pane = 0x2b414c,
+    wood = 0x865439;
+  if (!ocean) {
+    const tangible = b[0] === 199944828;
+    const cabin = frame(m, cx, deck, cz, tangible ? 0.13 : 0.113);
+    const length = tangible ? 14 : 17;
+    cabin.box(0, 0, 0, 3.2, 2.15, length, 0xacaeaa);
+    cabin.box(0, 2.15, 0, 3.4, 0.13, length + 0.2, 0x626d74);
+    return;
+  }
+  const { box, point } = frame(m, 4601.5, deck, -4091.5, 0.17);
+  box(0, 0, 0, 4.36, 2.55, 27, white);
+  box(0, 2.55, 0, 5.44, 0.2, 28, white);
+  box(0, 2.75, -4, 4.48, 2.21, 14, white);
+  box(0, 4.96, -4, 4.9, 0.18, 14.35, white);
+  for (const side of [-1, 1]) {
+    for (let j = -12; j <= 12; j += 2) {
+      if (side === 1 && j === -8) {
+        box(2.2, 0, j, 0.1, 2.15, 1.35, wood);
+        box(2.26, 0.8, j, 0.04, 1.2, 1.12, pane);
+      } else box(side * 2.19, 0.86, j, 0.05, 1.22, 1.44, pane);
+    }
+    for (let j = -10; j <= 2; j += 1.5) box(side * 2.25, 3.41, j, 0.06, 1.22, 1.37, pane);
+    for (const j of [-1.5, 0, 1.5]) {
+      box(j, 3.41, side * 7.02 - 4, 1.33, 1.22, 0.05, pane);
+      box(j, 0.86, side * 13.52, 1.22, 1.22, 0.05, pane);
+    }
+    for (let j = -14; j <= 14; j += 2)
+      if (side !== 1 || (j !== -8 && j !== 14)) box(side * 2.73, 0, j, 0.06, 1, 0.06, white);
+    for (const h of [0.49, 1]) {
+      box(side * 2.73, h, -11.5, 0.07, 0.065, 5, white);
+      box(side * 2.73, h, 2.5, 0.07, 0.065, 19, white);
+    }
+  }
+  m.tower(...point(0, 2.75, 6), 0.91, 0.81, 2.56, white);
+  m.tower(...point(0, 5.31, 6), 0.82, 0.82, 0.44, 0x242731);
+  m.tower(...point(0, 0, -15), 0.114, 0.06, 8.2, wood, 8);
+  box(0, 6.75, -15, 3.6, 0.095, 0.095, wood);
+}
+
 export function landmark(m: Batch, b: Building, info?: Detail) {
   const [id, base] = b;
+  if (id === 197929214 || id === 199944828 || id === 210524754) {
+    vessel(m, b);
+    return true;
+  }
   if (id !== 60951780 && id !== 123784434 && id !== 58265424) return false;
   if (id === 123784434 && !info?.tower) throw Error('Missing Liberton Kirk tower');
   m.anchor = base / 10;

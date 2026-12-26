@@ -2,20 +2,22 @@
 
 Both viewers use the same offline Blender assets. The web and Mac builds start on Ultra for new users. Existing settings are preserved. Materials apply to the 3D city, walking and flight. Terrain analysis and satellite views keep their own colours.
 
-| Profile | Web materials | Additional compressed transfer | Mac materials |
+| Profile | Web materials | Compressed material transfer | Mac materials |
 | --- | --- | --- | --- |
 | Performance | Procedural | None | Procedural |
-| Ultra | 256 × 256 | 5.77 MB | 512 × 512 |
-| Cinematic | 512 × 512 | 17.47 MB above Ultra | 512 × 512 |
+| Ultra | 256 × 256 | 5.88 MB | 512 × 512 |
+| Cinematic | 512 × 512 | 17.67 MB above Ultra | 512 × 512 |
 | High | 512 × 512 | Same as Cinematic | Web only |
 
-In Custom, Materials 2 selects Ultra detail and Materials 3 selects Cinematic detail. Leaf clusters also require Foliage 2 or higher. Close surface detail fades by 72 m on Ultra and 120 m on Cinematic. Foliage returns to the underlying tree mesh by 117 m and 165 m respectively. Automatic graphics can reduce detail during motion.
+In Custom, Materials 2 selects Ultra detail and Materials 3 selects Cinematic detail. Leaf clusters also require Foliage 2 or higher. Close surface detail fades by 72 m on Ultra and 120 m on Cinematic. Foliage returns to the underlying tree mesh by 117 m and 165 m respectively. On the web, automatic adjustments preserve enabled Blender landmarks and leaf clusters in nearby cells. Cinematic and High hold fixed quality.
 
 ## Build and restore
 
-The [web release restore](city.md#restore-a-published-release) reads the two files in the archive's `blender/` folder alongside `v1/` and saves them under `data/edinburgh/blender/`. The [desktop archive](desktop.md#install-from-matching-source-and-data) extracts its copy into `build/desktop/blender/`. The Mac installer prefers the shared data folder, then the desktop archive, then the pair embedded in the previous app. It signs the app after copying the files. Blender is only needed to regenerate them.
+The [web release restore](city.md#restore-a-published-release) reads the three runtime files in the archive's `blender/` folder alongside `v1/` and saves them under `data/edinburgh/blender/`. The [desktop archive](desktop.md#install-from-matching-source-and-data) extracts its copy into `build/desktop/blender/`. The Mac installer prefers the shared data folder, then the desktop archive, then the pair embedded in the previous app. It signs the app after copying the files. Blender is only needed to regenerate them.
 
-A live website serves compressed WebGPU assets. Use an extracted release for the original files. Older archives and source checkouts without the bakes use procedural graphics. Keep the original files outside the public directory and Git. The release script checks both against [blender.json](../cities/edinburgh/pipeline/blender.json).
+A live website serves compressed WebGPU assets. Use an extracted release for the original files. Older archives and source checkouts without the bakes use procedural graphics. Keep the original files outside the public directory and Git. The release script checks the runtime files against [blender.json](../cities/edinburgh/pipeline/blender.json).
+
+The optional `blender-sources.zip` holds the six editable projects and credits. Neither viewer downloads it. To restore the reviewed scenes, extract the six `.blend` files into `data/edinburgh/blender/`. The normal web and Mac downloads contain no Blender projects.
 
 ### Regenerate
 
@@ -24,18 +26,30 @@ Run each script in its own background Blender process with a fresh output direct
 ```sh
 blender --background --factory-startup --python-exit-code 1 --python tools/bake-city.py -- build/artwork
 blender --background --factory-startup --python-exit-code 1 --python tools/bake-landmarks.py -- build/artwork
-shasum -a 256 build/artwork/materials.bin build/artwork/landmarks.bin
+node tools/facades.ts build/shells.bin
+blender --background --factory-startup --python-exit-code 1 --python tools/bake-facades.py -- build/artwork build/shells.bin
+blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tools/blender-sources.py -- build/artwork build/editable
+shasum -a 256 build/artwork/*.bin build/editable/*.blend
 ```
 
-Review the foliage and joinery sheets, `sections.blend`, `landmarks.blend` and the landmark inventory. Cycles versions and devices can produce different bytes. Review any differences before updating the checksums and replacing the pair in `data/edinburgh/blender/`. Run `npm run build` and `npm run build:desktop` to include the updated assets.
+Review the foliage and joinery sheets, landmark inventory, fitted walls and roof colours. The shells input and editable directory must be new paths. The final step loads each scene without the workstation layout, resets output paths and verifies the object inventory after reopening. Cycles versions and devices can produce different bytes. After review, update `blender.json` and [blender-sources.json](../cities/edinburgh/pipeline/blender-sources.json) and copy the runtime binaries and cleaned scenes into `data/edinburgh/blender/`. To build just the optional archive, run `node tools/blender-sources.ts build/blender-sources.zip`.
+
+In `facades.blend`, each occupied cell is a mesh. The face attributes `Part` and `Surface` identify the footprint and finish. The `Paint` corner colours drive the material, `Bays` holds wall coordinates and the object property `frontages` holds the fitted layout. Repaint a whole principal wall or roof group. Export reads the first matching face per part and finish. To export edits, run `blender --background build/editable/facades.blend --python-exit-code 1 --python tools/bake-facades.py -- build/repaint`. Geometry changes require rebuilding the source map. Web rendering keeps the map's collision and shape data. The Mac pack compiles its own district finishes from the same survey.
 
 ### Asset formats
 
-- `materials.bin` holds an EMT4 header, 24 RGBA8 layers with mipmaps down to one pixel, and six KIT1 profiles. Materials cover walls, roofs, glass, interiors, weathering, vegetation, roads, paths, rails, rock and water. The profiles form cornices, gutters, coping, bands, sills and pipes. Only complete compatible wall rectangles receive trim. The base geometry controls collision.
+- `materials.bin` holds an EMT5 header, 28 RGBA8 layers with mipmaps down to one pixel, and six KIT1 profiles. Materials cover walls, roofs, glass, interiors, weathering, vegetation, roads, paths, rails, rock and water. The profiles form cornices, gutters, coping, bands, sills and pipes. Only complete compatible wall rectangles receive trim. The base geometry controls collision.
 - `landmarks.bin` holds an ELM1 header, the source city revision, and 22 site meshes grouped by owner cell. The web build checks the city geometry digest independently of public transport overlays. The Mac loader accepts the original revision and the reviewed public edition with identical geometry. Recheck the footprints and anchors when revising the city.
+- `facades.bin` holds an EFA1 header and per-cell arrays of finishes, rows, bays and entrance details. All web profiles share these layouts. Only matching city geometry can load them. Fifteen compressed groups total 1.40 MB for the city and load by location.
 - The browser downloads the smaller mip levels first, then the extra resolution for Cinematic and High. It verifies each compressed file before use. Landmark downloads follow nearby tiles. Switching to Performance frees the extra GPU allocations. On Mac the material array stays resident when profiles change.
 
 ## Trees and buildings
+
+The façade export covers 135,792 building parts across 688 cells. The [district rules](districts.md) classified 1,344 finishes as mapped, 19 as directly observed, 22,454 as supported by local evidence, 1,341 as inferred from nearby mapped finishes and 110,634 as estimates. These counts refer to the principal finish. They say nothing about the certainty of an individual door.
+
+The [opening register](../cities/edinburgh/survey/openings.json) records a reading or an uncertain result for each of the 1,190 façade photographs. In the web export, 19 parts have direct window evidence and 12,894 use a local estimate. Eight parts have direct door or shutter evidence and 297 use a local door estimate. Other parts retain mapped or procedural details. The [matching rules and coverage check](districts.md#window-and-door-evidence) distinguish visual estimates from identified entrances. The desktop pack uses its own geometry and material encoding.
+
+At The Shore, three mapped houseboats have their own silhouettes. The [Ocean Mist hotel](https://www.oceanmistleith.com/) at 14 Shore uses [exterior photographs](https://uk.hotels.com/ho2683501504/ocean-mist-leith-edinburgh-united-kingdom/) for the hull, white upper decks and mast. Cabins, port spacing and rail details are approximations. Tangible and La Belle Esperance use simpler shapes derived from the mapped outlines. [Gangway corrections](../cities/edinburgh/survey/shore.ts) join the estimated decks to the quay where the elevation samples intersect upper structures. These procedural models are separate from the Blender landmark library.
 
 Lower branches and the spread of mature crowns vary by location. Foliage planes stay square in world space even when the tree has a narrow or elongated crown. Shadow geometry is simpler than the close foliage and can differ at the edges.
 

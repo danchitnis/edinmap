@@ -7,6 +7,8 @@ import { royalSites } from '#city/survey/studySites.ts';
 import { surveyMap } from './survey.ts';
 import { StreetSurvey, streetSources, notes } from '#city/survey/streets.ts';
 import { observations, photoCredits } from '#city/survey/index.ts';
+import { landmark } from '#city/survey/landmarks.ts';
+import { Batch } from '../shared/geometry.ts';
 import { districtColours } from './districts.ts';
 import { castleBuildings } from '#city/castle.ts';
 import { isFurnitureOrTree } from '#city/kit.ts';
@@ -138,11 +140,13 @@ assert.equal(!!index.kit, !!index.districts);
 if (index.districts) {
   expected.push('survey.bin');
   assert.equal(index.surveyMap, sha(pack('survey.bin')));
-  assert.deepEqual(gunzipSync(pack('survey.bin')), gunzipSync(surveyMap(!!index.photo)));
+  assert.ok(
+    gunzipSync(pack('survey.bin')).equals(gunzipSync(surveyMap(!!index.photo))),
+    'This pack predates the current survey or contains different readings. Rebuild it from the matching source and city data.',
+  );
 }
 const context = new StreetSurvey([...observations, ...streetSources], notes);
 const expectedCampus = new Set(notes.filter((n) => n.campus).map((n) => n.id));
-const landmarks = new Set(observations.flatMap((p) => (p.landmark ? [p.landmark] : [])));
 const colours = index.districts ? await districtColours() : undefined;
 const used = new Set<number>(),
   direct = new Set<number>();
@@ -209,13 +213,6 @@ for (let i = 0; i < city.grid.count; i++) {
       async (file) => Uint8Array.from(web(file)).buffer,
       tile.power,
     );
-  if (tile.streetModel) {
-    const raw = gunzipSync(packed);
-    const m = JSON.parse(raw.subarray(8, 8 + raw.readUInt32LE(4)).toString()) as {
-      streetModel: unknown;
-    };
-    assert.deepEqual(m.streetModel, nativeStreets(tile.streetModel), file);
-  }
   if (colours) {
     // Recompute all eligible matches, including empty cells. Neighbouring
     // mapped paint can change the tint but never the photographic references.
@@ -239,6 +236,9 @@ for (let i = 0; i < city.grid.count; i++) {
     }
     const housing: [number, string][] = [];
     const survey: [number, number, number[], number][] = [];
+    // The pack bypasses district façades for custom models, including
+    // vessels at The Shore that have no entry in the façade photo register.
+    const custom = new Batch();
     for (const [part, b] of tile.b.entries()) {
       const campus = context.campus(b, i, part);
       if (campus) {
@@ -247,7 +247,7 @@ for (let i = 0; i < city.grid.count; i++) {
       }
       if (
         royalSites.has(b[0]) ||
-        landmarks.has(b[0]) ||
+        landmark(custom, b, tile.f?.[part]) ||
         enhancements.has(b[0]) ||
         (index.photo && b[0] === recipe.id) ||
         (tile.castle && castleBuildings.has(b[0])) ||
@@ -321,6 +321,14 @@ for (let i = 0; i < city.grid.count; i++) {
       i === deanCell ? (JSON.parse(gunzipSync(web('dean.dat')).toString()) as DeanData) : undefined,
     );
   const streets = tile.s;
+  if (tile.streetModel) {
+    tile.streetModel.streetPaint = streets;
+    const raw = gunzipSync(packed);
+    const m = JSON.parse(raw.subarray(8, 8 + raw.readUInt32LE(4)).toString()) as {
+      streetModel: unknown;
+    };
+    assert.deepEqual(m.streetModel, nativeStreets(tile.streetModel), file);
+  }
   const ids = tile.b.map((b) => b[0]);
   assert.equal(record.buildings, ids.length);
   assert.equal(record.streets, streets.length);

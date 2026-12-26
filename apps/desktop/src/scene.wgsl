@@ -578,6 +578,7 @@ fn shadeSurface(v:Output,solid:bool)->vec4<f32>{
                   textureSampleLevel(plan,streetSampler,uv+vec2(b.x,-b.y),0.)+
                   textureSampleLevel(plan,streetSampler,uv+vec2(-b.x,b.y),0.));
      }
+     if deck {paint=streetPaint(base,paint);}
      let weight=(1.-smoothstep(select(.47,.43,buildingMap),.5,extent/scene.paint.z))*(1.-smoothstep(select(.68,.77,buildingMap)*paintRange,paintRange,d));
      paintCoverage=weight*paint.a;
      leaf=mix(leaf,1.-smoothstep(.02,.072,distance(paint.rgb,vec3(.451,.553,.282))),weight*paint.a);
@@ -670,7 +671,7 @@ fn shadeSurface(v:Output,solid:bool)->vec4<f32>{
   window(noise(floor(v.world.xz*.38)+floor(v.world.y/3.2)));
   if detailed && abs(normal.y)<.25 {
     joinery=vec3(v.uv,v.baySeed);
-    base=opening(base,view,normal,footprint,amount);
+    base=opening(base,view,normal,footprint,amount,0);
   }
   if scene.effects.y>0. {
     // Jamb and lintel shade in the recessed pane.

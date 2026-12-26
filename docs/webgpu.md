@@ -13,7 +13,7 @@ See the [High and native results](webgpu-high.md), the [full app comparison](web
 
 ## Graphics profiles
 
-Choose **Graphics → Profile → High** for the largest web detail radius and two shadow cascades. The selection persists in this browser. **Ultra** remains the default. Select **Fixed quality** for repeatable comparisons. High supports adaptive scaling during movement. Cinematic uses fixed quality.
+Choose **Graphics → Profile → High** for Cinematic quality with the largest web detail radius and two shadow cascades. **Ultra** remains the default. The browser remembers both the profile and the preferred slow-frame policy. Cinematic and High lock the policy to **Fixed quality**. Switching back to Ultra, Performance or Custom restores the preference. On slower GPUs, fixed quality can reduce the frame rate.
 
 | Profile     | Nearby detail target on foot or in flight | Render scale | Shadow maps |
 | ----------- | ----------------------------------------: | -----------: | ----------: |
@@ -21,6 +21,8 @@ Choose **Graphics → Profile → High** for the largest web detail radius and t
 | Ultra       |                                     310 m |         100% |       1024² |
 | Cinematic   |                                     500 m |         100% |       2048² |
 | High        |                                     750 m |         100% |   2 × 2048² |
+
+With the [Blender assets](blender-materials.md) installed, Ultra draws the same nearby landmark models as Cinematic and High, with 256 px materials instead of 512 px. Automatic adjustments can reduce Ultra's render scale, detail radius and lighting effects. They keep Materials and Foliage at level 2 or higher when both were enabled at that level. Performance uses the original models and skips the Blender downloads.
 
 High uses Cinematic material, reflection, sky, foliage, lamp and indirect-light settings. Shadow level 4 packs a 350 m and a 1,400 m light-space view into one 4096 × 2048 texture. Both update in the same cached depth pass. The shader blends between them near the inner edge. The atlas uses 32 MiB, 28 MiB more than Ultra. Reducing Shadows to 3 releases the second cascade. The web version retains the existing geometry budgets, so dense neighbourhoods can reach the memory limit before 750 m. The aerial map selects cells by zoom. The walking camera and idle Ultra views boost reflection and indirect lighting quality.
 
@@ -63,4 +65,4 @@ Each full run writes 108 standard replays and 42 experimental ones under `build/
 
 ## Prior release
 
-The pre-migration source is available at Git revision `4798487432ca4d74a397b16da7f8e5c660888a1e`. In an independent checkout, supply the matching public city edition and locked dependencies, then run `npm run build` to recreate a WebGL 2 site. The exact comparison build, including the uncommitted pilot preparation, is also preserved locally in `build/checks/webgpu/baseline/web`. The accompanying `source.tgz` overlays the pre-migration checkout. The manifest SHA-256 is `ae14aa677365e592ca7bf80df65fd0f31b258274dc1d4c4034d451103d434033`. Keep rollback copies outside the published assets.
+The pre-migration source is available at Git revision `4798487432ca4d74a397b16da7f8e5c660888a1e`. In an independent checkout, supply the matching public city edition and locked dependencies, then run `npm run build` to recreate a WebGL 2 site. The local `build/checks/webgpu/baseline/source.tgz` contains the pilot source overlay. Regenerate the comparison build in the independent checkout when needed. The manifest SHA-256 is `ae14aa677365e592ca7bf80df65fd0f31b258274dc1d4c4034d451103d434033`. Keep rollback copies outside the published assets.

@@ -1,5 +1,6 @@
 import { cityPython } from './paths.ts';
-import { PhotoIndex } from '#city/survey/index.ts';
+import { joinery } from '#city/survey/joinery.ts';
+import { observations, PhotoIndex, type Evidence } from '#city/survey/index.ts';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -7,8 +8,8 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gzipSync, gunzipSync } from 'node:zlib';
 import { city } from '#city/index.ts';
-import { tileAt, decode } from '#city/data.ts';
-import { Colours } from '#city/districts.ts';
+import { tileAt, decode, type Building } from '#city/data.ts';
+import { centre, Colours } from '#city/districts.ts';
 import { catalogue, model } from '#city/kit.ts';
 import { type Fixture, type Instance } from '#city/streetscape.ts';
 import { vertices } from '../shared/vertices.ts';
@@ -21,6 +22,18 @@ export function buildKit() {
     return Buffer.concat([count, data]);
   });
   return gzipSync(Buffer.concat([Buffer.from('KIT1'), ...pieces]));
+}
+const photos = new Map(observations.map((p) => [p.id, p]));
+export function openingDesign(b: Building, e?: Evidence) {
+  if (!e) return 0;
+  const [x, z] = centre(b);
+  return joinery(
+    e,
+    e.refs.map((id) => {
+      const p = photos.get(id)!;
+      return Math.hypot(x - p.x, z - p.z);
+    }),
+  );
 }
 export async function districtColours() {
   const survey = new PhotoIndex();
@@ -65,8 +78,14 @@ export async function districtInputs(osm: string) {
   for (const file of [
     '../cities/edinburgh/districts.ts',
     '../cities/edinburgh/survey/index.ts',
+    '../cities/edinburgh/survey/register.ts',
+    '../cities/edinburgh/survey/joinery.ts',
+    '../cities/edinburgh/survey/openings.json',
     '../cities/edinburgh/survey/housing.ts',
     '../cities/edinburgh/survey/landmarks.ts',
+    '../cities/edinburgh/survey/shore.ts',
+    '../cities/edinburgh/spans.ts',
+    '../cities/edinburgh/crown.ts',
     '../cities/edinburgh/survey/streets.ts',
     '../cities/edinburgh/survey/streets.json',
     '../cities/edinburgh/survey/campus.ts',

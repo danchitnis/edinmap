@@ -77,7 +77,7 @@ export function graphics(refresh: () => void) {
       .map((name) => '<option>' + name + '</option>')
       .join('')}<option disabled>Custom</option></select>
     <button id="render-stats">Stats · F3</button></div>
-    <div id="high-note" hidden>For powerful GPUs · 750 m detail and two shadow maps</div>
+    <div id="high-note" hidden>Cinematic quality · 750 m detail and two shadow maps</div>
     <div id="blender-note" hidden></div>
     <select aria-label="Slow frames">${policies.map((p) => '<option>' + p + '</option>').join('')}</select>
     <div id="render-sliders"></div>
@@ -99,6 +99,9 @@ export function graphics(refresh: () => void) {
   const profile = get<HTMLSelectElement>('[aria-label=Profile]'),
     policy = get<HTMLSelectElement>('[aria-label="Slow frames"]');
   const heading = get('#frame-summary');
+  // Keep the user's slow-frame preference when a preset temporarily locks quality.
+  let preferredPolicy = policy.value;
+  const fixedPreset = () => profile.value === 'Cinematic' || profile.value === 'High';
   let chosen = profiles.Ultra.slice(),
     active = chosen.slice(),
     selected: Stage | undefined;
@@ -122,8 +125,11 @@ export function graphics(refresh: () => void) {
       )
     ) {
       profile.value = saved.profile;
-      policy.value = saved.policy;
-      chosen = saved.values;
+      preferredPolicy = saved.policy;
+      chosen =
+        saved.profile === 'Custom'
+          ? saved.values
+          : profiles[saved.profile as keyof typeof profiles].slice();
       stats.hidden = !saved.stats;
     }
   } catch {
@@ -135,7 +141,7 @@ export function graphics(refresh: () => void) {
         key,
         JSON.stringify({
           profile: profile.value,
-          policy: policy.value,
+          policy: preferredPolicy,
           values: chosen,
           stats: !stats.hidden,
         }),
@@ -194,8 +200,10 @@ export function graphics(refresh: () => void) {
     elapsed = 0;
   function reset() {
     cost = 0;
+    frames = elapsed = 0;
     scale = chosen[0]!;
     active = chosen.slice();
+    sync();
     persist();
     refresh();
   }
@@ -217,17 +225,17 @@ export function graphics(refresh: () => void) {
       chosen[i] = input.valueAsNumber;
       profile.value = 'Custom';
       reset();
-      sync();
     };
     return label;
   }
   function sync() {
     get('#high-note').hidden = profile.value !== 'High';
     const note = get('#blender-note');
-    note.hidden = !bakes.base || chosen[2]! < 2;
+    note.hidden = !bakes.base || active[2]! < 2;
     note.textContent =
-      chosen[2] === 3 ? 'Blender materials · 512 px' : 'Blender materials · 256 px';
-    policy.disabled = profile.value === 'Cinematic';
+      active[2] === 3 ? 'Blender materials · 512 px' : 'Blender materials · 256 px';
+    policy.disabled = fixedPreset();
+    policy.value = policy.disabled ? 'Fixed quality' : preferredPolicy;
     get('#render-stats').setAttribute('aria-pressed', String(!stats.hidden));
     root.querySelectorAll<HTMLInputElement>('[data-setting]').forEach((input) => {
       const i = Number(input.dataset.setting);
@@ -238,14 +246,11 @@ export function graphics(refresh: () => void) {
   labels.forEach((_, i) => get('#render-sliders').appendChild(slider(i)));
   profile.onchange = () => {
     chosen = profiles[profile.value as keyof typeof profiles].slice();
-    policy.disabled = profile.value === 'Cinematic';
     reset();
-    sync();
   };
   policy.onchange = () => {
-    if (profile.value === 'Cinematic' && policy.value !== 'Fixed quality') profile.value = 'Custom';
+    preferredPolicy = policy.value;
     reset();
-    sync();
   };
   function select(name?: Stage) {
     selected = selected === name ? undefined : name;
@@ -351,7 +356,7 @@ export function graphics(refresh: () => void) {
       frames++;
       if (elapsed > 650 && frames > 5) {
         const ratio = (elapsed * refreshHz) / (1000 * frames);
-        if (policy.value !== 'Fixed quality' && profile.value !== 'Cinematic') {
+        if (policy.value !== 'Fixed quality') {
           if (ratio > 1.11) {
             if (policy.value !== 'Resolution first' || scale <= 45) cost = Math.min(3, cost + 1);
             if (policy.value !== 'Effects first' || cost === 3) scale = Math.max(45, scale - 8);
@@ -368,8 +373,11 @@ export function graphics(refresh: () => void) {
       if (i === 0) return scale;
       if (i === 1) return cost === 3 ? Math.round(v * 0.7) : v;
       if (!cost && still && profile.value === 'Ultra' && (i === 3 || i === 8)) return 3;
+      // Crossing level 2 removes whole landmark meshes and tree crowns.
+      // Keep that geometry while scaling resolution and cheaper effects.
+      const keepGeometry = chosen[2]! >= 2 && (i === 2 || i === 5) && v >= 2;
       return Math.max(
-        v && [2, 5, 6, 7].includes(i) ? 1 : 0,
+        keepGeometry ? 2 : v && [2, 5, 6, 7].includes(i) ? 1 : 0,
         v - Math.max(0, cost - ([3, 8].includes(i) ? 0 : 1)),
       );
     });

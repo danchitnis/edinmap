@@ -1,5 +1,6 @@
 import { spacing } from './survey/housing.ts';
-import type { Finish } from './streetscape.ts';
+import type { Surface } from './frontages.ts';
+import { crownOffset } from './crown.ts';
 import { castleBuildings } from './castle.ts';
 import { castleMesh } from './castleMesh.ts';
 import { stationCell } from './dean.ts';
@@ -31,6 +32,18 @@ const stone = [
   0x93877a, 0xc0aa8d, 0xb3a18a, 0xc7b69c, 0xb0aba2, 0x9c9e9b, 0x908271, 0x998875, 0xb6aa95,
 ];
 const slate = 0x535966;
+// Corresponding district shader paints. Mapped entrances keep their position.
+const doorColours = [
+  undefined,
+  0xdbd9ca,
+  0x1b1d20,
+  0x8f1d1a,
+  0x13366b,
+  0x1b4d30,
+  0x666b70,
+  0x54301c,
+  0xdbd9ca,
+];
 function roofColour(tags: Building[7], name: string) {
   const [, material, colour] = tags ?? [];
   if (colour && /^#[0-9a-f]{6}$/i.test(colour)) return Number.parseInt(colour.slice(1), 16);
@@ -88,7 +101,7 @@ export function building(
   extra?: Detail,
   grade?: Grade,
   reliefEdge?: ReadonlySet<number>,
-  finish?: Finish,
+  finish?: Surface,
 ) {
   const [id, base, height, kind, , name, rings] = b;
   if (openModels.includes(name)) return;
@@ -304,6 +317,11 @@ export function building(
       const skin = selected ? undefined : finish;
       const rise = eave - street;
       const evidence = skin?.evidence;
+      const plan = skin?.plan;
+      const fitted = ring === outer && plan?.[4][i];
+      const note = ring === outer && plan?.[6]?.[0] === i ? plan[6] : undefined;
+      const flags = plan?.[5] ?? 0;
+      const joinery = plan?.[6] && !note ? 0 : flags >> 2;
       const observed = ring === outer && evidence?.edge === i;
       // The visible storeys can differ from roof and basement counts.
       const floors =
@@ -315,33 +333,41 @@ export function building(
             rise / evidence.floors <= (evidence.family === 'ashlar' ? 5.75 : 4.65)))
           ? evidence.floors
           : undefined;
-      const rows = Math.max(
-        1,
-        Math.min(
-          25,
-          (observed ? floors : (extra?.l ?? floors)) ??
-            Math.round(rise / (skin?.family === 'ashlar' ? 3.7 : 3.05)),
-        ),
-      );
-      const bays =
-        (observed && evidence?.bays) ||
-        Math.max(
-          1,
-          Math.round(
-            length /
-              (evidence?.housing
-                ? spacing[evidence.housing.form]
-                : skin?.family === 'modern'
-                  ? 2.85
-                  : skin?.family === 'villa'
-                    ? 3.5
-                    : 3.05),
-          ),
-        );
+      const rows = fitted
+        ? fitted >>> 16
+        : Math.max(
+            1,
+            Math.min(
+              25,
+              (observed ? floors : (extra?.l ?? floors)) ??
+                Math.round(rise / (skin?.family === 'ashlar' ? 3.7 : 3.05)),
+            ),
+          );
+      const bays = fitted
+        ? fitted & 65535
+        : (observed && evidence?.bays) ||
+          Math.max(
+            1,
+            Math.round(
+              length /
+                (evidence?.housing
+                  ? spacing[evidence.housing.form]
+                  : skin?.family === 'modern'
+                    ? 2.85
+                    : skin?.family === 'villa'
+                      ? 3.5
+                      : 3.05),
+            ),
+          );
       // Authored entrances apply only to the original wall, never its neighbours.
-      const entry =
-        observed && !extra?.d?.some(([edge]) => edge === i) ? evidence?.entrance : undefined;
-      if (skin && ring === outer && rise / rows >= 2.15) skin.edge(i, street, eave, rows, bays);
+      const entry = extra?.d?.some(([edge]) => edge === i)
+        ? undefined
+        : note && note[1] >= 0
+          ? { bay: note[1], paint: note[2] }
+          : observed
+            ? evidence?.entrance
+            : undefined;
+      if (skin && ring === outer && rise / rows >= 2.15) skin.edge?.(i, street, eave, rows, bays);
       const cuts = [0, 1];
       if (pitch && dist(a) * dist(end) < 0) cuts.push(dist(a) / (dist(a) - dist(end)));
       if (hip)
@@ -388,7 +414,9 @@ export function building(
         // Several Southhouse blocks have a brick ground storey below render.
         // Preserve the same wall coordinates above and below the material change.
         const plinth =
-          skin && evidence?.housing?.base && rows > 1 ? Math.min(top, street + rise / rows) : floor;
+          skin && (evidence?.housing?.base || flags & 1) && rows > 1
+            ? Math.min(top, street + rise / rows)
+            : floor;
         const split = Math.max(floor, plinth);
         if (skin && split > floor)
           m.quad(
@@ -397,7 +425,7 @@ export function building(
             [q.x, split, q.y],
             [p.x, split, p.y],
             0x865347,
-            skin.style >= 31 ? 34 : 14,
+            100 * joinery + (skin.style >= 31 ? 34 : 14),
             (hi - lo) * width,
             (split - street) * scale,
             (floor - street) * scale,
@@ -413,11 +441,12 @@ export function building(
             selected
               ? 65
               : skin
-                ? entry
-                  ? 20 + (skin.style % 20)
-                  : observed && evidence?.feature === 'shop'
-                    ? 40 + (skin.style % 20)
-                    : skin.style
+                ? 100 * joinery +
+                  (entry
+                    ? 20 + (skin.style % 20)
+                    : note?.[3] || (observed && evidence?.feature === 'shop')
+                      ? 40 + (skin.style % 20)
+                      : skin.style)
                 : shops || castleWall
                   ? masonryStyle
                   : extra?.d?.length
@@ -479,7 +508,7 @@ export function building(
               1.04,
               2.16,
               0.22,
-              [0x26443b, 0x273948, 0x673931][id % 3]!,
+              doorColours[Math.floor(joinery / 10)] ?? [0x26443b, 0x273948, 0x673931][id % 3]!,
               angle,
             );
             m.box(centre.x, sill + 2.32, centre.y, 1.52, 0.16, 0.33, 0xb5a993, angle);
@@ -491,7 +520,7 @@ export function building(
         const cx = (a.x + end.x) / 2,
           cz = (a.y + end.y) / 2;
         // Reuse the fascia mesh for the painted parapets of the Moredun towers.
-        const red = !pitch && evidence?.housing?.coping === 'red';
+        const red = !pitch && (evidence?.housing?.coping === 'red' || flags & 2);
         m.box(
           cx,
           eave - 0.28,
@@ -534,7 +563,8 @@ export function building(
     }
 }
 function plant(m: Batch, t: Tree, detail: boolean) {
-  const [tx, tz, ty, ht, spread, dx, dz, form] = t,
+  const [tx, tz, ty, ht, spread, , , form] = t,
+    [dx, dz] = crownOffset(t),
     x = tx / 10,
     z = tz / 10,
     y = ty / 10,
@@ -613,7 +643,7 @@ export function geometry(
   tile: Tile,
   detail: boolean,
   reliefEdges?: ReadonlyMap<number, ReadonlySet<number>>,
-  finishes?: (b: Building, index: number) => Finish | undefined,
+  finishes?: (b: Building, index: number) => Surface | undefined,
   override?: BuildingOverride,
 ) {
   const m = new Batch();
