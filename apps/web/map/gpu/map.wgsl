@@ -24,12 +24,44 @@ struct Scene {
 @group(0) @binding(4) var closeRoads:texture_2d<f32>;
 @group(0) @binding(5) var smoothSampler:sampler;
 
+@group(0) @binding(18) var materials:texture_2d_array<f32>;
+@group(0) @binding(19) var materialSampler:sampler;
+
+fn baked()->bool {return scene.map.w>0. && scene.quality.w>=2. && textureDimensions(materials).x>1u;}
+fn reach()->f32 {return select(72.,120.,scene.quality.w>=3.);}
+fn strength(d:f32)->f32 {return select(0.,1.-smoothstep(.48*reach(),reach(),d),baked());}
+
 fn clip(p:vec4f)->vec4f {
  return vec4f(p.xy, .5*(p.z+p.w),p.w);
 }
 fn output(p:vec3f,c:vec3f,uv:vec2f,kind:i32)->Output {
  let r=p-scene.eye.xyz;
- return Output(scene.projection*vec4f(r,1),p,c,uv,kind,r);
+ return Output(scene.projection*vec4f(r,1),p,c,uv,kind,r,0.);
+}
+@vertex fn landmarkVertex(@location(0) p:vec3f,@location(1) packed:u32)->Output{
+ return output(p,unpack4x8unorm(packed).bgr,vec2f(0),bitcast<i32>(packed)>>24u);
+}
+@vertex fn profileVertex(@location(0) p:vec3f,@location(1) packed:u32,@location(2) uv:vec2f,@location(3) a:vec4f,@location(4) b:vec4f)->Output{
+ // Tree instances store lean in the rotation fields. Keep the root in
+ // the surveyed position and expand the boughs around the offset crown.
+ if abs(uv.y)>1. || uv.x==2. {
+   let broad=b.y>0.;
+   let angle=noise(a.xz)*6.283185;
+   let scale=vec4f(b.x,abs(b.y),b.z,sin(angle));
+   let lean=vec3f(a.w,0.,b.w);
+   if uv.x==2. {
+    let spread=max(.26*scale.y,.5*(scale.x+scale.z));
+    let q=vec3f(p.x*spread,p.y*scale.y,p.z*spread);
+    let branch=a.xyz+lean*smoothstep(.14,.48,p.y)+q;
+    return output(branch,vec3f(88,66,50)/255.,vec2f(0.),0);
+   }
+   let point=sprayPoint(p,uv,vec4f(a.xyz+lean,cos(angle)),scale,broad);
+   let color=select(vec3f(.22,.34,.24),mix(vec3f(.31,.46,.25),vec3f(.53,.61,.29),noise(a.xz)),broad);
+   return output(point,color,step(vec2f(0),uv),-16);
+ }
+ let q=p*vec3f(b.x,abs(b.y),b.z);
+ let point=a.xyz+vec3f(q.x*a.w-q.z*b.w,q.y,q.z*a.w+q.x*b.w);
+ return output(point,unpack4x8unorm(packed).bgr,uv,0);
 }
 @vertex fn local(@location(0) p:vec3f,@location(1) info:vec3f,@location(2) uv:vec2f)->Output {
  let anchor=select(info.x,p.y,p.y<info.x-19.9);
@@ -93,7 +125,8 @@ fn daylightVisibility(p:vec3f,n:vec3f)->f32 {
  }
  return mix(result/f32((2*width+1)*(2*width+1)),outside,smoothstep(.38,.49,rim));
 }
-fn paving(p:vec2f,base:vec3f,footprint:vec2f)->vec3f {
+fn paving(world:vec3f,base:vec3f,footprint:vec2f)->vec3f {
+ let p=world.xz;
  let uv=(p-scene.road.xy)/max(1.,scene.road.z);
  let nearUV=(p-scene.near.xy)/max(1.,scene.near.z);
  if scene.road.z==0. || any(uv<vec2f(0)) || any(uv>vec2f(1)) {return base;}
@@ -103,7 +136,26 @@ fn paving(p:vec2f,base:vec3f,footprint:vec2f)->vec3f {
  }
  // Resolve the stone courses in the two street-plan paving swatches.
  var color=c.rgb;
- if scene.quality.w>0. && distance(p,scene.eye.xz)<45. {
+ let d=distance(world,scene.eye.xyz);
+ let amount=strength(d);
+ if amount>0. && c.a>.1 {
+  let stone=distance(color,vec3f(136,120,106)/255.)<.035;
+  let slab=distance(color,vec3f(182,173,158)/255.)<.035;
+  let grass=distance(color,vec3f(115,141,72)/255.)<.05;
+  let tar=distance(color,vec3f(80,85,90)/255.)<.096 || distance(color,vec3f(119,122,121)/255.)<.043;
+  let earth=distance(color,vec3f(160,135,100)/255.)<.05;
+  if stone || slab || grass || tar || earth {
+   let layer=select(select(select(select(11,12,stone),13,slab),15,grass),19,earth);
+   let scale=select(select(.333,.44,stone),.26,slab);
+   let patina=textureSampleLevel(materials,materialSampler,p*.078,10,log2(max(1.,length(footprint)*25.)));
+   let coords=p*scale+select(.14*patina.ra,vec2f(0.),slab||stone);
+   let grain=surfaceTile(layer,coords,footprint*scale,vec3f(1,0,0),vec3f(0,0,1),amount*c.a);
+   let damp=smoothstep(.65,.79,patina.r+.14*(patina.g-.5));
+   let tint=select(vec3f(.97,.97,.98),vec3f(.92,.93,.96),stone||slab)+vec3f(.19,.052,-.12)*(patina.g-.5);
+   color*=mix(vec3f(1.),tint*mix(1.,grain,select(1.,.72,tar||grass))*(1.-.13*damp),amount);
+   if !grass {pane=.12*damp*amount;}
+  }
+ }else if scene.quality.w>0. && distance(p,scene.eye.xz)<45. {
   if distance(color,vec3f(182,173,158)/255.)<.028 {
    color*=courses(p*vec2f(1.5,2.),footprint*vec2f(1.5,2.),.14,.26);
   }else if distance(color,vec3f(136,120,106)/255.)<.028 {
@@ -113,30 +165,79 @@ fn paving(p:vec2f,base:vec3f,footprint:vec2f)->vec3f {
  return mix(base,color,c.a);
 }
 @fragment fn shadeCity(v:Output)->@location(0) vec4f {
- let n=surfaceNormal(v.relative);
+ var n=surfaceNormal(v.relative);
  let view=normalize(-v.relative);
  let pixel=fwidth(v.uv);
  let grain=fwidth(v.world.xz);
- let heightPixel=fwidth(v.world.y);
- var c=v.color;
+ let span=fwidth(v.world);
+ let heightPixel=span.y;
+ let d=length(v.relative);
+ let amount=strength(d);
+ let up=vec3f(0,1,0);
  let leaf=v.kind == -1;
- if leaf && canopy(v.world){discard;}
- if v.kind>0 {c=mix(facade(v,n,view,pixel),c,smoothstep(.25,.9,max(pixel.x,pixel.y)));}
- if v.kind == -3 {c=paving(v.world.xz,c,grain);}
+ let range=reach()+45.;
+ let foliage=select(0.,1.-smoothstep(.62*range,range,d),baked() && scene.quality.x>=2.);
+ var c=v.color;
+ if v.kind == -16 {
+  let facing=abs(dot(view,n));
+  if foliage<=0. || facing<.42 {discard;}
+  let lod=log2(max(1.,.75*f32(textureDimensions(materials).x)*max(pixel.x,pixel.y)*sqrt(facing)));
+  let spray=textureSampleLevel(materials,materialSampler,v.uv,16,lod);
+  if spray.a<.38 || foliage*smoothstep(.42,.66,facing)<noise(floor(v.uv*125.)+floor(v.world.y)) {discard;}
+  let rgb=spray.rgb/max(spray.a,.01);
+  c=rgb*mix(vec3f(.83,.91,.84),v.color*vec3f(1.86,1.68,2.5),.48);
+  n=normalize(up*.82+n*.42+vec3f(rgb.r-.4,0.,rgb.g-.38)*.78);
+  return lightSurface(v,n,view,c,true);
+ }
+ if leaf && (canopy(v.world) || foliage>=1. || leafNoise(v.world*5.)<foliage){discard;}
+ if v.kind>0 {
+  let fade=smoothstep(.25,.9,max(pixel.x,pixel.y));
+  c=mix(dressedWall(v,n,view,pixel,amount,fade),c,fade);
+ }
+ if v.kind == -3 {c=paving(v.world,c,grain);}
  if v.kind == -11 {window(noise(floor(v.world.xz)));}
- if v.kind == -2 || v.kind == -4 {c*=courses(v.world.xz*vec2f(3,4),grain*vec2f(3,4),.18,.19);}
+ if v.kind == -15 {pane=1.;}
+ if v.kind == -2 || v.kind == -4 {
+  var roof=courses(v.world.xz*vec2f(3,4),grain*vec2f(3,4),.18,.19);
+  if amount>0. {
+    let axis=n.xz/max(length(n.xz),.001);
+    let u=select(vec3f(1,0,0),vec3f(-axis.y,0.,axis.x),length(n.xz)>.04);
+    let down=cross(n,u);
+    let scale=select(vec2f(.26,.298),vec2f(.178,.21),v.kind == -4);
+    let coord=vec2f(dot(u,v.world),dot(down,v.world));
+    roof=mix(roof,surfaceTile(select(1,18,v.kind == -4),coord*scale,grain*scale,u,down,amount),amount);
+  }
+  c*=roof;
+ }
  if v.kind == -5 || v.kind == -13 {
   let wallUV=vec2f(select(v.world.x,v.world.z,abs(n.x)>abs(n.z)),v.world.y)*vec2f(1.6,3.);
-  c*=courses(wallUV,vec2f(max(grain.x,grain.y),heightPixel)*vec2f(1.6,3.),.17,.21);
+  let size=vec2f(max(grain.x,grain.y),heightPixel)*vec2f(1.6,3.);
+  var stone=courses(wallUV,size,.17,.21);
+  if amount>0. {stone=mix(stone,surfaceTile(0,wallUV/vec2f(6,10),size/vec2f(6,10),cross(up,n),up,amount),amount);}
+  c*=stone;
  }
  if v.kind == -6 || v.kind == -10 {
   let scale=select(vec2f(1.5,2.),vec2f(4.,7.),v.kind == -10);
-  c*=courses(v.world.xz*scale,grain*scale,.2,.26);
+  var joints=courses(v.world.xz*scale,grain*scale,.2,.26);
+  if amount>0. {
+   let factor=select(.26,.44,v.kind == -10);
+   joints=mix(joints,surfaceTile(select(13,12,v.kind == -10),v.world.xz*factor,grain*factor,vec3f(1,0,0),vec3f(0,0,1),amount),amount);
+  }
+  c*=joints;
  }
  if v.kind == -7 {c*=.68;}
  if v.kind == -8 {c*=courses(v.world.xz*vec2f(1,5),grain*vec2f(1,5),.2,.25);}
  if v.kind == -9 {c*=.75+.46*noise(floor(v.world.xz*17.));}
  if v.kind == -12 {c*=.82+.22*leafNoise(v.world*.72)+.13*leafNoise(v.world*3.);}
+ if amount>0. {
+  if v.kind == -8 || v.kind == -9 || v.kind == -12 {
+   let layer=select(select(14,23,v.kind == -9),21,v.kind == -12);
+   let scale=select(.5,.13,v.kind == -12);
+   c*=mix(1.,surfaceTile(layer,v.uv*scale,pixel*scale,vec3f(1,0,0),up,amount),amount*.8);
+  }
+  if v.kind==0 || v.kind == -17 || v.kind == -18 {c=streetFinish(v,n,view,span,amount,c);}
+  if finish.y>0. && v.kind != -3 {c=weathered(v,n,span,c);}
+ }
  if leaf {c*=.88+.24*leafNoise(v.world*2.);}
  return lightSurface(v,n,view,c,leaf);
 }
@@ -156,11 +257,13 @@ fn paving(p:vec2f,base:vec3f,footprint:vec2f)->vec3f {
  if fade<1. || scene.solar.w>0.{c=mix(facade(v,n,view,pixel),c,fade);}
  return lightSurface(v,n,view,c,false);
 }
-fn lightSurface(v:Output,n:vec3f,view:vec3f,base:vec3f,leaf:bool)->vec4f {
+fn lightSurface(v:Output,normal:vec3f,view:vec3f,base:vec3f,leaf:bool)->vec4f {
+ var n=normal;
+ if finish.y>0. {n=normalize(n+relief);}
  let d=length(v.relative);
  var c=base;
- let metal=v.kind==0 && gilded(v.world,c);
- let rough=select(select(.79,.27,metal),.16,pane>0.);
+ let metal=(v.kind==0 && gilded(v.world,c)) || v.kind == -18;
+ let rough=mix(mix(select(.79,.27,metal),finish.x,finish.y),.16,select(f32(pane>0.),pane,baked()));
  c*=1.+(noise(floor(v.world.xz*33.))-.5)*scene.quality.w*.042*(1.-smoothstep(4.,31.,d));
  let albedo=c*c;
  let sun=brdf(n,view,scene.sun.xyz,albedo,rough,metal,f32(leaf));
@@ -168,8 +271,8 @@ fn lightSurface(v:Output,n:vec3f,view:vec3f,base:vec3f,leaf:bool)->vec4f {
  if scene.effects.x>0. && (pane>0. || metal) {
    let reflected=reflect(-view,n);
    var sky=horizon(reflected);
-   if scene.effects.x>=3. {sky=skyColor(reflected);}
-   let weight=.17+.53*pow(1.-saturate(dot(view,n)),5.);
+   if scene.effects.x>=3. {sky=skyColor(reflected);if baked(){sky=cloudSky(reflected,sky);}}
+   let weight=(.17+.53*pow(1.-saturate(dot(view,n)),5.))*select(1.,pane,baked() && !metal);
    lit=mix(lit,sky*sky,weight);
  }
  if scene.night.z>0. && d<scene.night.w {
@@ -203,7 +306,11 @@ struct Sky { @builtin(position) pos:vec4f, @location(0) ray:vec3f }
  let pos=vec4f(xy,1.,1.);
  return Sky(vec4f(xy,0.,1.),(scene.ray*pos).xyz);
 }
-@fragment fn skyPixel(v:Sky)->@location(0) vec4f {return vec4f(skyColor(normalize(v.ray)),1.);}
+@fragment fn skyPixel(v:Sky)->@location(0) vec4f {
+ let dir=normalize(v.ray);
+ var rgb=skyColor(dir);
+ if baked() && scene.quality.y>=2. {rgb=cloudSky(dir,rgb);}
+ return vec4f(rgb,1.);}
 
 struct Installation {lo:vec4f, hi:vec4f, tint:vec4f, special:vec4f}
 struct Projector {aperture:vec4f, aim:vec4f}

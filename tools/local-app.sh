@@ -79,6 +79,17 @@ revision=$(plutil -extract revision raw -o - "$city/city.json")
 case "$revision" in *[!0-9a-f]*|'') echo 'Invalid pack revision' >&2; exit 1 ;; esac
 export EDINMAP_LIGHT_CACHE="$base/work/$revision"
 cp -cR "$(cd "$city" && pwd -P)" "$app/Contents/Resources/edinburgh"
+# Source builds and extracted desktop archives share the same two files.
+# A rebuild can also reuse the embedded pair after local inputs are retired.
+for source in data/edinburgh/blender "$base/blender" "$current/Contents/Resources"; do
+  if [ -f "$source/materials.bin" ] && [ -f "$source/landmarks.bin" ]; then
+    cp "$source/materials.bin" "$source/landmarks.bin" "$app/Contents/Resources/"
+    break
+  fi
+done
+if [ ! -f "$app/Contents/Resources/materials.bin" ]; then
+  echo 'Blender assets missing. Using procedural graphics. See docs/blender-materials.md.' >&2
+fi
 if [ -n "$edition" ]; then printf '%s\n' "$edition" > "$app/Contents/Resources/street-stage.txt"; fi
 sh apps/desktop/lighting/prepare.sh "$exe" "$app/Contents/Resources/transport.bin.gz" "$city"
 sh apps/desktop/lighting/landmarks.sh "$exe" "$app/Contents/Resources/floodlights.bin.gz" "$city"

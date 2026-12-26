@@ -1,4 +1,4 @@
-import { cityInputs, pythonEnv, webStage } from '../../../tools/paths.ts';
+import { blenderRoot, cityInputs, pythonEnv, webStage } from '../../../tools/paths.ts';
 // Run from the project root. A clean checkout needs only Node to restore an
 // existing release. Source regeneration additionally uses Python and curl.
 import { spawnSync } from 'node:child_process';
@@ -16,6 +16,7 @@ import {
 import { join, resolve } from 'node:path';
 
 import lamps from './lamps.json' with { type: 'json' };
+import blender from './blender.json' with { type: 'json' };
 import previews from './previews.json' with { type: 'json' };
 import { city } from '../index.ts';
 import { validateWebManifest as validate } from './manifest.ts';
@@ -115,6 +116,11 @@ async function download(work: string, host: string | undefined) {
         : join(host ?? '', relative, name),
     }));
   const names = [...plan(files, target, '.'), ...plan(previews, 'public/views', '../views')];
+  // Release archives carry the original pair beside v1/. The live site
+  // serves only the compressed, profile-specific browser payloads.
+  if (host && !remote && existsSync(join(host, '../blender'))) {
+    names.push(...plan(blender, blenderRoot, '../blender'));
+  }
   // Restore the sidecar from matching releases. A local desktop installation
   // can also supply it without downloading any survey inputs.
   if (missing(lamps, 'public').length) {
@@ -139,7 +145,8 @@ async function download(work: string, host: string | undefined) {
         ' city files or previews missing or stale. Extract web-v1.tar and run npm run city:download -- /path/to/v1 or supply a matching site URL.',
     );
   console.log('Restoring ' + names.length + ' city assets.');
-  for (const folder of [target, 'public/views']) mkdirSync(join(work, folder), { recursive: true });
+  for (const folder of [target, 'public/views', blenderRoot])
+    mkdirSync(join(work, folder), { recursive: true });
   // Trust the hashes in this checkout, not a manifest returned by the host.
   for (let i = 0; i < names.length; i += 6) {
     const results = await Promise.allSettled(
@@ -196,6 +203,8 @@ async function main() {
     }
     mkdirSync(target, { recursive: true });
     mkdirSync('public/views', { recursive: true });
+    if (ready.some((path) => path.startsWith(blenderRoot + '/')))
+      mkdirSync(blenderRoot, { recursive: true });
     for (const path of ready) renameSync(join(work, path), path);
     console.log('City assets ready in ' + target);
   } finally {

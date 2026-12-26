@@ -103,13 +103,14 @@ fn lake(p:vec2f,d:f32)->vec3f{
 fn litGround(world:vec3f,n:vec3f,c:vec3f)->vec4f{
  let r=world-scene.eye.xyz;
  if scene.map.w==0.{return vec4f(c,1.);}
- return lightSurface(Output(vec4f(0),world,c,vec2f(0),-20,r),n,normalize(-r),c,false);
+ return lightSurface(Output(vec4f(0),world,c,vec2f(0),-20,r,0.),n,normalize(-r),c,false);
 }
 @fragment fn groundPixel(g:Ground)->@location(0) vec4f{
  let p=g.world.xz;
  let n=surfaceNormal(g.world-scene.eye.xyz);
  let width=max(.01,fwidth(g.sample.x));
  let footprint=fwidth(p);
+ let pixel=fwidth(g.world);
  let raised=tile.raster.z>0.;
  let wet=wetness(p);
  let uv=(p-scene.bounds.xy)/(scene.bounds.zw-scene.bounds.xy);
@@ -162,12 +163,26 @@ fn litGround(world:vec3f,n:vec3f,c:vec3f)->vec4f{
    var soil=select(c,colors[code],inside(localUV));
    if turf{let grass=orthophoto(p);soil+=.08*(noise(floor(p*8.))-.5)+.15*grass.a*(grass.rgb-.4);}
    let weight=select(1.-smoothstep(.46,.5,max(edge.x,edge.y)),1.,scene.map.z>0.);
-   c=mix(c,paving(p,soil,footprint),weight);
+   let dist=distance(g.world,scene.eye.xyz);
+   if baked() && dist<2.5*reach() && code!=2u {
+    let rock=abs(n.y)<.73;
+    let grass=turf || (soil.g>soil.r*1.045 && soil.g>soil.b*1.17);
+    let layer=select(select(19,20,grass),21,rock);
+    let amount=1.-smoothstep(.58*reach(),2.5*reach(),dist);
+    let scale=select(.204,.125,rock);
+    let coords=select(p,vec2f(p.x+p.y,g.world.y),rock);
+    let span=select(footprint,vec2f(pixel.x+pixel.z,pixel.y),rock);
+    let sample=surfaceTile(layer,coords*scale,span*scale,vec3f(1,0,0),select(vec3f(0,0,1),vec3f(0,1,0),rock),amount);
+    let stain=textureSampleLevel(materials,materialSampler,p*.036,10,log2(max(1.,length(pixel)*15.)));
+    let tint=select(vec3f(.91,.9,.88)+vec3f(.23,.18,.1)*(stain.r-.5),vec3f(.8,.88,.81)+vec3f(.5,.32,-.12)*(stain.g-.5),grass);
+    soil*=mix(vec3f(1.),tint*mix(1.,sample,.83),amount);
+   }
+   c=mix(c,paving(g.world,soil,footprint),weight);
   }
  }
  if satellite && !dynamic && !raised && scene.road.z>0. && g.edge.y==0. {
   let near=1.-smoothstep(90.,330.,distance(p,scene.eye.xz));
-  c=mix(c,paving(p,c,footprint),near);
+  c=mix(c,paving(g.world,c,footprint),near);
  }
  if !raised && scene.streets.z>0. && g.edge.y==0.{
   let coord=(p-scene.streets.xy)/scene.streets.z;
@@ -189,10 +204,20 @@ fn litGround(world:vec3f,n:vec3f,c:vec3f)->vec4f{
 }
 @fragment fn seaPixel(v:Output)->@location(0) vec4f{
  let p=v.world.xz;
- let n=surfaceNormal(v.relative);
+ var n=surfaceNormal(v.relative);
  let sea=wetness(p)>.56;
  if !sea && p.y>=scene.bounds.y{discard;}
- let c=select(vec3f(.4,.5,.3),lake(p,length(v.relative)),sea);
+ let d=length(v.relative);
+ var c=select(vec3f(.4,.5,.3),lake(p,d),sea);
+ if sea && baked() && d<2200. {
+  let lod=log2(max(1.,d*.055));
+  let swell=textureSampleLevel(materials,materialSampler,p*.024,22,lod);
+  let chop=textureSampleLevel(materials,materialSampler,p.yx*.119,22,lod+1.75);
+  let amount=1.-smoothstep(780.,2200.,d);
+  let slope=(swell.gb-.5)*.29+(chop.bg-.5)*.17;
+  n=normalize(n+amount*vec3f(slope.x,0.,slope.y));
+  c+=amount*((swell.r-.5)*.42+(chop.r-.5)*.29)*day();
+ }
  var rgb=litGround(v.world,n,c).rgb;
  if sea && scene.map.w>0.{rgb=mix(rgb,skyColor(reflect(normalize(v.relative),n)),.32);}
  return vec4f(rgb,1.);

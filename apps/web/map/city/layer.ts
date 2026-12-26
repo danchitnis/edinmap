@@ -89,6 +89,10 @@ export function cityLayer(scene: Scene, refresh: () => void, notice: HTMLElement
         }
         drop(r.id);
         const objects = r.buffers.filter((b) => b.positions.length).map(mesh);
+        if (objects[0]) {
+          objects[0].geometry.userData.cityCell = r.id;
+          objects[0].geometry.userData.trees = r.data.t;
+        }
         for (const obj of objects) scene.add(obj);
         const bytes = r.buffers.reduce(
           (sum, b) => sum + b.positions.byteLength + b.attributes.byteLength,

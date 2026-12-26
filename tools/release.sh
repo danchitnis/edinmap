@@ -41,11 +41,23 @@ done
 build/desktop/target/release/edinmap "$pack" --verify
 # Exclude local account names and extended attributes from archive headers.
 owner=(--uid 0 --gid 0 --uname root --gname wheel --no-xattrs --no-acls)
-tar -cf - "${owner[@]}" -C "${pack%/*}" edinburgh | split -b 1900m -a 3 - "$out/edinburgh-v1.tar."
+# Bundle only the two approved rendering files, outside the city database.
+node --input-type=module -e '
+  import { readFileSync, lstatSync } from "node:fs";
+  import { createHash } from "node:crypto";
+  import files from "./cities/edinburgh/pipeline/blender.json" with {type:"json"};
+  for(const [name,hash] of Object.entries(files)){
+    const file="data/edinburgh/blender/"+name;
+    if(!lstatSync(file).isFile() || createHash("sha256").update(readFileSync(file)).digest("hex")!==hash)
+      throw Error("Unverified rendering asset "+file);
+  }'
+rendering=(-C "$PWD/data/edinburgh" blender/materials.bin blender/landmarks.bin)
+tar -cf - "${owner[@]}" -C "${pack%/*}" edinburgh "${rendering[@]}" | split -b 1900m -a 3 - "$out/edinburgh-v1.tar."
 # Explicit manifest allowlist keeps cache files and unrelated local data out.
 node --input-type=module -e 'import {readFileSync} from "node:fs"; for(const file of Object.keys(JSON.parse(readFileSync("public/city/v1/manifest.json"))))console.log("v1/"+file)' > "$out/web-list"
 (cd public/city && tar -cf "$out/web-v1.tar" "${owner[@]}" -T "$out/web-list" credits.txt v1/{manifest,coverage,estates,sources}.json)
 tar -rf "$out/web-v1.tar" "${owner[@]}" -C public lamps.bin views/buildings.jpg views/slope.jpg views/terrain.jpg
+tar -rf "$out/web-v1.tar" "${owner[@]}" "${rendering[@]}"
 mv "$out/web-list" "$out/database-files.txt"
 cp "$pack/credits.txt" "$pack/city.json" "$out/"
 (

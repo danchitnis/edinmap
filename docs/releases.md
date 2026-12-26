@@ -4,7 +4,7 @@ Each GitHub Release pairs an existing Git tag with the web database and one comp
 
 ## Prepare locally
 
-Use a full clone on macOS with a clean working tree on `main`. Install Node 24 or 26 and the dependencies with `npm ci`. Have the [web data and previews](city.md#rebuild-the-assets), [full desktop pack](desktop.md) in `build/desktop/edinburgh` and the repo-local Cargo dependency cache ready. Run `tools/cargo.sh build --locked --release` once if the cache needs populating. Packaging builds the verifier offline and checks the existing city data. Rebuild changed data before packaging.
+Use a full clone on macOS with a clean working tree on `main`. Install Node 24 or 26 and the dependencies with `npm ci`. Have the [web data and previews](city.md#rebuild-the-assets), [full desktop pack](desktop.md) in `build/desktop/edinburgh` and the repo-local Cargo dependency cache ready. Run `tools/cargo.sh build --locked --release` once if the cache needs populating. Restore the [reviewed rendering files](blender-materials.md) in `data/edinburgh/blender/`. Both archives include only `materials.bin` and `landmarks.bin` from this folder. Packaging builds the verifier offline and checks the existing city data. Rebuild changed data before packaging.
 
 ```sh
 npm run release:prepare

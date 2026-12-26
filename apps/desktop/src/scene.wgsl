@@ -18,6 +18,8 @@ struct Scene {
 @group(1) @binding(0) var streets: texture_2d<f32>;
 @group(1) @binding(1) var streetSampler: sampler;
 @group(2) @binding(0) var plan: texture_2d<f32>;
+@group(2) @binding(1) var materials: texture_2d_array<f32>;
+@group(2) @binding(2) var materialSampler: sampler;
 @group(0) @binding(2) var transport:texture_2d<f32>;
 @group(0) @binding(3) var filtering:sampler;
 @group(0) @binding(4) var shade_sampler:sampler_comparison;
@@ -112,8 +114,12 @@ fn project(pos:vec3<f32>)->vec4<f32>{
  let scaled=pos+vec3(0.,(pos.y-scene.map.z)*(scene.map.y-1.),0.);
  return scene.projection*vec4(scaled-scene.eye.xyz,1.);
 }
-@vertex fn vertex(@location(0) point:vec3<f32>, @location(1) packed:u32, @location(2) uv:vec2<f32>,@location(3) a:vec4<f32>,@location(4) b:vec4<f32>)->Output{
- let pos=placed(point,a,b);
+// The stable opaque partition contains unscaled EDM1 building vertices.
+// It never needs an instance transform or the cutout and street branches.
+@vertex fn building_vertex(@location(0) point:vec3<f32>, @location(1) packed:u32, @location(2) uv:vec2<f32>)->Output{
+ return building(point,packed,uv);
+}
+fn building(pos:vec3<f32>,packed:u32,uv:vec2<f32>)->Output{
  var v:Output;
  v.clip=project(pos);
  v.world=pos;
@@ -121,13 +127,49 @@ fn project(pos:vec3<f32>)->vec4<f32>{
  v.color=unpack4x8unorm(packed).bgr;
  v.uv=uv;
  v.kind=bitcast<i32>(packed)>>24u;
- if v.kind == -1 && b.y>1. {
-   // Local radial vector survives rotation and non-uniform crown scale.
-   v.uv=(pos.xz-a.xz)/max(.1,.5*(b.x+b.z));
+ // Both triangles in an EDM1 box face start at its lower left corner.
+ // Keep one schedule across the entire pane, including scaled kit instances.
+ if v.kind == -11 && scene.quality.w>1. && hasCity && scene.map.x<2. {
+   v.baySeed=1.+noise(floor(pos.xz*2.)+floor(pos.y)*vec2(1.,3.));
+   v.uv=step(vec2(.001),uv);
  }
+ return v;
+}
+@vertex fn vertex(@location(0) pos:vec3<f32>,@location(1) packed:u32,@location(2) uv:vec2<f32>)->Output{
+ var v=building(pos,packed,uv);
  if v.kind==102 {
    v.clip=vec4(pos.xy,1.e-9,1.);
    v.uv.y=pos.y*0.586+scene.projection[1].w;
+ }
+ return v;
+}
+@vertex fn model_vertex(@location(0) point:vec3<f32>, @location(1) packed:u32, @location(2) uv:vec2<f32>,@location(3) a:vec4<f32>,@location(4) b:vec4<f32>)->Output{
+ var pos=placed(point,a,b);
+ // KIT1 trunks scale with crown width. Restore a minimum diameter relative
+ // to tree height for narrow crowns in the close representation.
+ if hasCity && packed==0x644b37u && scene.quality.w>1. && scene.map.x<2. {
+   let weight=clamp(scene.quality.w-1.,0.,1.)*(1.-smoothstep(55.,105.,distance(a.xz,scene.eye.xz)));
+   let width=max(b.x,b.z);
+   let extra=clamp(.66*b.y/max(.1,width)-1.,0.,2.)*weight;
+   pos+=vec3(pos.x-a.x,0.,pos.z-a.z)*extra;
+ }
+ // KIT1 spray corners are encoded by model_crown. A non-uniform
+ // transform only moves the centres. Expand each square in metres.
+ if hasCity && (packed>>24u)==240u {
+   // All six corners share this bound. Skip entire sprays beyond the
+   // longest foliage range, including when flying above the canopy.
+   if distance(a.xyz,scene.eye.xyz)>165.+1.6*length(b.xyz) {
+     var hidden:Output;
+     hidden.clip=vec4(0.,0.,-1.,1.);
+     return hidden;
+   }
+   pos=sprayPoint(point,uv,a,b,(packed&0xffffffu)!=0x37563du);
+   return building(pos,packed,step(vec2(0.),uv));
+ }
+ var v=building(pos,packed,uv);
+ if v.kind == -1 && b.y>1. {
+   // Local radial vector survives rotation and non-uniform crown scale.
+   v.uv=(pos.xz-a.xz)/max(.1,.5*(b.x+b.z));
  }
  return v;
 }
@@ -275,14 +317,32 @@ fn bridgeReflection(p:vec3<f32>,r:vec3<f32>,grazing:f32)->vec3<f32>{
  return energy*vec3(1.,.905,.78)*(scene.solar.w*fade*(.13+.71*grazing)/f32(count));
 }
 fn seaLight(pos:vec3<f32>,n:vec3<f32>,dir:vec3<f32>,d:f32)->vec3<f32>{
- let reflected=reflect(dir,n);
+ var surface=n;
+ var wave=0.;
+ if hasCity && scene.quality.w>1. && scene.map.x<2. && d<2200. {
+    // Near and horizon meshes share the same Forth surface in survey metres.
+    let lod=log2(max(1.,d*.055));
+    let swell=textureSampleLevel(materials,materialSampler,pos.xz*.024,22,lod);
+    let chop=textureSampleLevel(materials,materialSampler,pos.zx*.119,22,lod+1.75);
+    let weight=clamp(scene.quality.w-1.,0.,1.)*(1.-smoothstep(780.,2200.,d));
+    let slope=(swell.gb-.5)*.29+(chop.bg-.5)*.17;
+    surface=normalize(n+weight*vec3(slope.x,0.,slope.y));
+    wave=weight*((swell.r-.5)*.42+(chop.r-.5)*.29)*day();
+ }
+ let reflected=reflect(dir,surface);
  let grazing=pow(1.-clamp(-dir.y,0.,1.),3.);
  let sky=horizon(reflected);
  let base=mix(vec3(.034,.072,.123),vec3(.20,.36,.47),day());
  let sun=pow(max(dot(reflected,scene.sun.xyz),0.),140.)*beam()*.54;
  let ripple=.017*day()*cos(.31*pos.x+.51*pos.z)*sin(.44*pos.z+sin(.33*pos.x))*(1.-smoothstep(170.,510.,d));
- let c=mix(base,sky,.21+.57*grazing)+sun+ripple+bridgeReflection(pos,reflected,grazing);
+ let c=mix(base,sky,.21+.57*grazing)+sun+ripple+wave+bridgeReflection(pos,reflected,grazing);
  return airlight(c,dir,d,pos.y);
+}
+// Keep large-scale weathering continuous across tile and horizon transitions.
+// Use explicit mip levels here, since not all cells contain painted roads.
+fn landVariation(p:vec2<f32>,d:f32)->f32{
+ let grain=textureSampleLevel(materials,materialSampler,p*.0067,10,log2(max(1.,d*.006)));
+ return (.31*(grain.x-.5)+.17*(grain.y-.5))*(1.-smoothstep(900.,3400.,d));
 }
 @fragment fn distant_fragment(v:Output)->@location(0) vec4<f32>{
  let n=surfaceNormal(v.relative);
@@ -295,7 +355,12 @@ fn seaLight(pos:vec3<f32>,n:vec3<f32>,dir:vec3<f32>,d:f32)->vec3<f32>{
  let dir=normalize(v.world-scene.eye.xyz);
  let f=field(v.world,n,d);
  var base=v.color;
- if v.kind==100 {base=mapGround(v.world,n,base,true);}
+ if v.kind==100 {
+   base=mapGround(v.world,n,base,true);
+   if hasCity && scene.quality.w>1. && d<3400. {
+     base*=1.+clamp(scene.quality.w-1.,0.,1.)*landVariation(v.world.xz,d);
+   }
+ }
  let direct=beam()*max(dot(n,scene.sun.xyz),0.)*(1.-shade(v.world,n));
  var c=base*base*(skyFill(n,f)+direct)+pools(f,n,d);
  if v.kind==101{return vec4(seaLight(v.world,n,dir,d),1.);}
@@ -376,12 +441,13 @@ fn architecture(p:vec3<f32>,n:vec3<f32>,v:vec3<f32>,albedo:vec3<f32>,rough:f32,m
 }
 fn illuminate(v:Output,n:vec3<f32>,view:vec3<f32>,base:vec3<f32>,leaf:f32,d:f32)->vec4<f32>{
  if scene.map.x>=2.{return vec4(base*lighting(n),1.);}
- let metal=v.kind==0&&gilded(v.world,v.color);
+ let metal=(v.kind==0&&gilded(v.world,v.color))||v.kind == -18;
  let polished=v.kind%20==11||v.kind == -5;
  var rough=select(.87,.54,polished);
  if v.kind == -13||v.kind == -12{rough=.98;}
  if v.kind == -2||v.kind == -4{rough=.64;}
  if metal{rough=.285;}
+ rough=mix(rough,finish.x,finish.y);
  rough=mix(rough,.16,pane);
  let albedo=base*base;
  let f=field(v.world,n,d);
@@ -396,7 +462,11 @@ fn illuminate(v:Output,n:vec3<f32>,view:vec3<f32>,base:vec3<f32>,leaf:f32,d:f32)
  let fresnel=pow(1.-clamp(dot(n,view),0.,1.),5.);
  var reflectivity=0.;
  if scene.effects.x>0.&&(pane>0.||metal){
-   let sky=horizon(reflect(-view,n));
+   let reflected=reflect(-view,n);
+   var sky=horizon(reflected);
+   if joinery.z>0. && scene.quality.w>1. && hasCity {
+     sky=cloudSky(reflected,sky);
+   }
    reflectivity=select(pane*(.2+.64*fresnel),.48,metal);
    c=mix(c,sky*sky*select(vec3(1.),albedo,metal),reflectivity);
  }
@@ -428,7 +498,7 @@ fn illuminate(v:Output,n:vec3<f32>,view:vec3<f32>,base:vec3<f32>,leaf:f32,d:f32)
    }
  }
  var rooms=1.;
- if v.kind!=100 && v.kind!= -1 {
+ if v.kind!=100 && v.kind!= -1 && v.kind!= -16 {
     let accent=architecture(v.world,n,view,albedo,rough,metal,false);
     c+=accent.rgb;
     rooms=accent.w;
@@ -442,10 +512,18 @@ fn illuminate(v:Output,n:vec3<f32>,view:vec3<f32>,base:vec3<f32>,leaf:f32,d:f32)
  let alpha=select(1.,1.-reflectivity,scene.screen.z>.5);
  return vec4(airlight(display(c*scene.screen.w),-view,d,v.world.y),alpha);
 }
+// Negative alpha requests a cutout. Keep derivatives before that decision.
+// The solid entry point never discards, so hidden fragments can be rejected
+// before evaluating the wall and roof materials.
 @fragment fn fragment(v:Output)->@location(0) vec4<f32>{
- if v.kind==102 {
-   return vec4(skyColor(normalize((scene.inverse_view*vec4(v.world.xy,1.,1.)).xyz)),1.);
- }
+ let c=shadeSurface(v,false);
+ if c.a<0.{discard;}
+ return c;
+}
+@fragment fn solid_fragment(v:Output)->@location(0) vec4<f32>{
+ return shadeSurface(v,true);
+}
+fn shadeSurface(v:Output,solid:bool)->vec4<f32>{
  let d=distance(v.world,scene.eye.xyz);
  let view=normalize(scene.eye.xyz-v.world);
  var normal=surfaceNormal(v.relative);
@@ -457,18 +535,24 @@ fn illuminate(v:Output,n:vec3<f32>,view:vec3<f32>,base:vec3<f32>,leaf:f32,d:f32)
  let wallPixel=length(vec2(dpdx(v.uv.x),dpdy(v.uv.x)));
  let floorPixel=length(vec2(dpdx(v.uv.y),dpdy(v.uv.y)));
  let buildingMap=scene.map.x==1.;
+ let limit=mix(72.,120.,clamp(scene.quality.w-2.,0.,1.));
+ let detailed=hasCity && scene.quality.w>1. && d<limit && scene.map.x<2.;
+ let amount=clamp(scene.quality.w-1.,0.,1.)*(1.-smoothstep(.48*limit,limit,d));
+ let foliageRange=limit+45.;
+ let foliageBlend=clamp(min(scene.quality.w,scene.quality.x)-1.,0.,1.)*(1.-smoothstep(.62*foliageRange,foliageRange,d));
+ let up=vec3(0.,1.,0.);
  var base=v.color;
  var leaf=0.;
- let ground=v.kind==100;
+ let ground=!solid && v.kind==100;
  if scene.map.x>=2. && ground {return vec4(mapGround(v.world,normal,base,false),1.);}
- if ground && coveredGround(v.uv){discard;}
- if v.kind==101 {
+ if ground && coveredGround(v.uv){return vec4(-1.);}
+ if !solid && v.kind==101 {
    return vec4(seaLight(v.world,normal,-view,d),1.);
  }
  // Legacy arch meshes use an untagged deck. Only drape paint on the
  // upper carriageway, keeping the intersecting lower street separate.
- var deck=v.kind == -3;
- if v.kind==0 && normal.y>.98 && (d<70. || (buildingMap && d<900.)) {
+ var deck=!solid && v.kind == -3;
+ if !solid && v.kind==0 && normal.y>.98 && (d<70. || (buildingMap && d<900.)) {
    for(var i=0;i<16;i+=2){
      let a=scene.portals[i];
      let b=scene.portals[i+1];
@@ -479,6 +563,7 @@ fn illuminate(v:Output,n:vec3<f32>,view:vec3<f32>,base:vec3<f32>,leaf:f32,d:f32)
  }
  if ground || deck {
    if ground {let terrain=textureSampleLevel(streets,streetSampler,v.uv,0.);base=terrain.rgb;leaf=terrain.a;}
+   var paintCoverage=0.;
    let offset=v.world.xz-scene.paint.xy;
    let extent=max(abs(offset.x),abs(offset.y));
    let paintRange=select(70.,1050.,buildingMap);
@@ -494,12 +579,80 @@ fn illuminate(v:Output,n:vec3<f32>,view:vec3<f32>,base:vec3<f32>,leaf:f32,d:f32)
                   textureSampleLevel(plan,streetSampler,uv+vec2(-b.x,b.y),0.));
      }
      let weight=(1.-smoothstep(select(.47,.43,buildingMap),.5,extent/scene.paint.z))*(1.-smoothstep(select(.68,.77,buildingMap)*paintRange,paintRange,d));
+     paintCoverage=weight*paint.a;
      leaf=mix(leaf,1.-smoothstep(.02,.072,distance(paint.rgb,vec3(.451,.553,.282))),weight*paint.a);
      base=mix(base,base*(1.-paint.a)+paint.rgb,weight);
      let sett=1.-smoothstep(.013,.045,distance(paint.rgb,vec3(.533,.471,.416)));
      let paving=1.-smoothstep(.013,.045,distance(paint.rgb,vec3(.714,.678,.620)));
-     base*=mix(1.,courses(v.world.xz*vec2(6.4,3.6),pixel.xz*vec2(6.4,3.6),.37,.45),weight*sett);
-     base*=mix(1.,courses(v.world.xz*vec2(1.3,1.85),pixel.xz*vec2(1.3,1.85),.12,.26),weight*paving);
+     if detailed {
+       // Resolve the painted material before altering its colour. White,
+       // yellow and cycle-lane markings keep their original coverage.
+       let road=distance(base,vec3(.314,.333,.353))<.096;
+       let path=distance(base,vec3(.467,.478,.475))<.043;
+       let stone=sett>.4;
+       let slab=paving>.4 || distance(base,vec3(.714,.678,.620))<.039;
+       let turf=leaf>.65;
+       if road || path || slab || stone || turf || deck {
+         paintCoverage=1.;
+         let layer=select(select(select(11,12,stone),13,slab),15,turf);
+         let scale=select(select(vec2(.333),vec2(.44),stone),vec2(.26),slab);
+         // Distort the aggregate field gently at street scale to avoid
+         // repeated lines at grazing angles. Leave cut stone registered.
+         let patina=textureSampleLevel(materials,materialSampler,v.world.xz*.078,10,log2(max(1.,length(pixel.xz)*25.)));
+         let uvTile=v.world.xz*scale+select(.14*patina.ra,vec2(0.),slab||stone);
+         var tile=surfaceTile(layer,uvTile,pixel.xz*scale,vec3(1.,0.,0.),vec3(0.,0.,1.),amount);
+         let damp=smoothstep(.65,.79,patina.r+.14*(patina.g-.5));
+         var tint=vec3(1.);
+         if turf {
+           tile=mix(1.,tile,.46);
+           relief*=.64;
+           tint=vec3(.83,.91,.9)+vec3(.35,.2,-.09)*(patina.r-.46);
+         }else if slab || stone {
+           tint=select(vec3(.92,.93,.96),vec3(.91,.96,1.05),stone);
+           // Vary the mineral colour independently of the baked joint relief.
+           tint+=vec3(.19,.052,-.12)*(patina.g-.5);
+           pane=.12*damp*amount;
+         }else if road || path {
+           tint=vec3(.97,.97,.98)*(1.+.14*(patina.r-.5)+.11*(patina.g-.5));
+           tile=mix(1.,tile,.82-.38*smoothstep(5.,24.,d));
+           relief*=.74;
+           pane=.12*damp*amount;
+         }
+         if !turf {tint*=1.-.13*damp;}
+         if amount<1. && (stone || slab) {
+           let unit=select(vec2(1.3,1.85),vec2(6.4,3.6),stone);
+           let joints=courses(v.world.xz*unit,pixel.xz*unit,select(.12,.37,stone),select(.26,.45,stone));
+           base*=mix(1.,joints,(1.-amount)*weight);
+         }
+         base*=mix(vec3(1.),tint*tile,amount);
+       }
+     }else{
+       base*=mix(1.,courses(v.world.xz*vec2(6.4,3.6),pixel.xz*vec2(6.4,3.6),.37,.45),weight*sett);
+       let slabs=vec2(1.3,1.85);
+       let pattern=courses(v.world.xz*slabs,pixel.xz*slabs,.12,.26);
+       base*=mix(1.,pattern,weight*paving);
+     }
+   }
+   if hasCity && scene.quality.w>1. && scene.map.x<2. && d<3400. {
+     let exposed=clamp(1.-paintCoverage,0.,1.);
+     let detailWeight=clamp(scene.quality.w-1.,0.,1.);
+     base*=1.+detailWeight*exposed*landVariation(v.world.xz,d);
+     // Unpainted ground includes fields, gravel yards and the shore.
+     // The original land mask and colour keep districts distinct.
+     if exposed>.015 && d<2.5*limit {
+       let grass=leaf>.6 || (base.g>base.r*1.045 && base.g>base.b*1.17);
+       let rock=abs(normal.y)<.73;
+       let layer=select(select(19,20,grass),21,rock);
+       let strength=exposed*detailWeight*(1.-smoothstep(.58*limit,2.5*limit,d));
+       let scale=select(.204,.125,rock);
+       let uv=select(v.world.xz,vec2(v.world.x+v.world.z,v.world.y),rock);
+       let span=select(pixel.xz,vec2(pixel.x+pixel.z,pixel.y),rock);
+       let tile=surfaceTile(layer,scale*uv,scale*span,vec3(1.,0.,0.),select(vec3(0.,0.,1.),up,rock),strength);
+       let wash=textureSampleLevel(materials,materialSampler,v.world.xz*.036,10,log2(max(1.,length(pixel)*15.)));
+       let tint=select(vec3(.91,.9,.88)+vec3(.23,.18,.1)*(wash.r-.5),
+          vec3(.8,.88,.81)+vec3(.5,.32,-.12)*(wash.g-.5),grass);
+       base*=mix(vec3(1.),tint*mix(1.,tile,.83),strength);
+     }
    }
  }
  if ground {
@@ -507,7 +660,7 @@ fn illuminate(v:Output,n:vec3<f32>,view:vec3<f32>,base:vec3<f32>,leaf:f32,d:f32)
    let a=scene.portals[i];
    let b=scene.portals[i+1];
    let p=v.world.xz-a.xy;
-   if abs(dot(p,a.zw))<b.x && abs(dot(p,vec2(-a.w,a.z)))<b.y {discard;}
+   if abs(dot(p,a.zw))<b.x && abs(dot(p,vec2(-a.w,a.z)))<b.y {return vec4(-1.);}
   }
   base*=1.+(.08*(noise(floor(v.world.xz*8.))-.5)+.09*(noise(floor(v.world.xz*51.))-.5))*(1.-smoothstep(4.,48.,d));
  }else if v.kind == -15 {
@@ -515,12 +668,29 @@ fn illuminate(v:Output,n:vec3<f32>,view:vec3<f32>,base:vec3<f32>,leaf:f32,d:f32)
   pane=1.;
  }else if v.kind == -11 {
   window(noise(floor(v.world.xz*.38)+floor(v.world.y/3.2)));
+  if detailed && abs(normal.y)<.25 {
+    joinery=vec3(v.uv,v.baySeed);
+    base=opening(base,view,normal,footprint,amount);
+  }
   if scene.effects.y>0. {
     // Jamb and lintel shade in the recessed pane.
     base*=.76+.24*smoothstep(0.,.095,min(abs(v.uv.x),abs(v.uv.y)));
   }
- }else if v.kind == -1 {
-  if canopy(v.world){discard;}
+ }else if !solid && v.kind == -16 {
+  // Suppress edge-on sheets and compensate for the larger footprint on
+  // oblique leaves. Keep the samples fixed to the branches during motion.
+  let facing=abs(dot(view,normal));
+  if foliageBlend<=0. || facing<.42 {return vec4(-1.);}
+  let lod=log2(max(1.,384.*max(footprint.x,footprint.y)*sqrt(facing)));
+  let spray=textureSampleLevel(materials,materialSampler,v.uv,16,lod);
+  if spray.a<.38 || foliageBlend*smoothstep(.42,.66,facing)<noise(floor(v.world.xz*6.+v.world.y*4.)) {return vec4(-1.);}
+  let foliage=spray.rgb/max(spray.a,.01);
+  base=foliage*mix(vec3(.83,.91,.84),v.color*vec3(1.86,1.68,2.5),.48);
+  normal=normalize(up*.82+normal*.42+vec3(foliage.r-.4,0.,foliage.g-.38)*.78);
+  leaf=1.;
+ }else if !solid && v.kind == -1 {
+  if hasCity && scene.map.x<2. && (foliageBlend>=1. || leafNoise(v.world*5.)<foliageBlend) {return vec4(-1.);}
+  if canopy(v.world){return vec4(-1.);}
   leaf=1.;
   let grain=leafNoise(v.world*9.);
   let cluster=leafNoise(v.world*2.4);
@@ -540,19 +710,26 @@ fn illuminate(v:Output,n:vec3<f32>,view:vec3<f32>,base:vec3<f32>,leaf:f32,d:f32)
   let block=vec2(v.uv.x*1.6+floor(v.world.y*3.6)*.5,v.world.y*3.6);
   let stoneFade=1.-smoothstep(.06,.32,max(footprint.x,footprint.y));
   let joint=max(abs(fract(block.x)-.5),abs(fract(block.y)-.5));
-  base*=mix(1.,.96+.13*noise(floor(block))-.13*smoothstep(.46,.5,joint),stoneFade);
+  var pattern=.96+.13*noise(floor(block))-.13*smoothstep(.46,.5,joint);
+  if detailed {
+    let scale=vec2(1.6,3.6)/vec2(6.,10.);
+    let tile=surfaceTile(0,vec2(v.uv.x,v.world.y)*scale,vec2(footprint.x,pixel.y)*scale,cross(up,normal),up,amount*stoneFade);
+    pattern=mix(pattern,tile,amount);
+  }
+  base*=mix(1.,pattern,stoneFade);
   if v.uv.y>0. && v.uv.y<.45 { base*=.77; }
  }else if v.kind>0 && v.kind<=95 && (buildingMap || d<scene.sun.w) {
   let travelFade=max(smoothstep(.6*scene.sun.w,scene.sun.w,d),smoothstep(.38,1.5,max(footprint.x,footprint.y)));
   let mapFade=max(smoothstep(.19,.87,d*scene.effects.w),smoothstep(.32,1.05,max(wallPixel,floorPixel)));
   let fade=select(travelFade,mapFade,buildingMap);
   if fade<1. {
-    base=mix(facade(v,normal,view,footprint),base,fade);
+    let wall=dressedWall(v,normal,view,footprint,select(0.,amount,detailed),fade);
+    base=mix(wall,base,fade);
     // Fade the material along with the colour at the façade cutoff.
     pane*=1.-fade;
     room*=1.-fade;
   }
- }else if v.kind==0 && abs(normal.y)<.25 && d<scene.sun.w {
+ }else if !solid && v.kind==0 && abs(normal.y)<.25 && d<scene.sun.w {
   // Break up broad masonry faces without adding detail to glass or trim.
   // Global height keeps the courses aligned on neighbouring wall segments.
   let face=select(v.world.z,v.world.x,abs(normal.z)>abs(normal.x));
@@ -563,13 +740,29 @@ fn illuminate(v:Output,n:vec3<f32>,view:vec3<f32>,base:vec3<f32>,leaf:f32,d:f32)
   let mortar=smoothstep(.43,.50,max(joints.x,joints.y));
   let broad=smoothstep(1.,4.,max(v.uv.x,v.uv.y));
   let fade=1.-smoothstep(15.,clamp(scene.sun.w,20.,100.),d);
-  base*=mix(1.,stone-.12*mortar,broad*fade);
+  var pattern=stone-.12*mortar;
+  if detailed && broad>0. && !gilded(v.world,v.color) {
+    let scale=vec2(1.45,3.4)/vec2(6.,10.);
+    let axis=select(vec3(0.,0.,1.),vec3(1.,0.,0.),abs(normal.z)>abs(normal.x));
+    let tile=surfaceTile(0,vec2(face,v.world.y)*scale,vec2(dot(pixel,axis),pixel.y)*scale,axis,up,amount*broad*fade);
+    pattern=mix(pattern,tile,amount);
+  }
+  base*=mix(1.,pattern,broad*fade);
  }else if v.kind == -2 || v.kind == -4 {
   let size=select(vec2(.32,.21),vec2(1.07,4.6),v.kind == -4);
   let axis=normal.xz/max(length(normal.xz),.001);
   let slope=vec2(dot(axis,v.world.zx*vec2(1.,-1.)),dot(axis,v.world.xz));
   let roof=select(v.world.xz,slope,length(normal.xz)>.04);
-  base*=courses(roof/size,pixel.xz/size,.19,.24);
+  var pattern=courses(roof/size,pixel.xz/size,.19,.24);
+  if detailed {
+    let scale=1./(size*vec2(12.,16.));
+    let u=select(vec3(1.,0.,0.),vec3(-axis.y,0.,axis.x),length(normal.xz)>.04);
+    let down=select(vec3(0.,0.,1.),cross(normal,u),length(normal.xz)>.04);
+    let tiles=select(scale,vec2(.178,.21),v.kind == -4);
+    let tile=surfaceTile(select(1,18,v.kind == -4),roof*tiles,pixel.xz*tiles,u,down,amount);
+    pattern=mix(pattern,tile,amount);
+  }
+  base*=pattern;
  }else if v.kind == -5 || v.kind == -13 {
   let along=abs(normal.z)>abs(normal.x);
   let scale=vec2(1.09,2.55);
@@ -579,12 +772,28 @@ fn illuminate(v:Output,n:vec3<f32>,view:vec3<f32>,base:vec3<f32>,leaf:f32,d:f32)
    let fleck=crag_noise(pattern*vec2(1.,.56));
    base*=.975+.32*(mineral-.5)+.27*(fleck-.5);
   }
-  base*=courses(pattern,select(pixel.zy,pixel.xy,along)*scale,.12,.28);
+  let span=select(pixel.zy,pixel.xy,along)*scale;
+  var wall=courses(pattern,span,.12,.28);
+  if detailed {
+    let axis=select(vec3(0.,0.,1.),vec3(1.,0.,0.),along);
+    let cell=vec2(6.,10.);
+    let tile=surfaceTile(0,pattern/cell,span/cell,axis,up,amount);
+    wall=mix(wall,tile,amount);
+  }
+  base*=wall;
  }else if v.kind == -6 {
   let scale=vec2(1.3,1.85);
-  base*=courses(v.world.xz*scale,pixel.xz*scale,.12,.27);
+  var paving=courses(v.world.xz*scale,pixel.xz*scale,.12,.27);
+  if detailed {
+    paving=mix(paving,surfaceTile(13,v.world.xz*.26,pixel.xz*.26,vec3(1.,0.,0.),vec3(0.,0.,1.),amount),amount);
+  }
+  base*=paving;
  }else if v.kind == -12 {
   // Same world-space fractures and distance filter as the web material.
+  if detailed {
+    let across=normalize(vec3(normal.z+.0001,0.,-normal.x));
+    base*=mix(1.,surfaceTile(21,v.uv*.13,footprint*.13,across,up,amount),amount*.72);
+  }
   let p=v.uv+v.uv.yx*vec2(.28,-.19);
   let span=length(footprint);
   let seam=crag_noise(p*vec2(.27,.17)+crag_noise(p*.63)*.64);
@@ -596,12 +805,22 @@ fn illuminate(v:Output,n:vec3<f32>,view:vec3<f32>,base:vec3<f32>,leaf:f32,d:f32)
     +.51*grain*(1.-smoothstep(.48,1.6,span));
  }else if v.kind == -10 {
   let scale=vec2(3.6,6.4);
-  base*=courses(v.uv.yx*scale,footprint.yx*scale,.44,.48);
+  var sett=courses(v.uv.yx*scale,footprint.yx*scale,.44,.48);
+  if detailed {
+    sett=mix(sett,surfaceTile(12,v.uv*.44,footprint*.44,vec3(1.,0.,0.),vec3(0.,0.,1.),amount),amount);
+  }
+  base*=sett;
  }else if v.kind == -8 {
+  if detailed {
+    base*=mix(1.,surfaceTile(14,v.uv*.58,footprint*.58,vec3(1.,0.,0.),up,amount),amount);
+  }
   base*=.9+.22*(noise(floor(v.uv*vec2(7.,43.)))-.5)-.28*(1.-smoothstep(0.,.055,fract(v.uv.x*6.)));
  }else if v.kind == -9 {
   let x=abs(v.uv.y);
   let tie=abs(fract(v.uv.x/.62)-.5)*.62;
+  if detailed && (tie>=.11 || x>=1.24) && abs(x-.754)>.045 {
+    base*=mix(1.,surfaceTile(23,v.uv*.47,footprint*.47,vec3(1.,0.,0.),vec3(0.,0.,1.),amount),amount);
+  }
   let fade=1.-smoothstep(.08,.44,footprint.x);
   base+=.21*fade*(noise(floor(v.uv*22.))-.5);
   if tie<.11 && x<1.24 {base=mix(base,vec3(.23,.2,.18),fade);}
@@ -614,8 +833,17 @@ fn illuminate(v:Output,n:vec3<f32>,view:vec3<f32>,base:vec3<f32>,leaf:f32,d:f32)
  }else if deck {
   base*=1.+.115*(noise(floor(v.world.xz*26.))-.5)*(1.-smoothstep(4.,22.,d));
  }
+ if !solid && detailed && (v.kind==0 || v.kind == -17 || v.kind == -18) && !deck {
+  base=streetFinish(v,normal,view,pixel,amount,base);
+ }
+ // A longer weathering scale keeps adjacent bays from repeating the same
+ // colour and extends vertical deposits down the stone below projecting trim.
+ if detailed && finish.y>0. && !(ground || deck) {
+   base=weathered(v,normal,pixel,base);
+ }
  let micro=(noise(floor(v.world.xz*37.+v.world.y*43.))-.5)*(1.-smoothstep(4.,31.,d));
  if pane==0. {base*=1.+micro*scene.quality.w*select(.042,.093,leaf>.5);}
+ if finish.y>0. {normal=normalize(normal+relief);}
  return illuminate(v,normal,view,base,leaf,d);
 }
 
@@ -659,3 +887,12 @@ fn lampCore(uv:vec2<f32>)->f32{
  }
  return vec4(v.colour*glow,0.);
 }
+
+@fragment fn sky_fragment(v:Output)->@location(0) vec4<f32>{
+   let dir=normalize((scene.inverse_view*vec4(v.world.xy,1.,1.)).xyz);
+   let sky=skyColor(dir);
+   if scene.quality.w>1. && hasCity && scene.map.x<2. {
+     return vec4(cloudSky(dir,sky),1.);
+   }
+   return vec4(sky,1.);
+ }

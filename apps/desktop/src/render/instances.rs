@@ -22,37 +22,72 @@ pub(super) struct Library {
     pub identity: w::Buffer,
     vertices: Option<w::Buffer>,
     ranges: Vec<Range<u32>>,
+    trees: [u32; 3],
+    pub sections: Option<usize>,
 }
 impl Library {
-    pub fn new(device: &w::Device, models: &[Vec<u8>]) -> Self {
+    pub fn new(
+        device: &w::Device,
+        models: &[Vec<u8>],
+        street_detail: bool,
+        sections: &[Vec<u8>],
+    ) -> Self {
         let mut data = Vec::new();
         let mut ranges = vec![];
-        for model in models {
+        let mut trees = [0; 3];
+        for model in models.iter().chain(sections) {
             let start = data.len() as u32 / 24;
             data.extend_from_slice(model);
-            ranges.push(start..data.len() as u32 / 24);
+            if street_detail && ranges.len() < 3 {
+                streetscape::model_crown(&mut data, ranges.len());
+                trees[ranges.len()] = data.len() as u32 / 24;
+            }
+            ranges.push(start..start + model.len() as u32 / 24);
         }
         let origin = [0f32, 0., 0., 1., 1., 1., 1., 0.];
         Self {
             identity: buffer(device, bytemuck::cast_slice(&origin)),
             vertices: (!data.is_empty()).then(|| buffer(device, &data)),
             ranges,
+            trees,
+            sections: (!sections.is_empty()).then_some(models.len()),
         }
     }
-    pub fn draw(&self, pass: &mut w::RenderPass, instances: &Instances, centre: Vec2, detail: f32) {
+    pub fn draw(
+        &self,
+        pass: &mut w::RenderPass,
+        instances: &Instances,
+        centre: Vec2,
+        detail: f32,
+        leaves: bool,
+        profiles: bool,
+    ) {
         let Some(vertices) = &self.vertices else {
             return;
         };
         pass.set_vertex_buffer(0, vertices.slice(..));
         pass.set_vertex_buffer(1, instances.transforms.slice(..));
         for group in &instances.groups {
+            let section = self.sections.is_some_and(|base| group.model >= base);
+            if section && !profiles {
+                continue;
+            }
             let range = match group.model {
+                _ if section => detail.clamp(75., 135.),
                 0..=2 => 1450.,
                 12..=17 | 24 => detail.clamp(85., 350.),
                 _ => 650.,
             };
             if group.centre.distance_squared(centre) < (range + group.radius).powi(2) {
-                pass.draw(self.ranges[group.model].clone(), group.range.clone());
+                let mut vertices = self.ranges[group.model].clone();
+                if leaves
+                    && group.model < 3
+                    && self.trees[group.model] > 0
+                    && group.centre.distance_squared(centre) < (210. + group.radius).powi(2)
+                {
+                    vertices.end = self.trees[group.model];
+                }
+                pass.draw(vertices, group.range.clone());
             }
         }
     }
@@ -73,7 +108,7 @@ fn transform([_, x, y, z, angle, w, h, d]: [f32; 8]) -> [f32; 8] {
 }
 // KIT1 keeps façade trim in slots 12–17 and 24.
 fn cluster_size(model: usize) -> f32 {
-    if matches!(model, 12..=17 | 24) {
+    if matches!(model, 12..=17 | 24..) {
         125.
     } else {
         625.

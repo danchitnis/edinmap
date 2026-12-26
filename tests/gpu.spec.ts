@@ -189,3 +189,57 @@ test('High is optional, survives a reload and releases its second shadow cascade
   await expect(page.locator('#gpu-requirements')).toBeHidden();
   expect(errors).toEqual([]);
 });
+
+test('Blender textures follow the requested profile while walking', async ({ page }) => {
+  const requests: string[] = [];
+  page.on('request', (req) => {
+    const key = /\/blender-(\w+)-/.exec(req.url())?.[1];
+    if (key) requests.push(key);
+  });
+  await page.addInitScript(() => {
+    localStorage.setItem(
+      'edinmap.graphics.v1',
+      JSON.stringify({
+        profile: 'Performance',
+        policy: 'Fixed quality',
+        values: [70, 190, 1, 1, 1, 1, 1, 1, 0],
+        stats: false,
+      }),
+    );
+    const create = Object.getOwnPropertyDescriptor(GPUDevice.prototype, 'createTexture')!
+      .value as typeof GPUDevice.prototype.createTexture;
+    GPUDevice.prototype.createTexture = function (options) {
+      const tex = create.call(this, options);
+      if (tex.label === 'Blender materials') {
+        document.body.dataset.bake = String(tex.width);
+        const destroy = tex.destroy.bind(tex);
+        tex.destroy = () => {
+          document.body.dataset.dropped = String(tex.width);
+          destroy();
+        };
+      }
+      return tex;
+    };
+  });
+  await page.goto('/' + fixtures.walk);
+  await expect(page.locator('#walk-hint')).toContainText('WASD');
+  expect(requests).toEqual([]);
+  const toggle = page.locator('#render-toggle');
+  await toggle.click();
+  const profile = page.getByLabel('Profile', { exact: true });
+  const body = page.locator('body');
+  await profile.selectOption('Ultra');
+  test.skip(await page.locator('#blender-note').isHidden(), 'Optional Blender pack unavailable');
+  await expect(body).toHaveAttribute('data-bake', '256');
+  expect(requests).not.toContain('fine');
+  await profile.selectOption('Cinematic');
+  await expect(body).toHaveAttribute('data-bake', '512');
+  await profile.selectOption('High');
+  await profile.selectOption('Ultra');
+  await expect(body).toHaveAttribute('data-dropped', '512');
+  await profile.selectOption('Performance');
+  await expect(body).toHaveAttribute('data-dropped', '256');
+  expect(requests.filter((x) => x === 'base')).toHaveLength(1);
+  expect(requests.filter((x) => x === 'fine')).toHaveLength(1);
+  await expect(page.locator('#gpu-requirements')).toBeHidden();
+});

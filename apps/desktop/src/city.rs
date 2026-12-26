@@ -167,7 +167,7 @@ fn valid_item(row: &[f32; 8], n: usize) -> bool {
         && row.iter().all(|x| x.is_finite() && x.abs() < 50000.)
         && row[5..].iter().all(|&v| v > 0. && v < 100.)
 }
-fn decode_models(data: &[u8]) -> Result<Vec<Vec<u8>>> {
+pub(crate) fn decode_models(data: &[u8]) -> Result<Vec<Vec<u8>>> {
     ensure!(data.len() < 8 << 20, "Oversized model library");
     let mut input = data
         .strip_prefix(b"KIT1")
@@ -676,6 +676,9 @@ impl Tile {
             .street
             .as_ref()
             .map_or(&[], |s| s.lamps.as_slice())
+    }
+    pub fn passages(&self) -> &[Vec<f32>] {
+        &self.collision.passages
     }
     pub fn footprints(&self) -> &[Vec<Vec<f32>>] {
         &self.collision.buildings

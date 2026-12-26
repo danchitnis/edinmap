@@ -7,6 +7,7 @@ Run commands from the repository root. The source folders are `apps/`, `cities/`
 | Directory | Purpose and recovery |
 | --- | --- |
 | `data/edinburgh/inputs/` | Local survey originals, reference photos, inventories and indexes used by reconstruction. Back up these inputs. Some source URLs change over time. `CITY_CACHE` can point to an alternate input directory. |
+| `data/edinburgh/blender/` | [Shared rendering assets](blender-materials.md) and local editable scenes. The web release archive restores the two binary files. |
 | `data/edinburgh/prepared/` | Transferable navigation, furniture, terrain and relief inputs for offline compilation. Keep them with the corresponding data revision. |
 | `public/city/` and `public/views/` | Inputs to the web build. Git tracks the metadata. Restore the compiled files and JPEG previews from the [matching release](city.md#restore-a-published-release). |
 | `build/desktop/edinburgh/` | Pack input for a fresh installation. For a street installation this path can link to the verified map inside `build/desktop/Edinmap.app`. The launcher always reads its embedded map. |

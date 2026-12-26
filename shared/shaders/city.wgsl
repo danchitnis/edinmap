@@ -13,7 +13,8 @@ struct Output {
  @location(1) color:vec3<f32>,
  @location(2) uv:vec2<f32>,
  @location(3) @interpolate(flat) kind:i32,
- @location(4) relative:vec3<f32>
+ @location(4) relative:vec3<f32>,
+ @location(5) @interpolate(flat) baySeed:f32
 }
 
 fn noise(p:vec2<f32>)->f32{
@@ -127,6 +128,12 @@ fn courses(coord:vec2<f32>,pixel:vec2<f32>,variation:f32,depth:f32)->f32{
 }
 var<private> pane:f32;
 var<private> room:f32;
+// Only exposed masonry carries a replaceable course pattern. Each
+// renderer can substitute a material without projecting it over joinery.
+var<private> masonry:f32;
+// Bay-local coordinates for the optional baked joinery layers. Zero means
+// retain the original treatment, negative values denote a panelled door.
+var<private> joinery:vec3<f32>;
 // Window IDs must be constant over a whole bay. Reconstructed face normals
 // vary per pixel at city coordinates and must never seed the schedule.
 fn window(seed:f32){
@@ -180,7 +187,8 @@ fn district(v:Output,normal:vec3<f32>,view:vec3<f32>,pixel:vec2<f32>)->vec3<f32>
    wall*=1.+fine*.075*(noise(floor(v.uv*65.))-.5);
  }else{
    let scale=select(select(vec2(1.5,2.85),vec2(.98,2.04),ashlar),vec2(4.3,12.5),brick);
-   wall*=courses(v.uv*scale,pixel*scale,select(.17,.08,ashlar),select(.135,.08,ashlar));
+   masonry=courses(v.uv*scale,pixel*scale,select(.17,.08,ashlar),select(.135,.08,ashlar));
+   wall*=masonry;
    if brick{wall=mix(wall,vec3(.77,.66,.55),.26*fine*step(.88,fract(v.uv.y*12.5)));}
  }
  if ashlar && ij.y==0. {
@@ -194,6 +202,7 @@ fn district(v:Output,normal:vec3<f32>,view:vec3<f32>,pixel:vec2<f32>)->vec3<f32>
  let glass=mix(vec3(.093,.14,.18),vec3(.31,.41,.46),s*.5+f.y*.36);
 
  if shop{
+  masonry=0.;
   let fascia=select(vec3(.12,.26,.23),vec3(.36,.15,.12),v.color.r>.7);
   if f.y<.13 || f.y>.74 || q.x>.464 {return fascia;}
   if q.x<.014||abs(f.y-.61)<.014 {return fascia;}
@@ -203,15 +212,18 @@ fn district(v:Output,normal:vec3<f32>,view:vec3<f32>,pixel:vec2<f32>)->vec3<f32>
  if door{
    let arch=ashlar&&length(vec2((f.y-.59)*.94,q.x))<.204;
    if (q.x<.23 && f.y<.74)||arch{
+    masonry=0.;
     if arch&&f.y>.67 {pane=1.;return glass;}
     if q.x>.173||f.y>.67 {return surround;}
+    joinery=vec3((f.x-.5)/.346+.5,f.y/.67,-1.-s);
     let paint=select(vec3(.13,.24,.22),vec3(.29,.1,.097),s>.56);
     let panel=abs(fract(vec2(f.x*6.,f.y*4.5))-.5);
     return paint*(.74+.26*step(max(panel.x,panel.y),.39));
    }
  }else{
-   if q.x<width+.048&&q.y<cap+.036 {wall=surround*select(1.,.76,f.y>.74);}
+   if q.x<width+.048&&q.y<cap+.036 {masonry=0.;wall=surround*select(1.,.76,f.y>.74);}
    if q.x<width&&q.y<cap {
+    if !modern {joinery=vec3((f-.5)/(2.*vec2(width,cap))+.5,1.+s);}
     let rim=q.x>width-.022||q.y>cap-.02;
     let bar=q.x<.009 || (q.y<.011 && !modern);
     let divider=sash && fine>.25 && (abs(q.x-width*.37)<.006 || abs(q.y-.123)<.005);
@@ -243,12 +255,15 @@ fn facade(v:Output,normal:vec3<f32>,view:vec3<f32>,footprint:vec2<f32>)->vec3<f3
  let door=style<20 && cell.y==0. && i32(cell.x)%5==1;
  let width=select(select(.19,.308,arch),.412,modern);
  let scale=vec2(1.13,2.6);
- var wall=v.color*courses(v.uv*scale,footprint*scale,.15,.16);
+ masonry=courses(v.uv*scale,footprint*scale,.15,.16);
+ var wall=v.color*masonry;
+ if modern {masonry=0.;}
  var q=abs(local-.5);
  if door {q.y=local.y*.34;}
  if arch && local.y>.58 {q.y+=q.x*q.x*1.8;}
  if kind!=5 && v.uv.y > -.03 && (!relief || cell.y==0.) {
    if q.x<width+.052 && q.y<.291 {
+     masonry=0.;
      wall*=select(.82,1.15,local.y<.5 || local.x<.5);
      if q.y>.26 && local.y<.5 {wall*=1.12;}
    }
@@ -261,10 +276,12 @@ fn facade(v:Output,normal:vec3<f32>,view:vec3<f32>,footprint:vec2<f32>)->vec3<f3
 
      if local.y>.68 {glass*=.76;}
      if door {
+       if local.y<=.6 && !modern && !arch {joinery=vec3((local.x-.5)/(2.*width)+.5,local.y/.6,-1.-seed);}
        glass=mix(vec3(.09,.21,.19),vec3(.32,.14,.11),seed);
        if local.y>.6 {pane=1.;glass=vec3(.23,.31,.35);}
        else if abs(q.x-.092)<.068 && abs(fract(local.y*3.4)-.5)<.38 {glass*=.67;}
      }else{
+       if !modern && !arch {joinery=vec3((local-.5)/vec2(2.*width,.486)+.5,1.+seed);}
        let frame=select(vec3(.83,.8,.72),vec3(.15,.2,.21),shop);
        if q.x<.009 || q.y<.011 {glass=frame;}else if !shop || (v.uv.y>=.8&&local.y<=.82){window(seed);}
        // Fine sash bars disappear before they alias.
@@ -302,4 +319,177 @@ fn lampVisibility(mask:vec4<f32>,sector:i32,r:f32)->f32{
  let bits=u32(mask[bin/4]);
  let stop=f32((bits>>u32(6*(bin%4)))&63u)*.25;
  return 1.-smoothstep(stop+.2,stop+.82,r);
+}
+
+// The mip chain contains no directional lighting. Blend the slopes and
+// roughness out along with the colour before switching to distant geometry.
+var<private> relief:vec3<f32>;
+var<private> finish:vec2<f32>;
+fn surfaceTile(layer:i32,uv:vec2<f32>,span:vec2<f32>,u:vec3<f32>,v:vec3<f32>,amount:f32)->f32{
+ let lod=log2(max(1.,f32(textureDimensions(materials).x)*max(span.x,span.y)));
+ let sample=textureSampleLevel(materials,materialSampler,uv,layer,lod);
+ relief=amount*.72*((sample.g-.5)*u+(sample.b-.5)*v);
+ finish=vec2(sample.a,amount);
+ return sample.r*2.;
+}
+// Two projections of the same seamless Cycles noise field break up the
+// horizon without a sky mesh. Fade near the sun and below the skyline.
+fn cloudSky(dir:vec3<f32>,sky:vec3<f32>)->vec3<f32>{
+ if dir.y<=.015 || day()<=.01 {return sky;}
+ let uv=dir.xz/(dir.y+.15);
+ let a=textureSampleLevel(materials,materialSampler,uv*.146,10,0.);
+ let b=textureSampleLevel(materials,materialSampler,uv.yx*.31,10,0.);
+ let density=.69*a.r+.24*b.r+.07*a.g;
+ let cover=smoothstep(.455,.645,density)*smoothstep(.015,.23,dir.y);
+ let sun=dot(dir,scene.solar.xyz);
+ let rim=1.-smoothstep(.51,.72,density);
+ let white=mix(vec3(.69,.74,.82),vec3(.99,.972,.94),rim*.68+.28*b.g);
+ return mix(sky,white,clamp(scene.quality.w-1.,0.,1.)*day()*cover*(1.-smoothstep(.968,.999,sun))*.88);
+}
+
+// The frame is premultiplied over a separate room plane. The shift is
+// bounded by the spare border around the render, including at grazing angles.
+fn opening(base:vec3<f32>,view:vec3<f32>,n:vec3<f32>,pixel:vec2<f32>,blend:f32)->vec3<f32>{
+ let uv=joinery.xy;
+ let lod=log2(max(1.,max(pixel.x,pixel.y)*(.4921875*f32(textureDimensions(materials).x))));
+ let seed=abs(joinery.z)-1.;
+ if joinery.z<0. {
+   let paint=textureSampleLevel(materials,materialSampler,vec2(.25+.5*uv.x,uv.y),9,lod).rgb;
+   let tint=select(vec3(.64,.85,.79),vec3(.8,.57,.48),seed>.56);
+   return mix(base,paint*tint,blend);
+ }
+ let frame=textureSampleLevel(materials,materialSampler,vec2(.175+.65*uv.x,uv.y),8,lod);
+ let glass=1.-frame.a;
+ let tangent=cross(vec3(0.,1.,0.),n);
+ let offset=vec2(dot(view,tangent),view.y)/max(.48,dot(view,n));
+ var at=clamp((uv-.5)*vec2(.63,.81)+.5-offset*.085,vec2(.028),vec2(.972));
+ if seed>.5 {at.x=1.-at.x;}
+ let interior=textureSampleLevel(materials,materialSampler,at,4+i32(fract(seed*7.)*4.),lod).rgb;
+ let amount=clamp(.65+fract(seed*27.)*.48,0.,1.);
+ let edge=min(uv,1.-uv);
+ let recess=.48+.52*smoothstep(.015,.16,min(edge.x,edge.y));
+ let shade=sqrt(recess)*(1.-.4*smoothstep(.78,.97,uv.y));
+ let roomColour=interior*vec3(.49,.54,.58)*amount;
+ let old=room;
+ let oldPane=pane;
+ window(seed);
+ room=mix(old,room*glass*(.08+2.4*interior.r*interior.r)*shade,blend);
+ pane=mix(oldPane,glass*(.29+.37*uv.y)*shade,blend);
+ return mix(base,(frame.rgb*1.12+glass*roomColour)*shade,blend);
+}
+
+fn dressedWall(v:Output,normal:vec3f,view:vec3f,footprint:vec2f,amount:f32,fade:f32)->vec3f {
+    let up=vec3f(0.,1.,0.);
+    let detailed=amount>0.;
+    var wall=facade(v,normal,view,footprint);
+    if detailed && masonry>0. {
+      let family=v.kind%20;
+      let brick=family==14;
+      let size=select(select(vec2(1.5,2.85),vec2(.98,2.04),family==11),vec2(1.13,2.6),family<11);
+      let scale=select(size/vec2(6.,10.),vec2(4.3,12.5)/vec2(12.,24.),brick);
+      let tile=surfaceTile(select(0,2,brick),v.uv*scale,footprint*scale,cross(up,normal),up,amount*(1.-fade));
+      wall*=mix(1.,tile/masonry,amount);
+    }
+    // Rendered housing, sheet-clad sheds and modern panels have no masonry
+    // grid. Leave glazing, painted doors and shopfronts in their own pass.
+    if detailed && v.kind<=59 && pane==0. && joinery.z==0. && masonry==0. {
+      let family=v.kind%20;
+      if family>=13 && family<=17 && family!=14 && !(v.kind>=51 && v.uv.y<3.2) {
+        let metal=family>=16;
+        let scale=select(vec2(.29),vec2(.32,.22),metal);
+        let tile=surfaceTile(select(17,18,metal),v.uv*scale,footprint*scale,cross(up,normal),up,amount);
+        wall*=mix(1.,tile,amount*select(.81,.59,metal));
+      }
+    }
+    if detailed && pane==0. && joinery.z==0. {
+      // Rain staining at the foot of the wall follows its height datum.
+      let foundation=1.-smoothstep(.03,.83,v.uv.y);
+      wall*=1.-.19*amount*foundation;
+    }
+    if detailed && joinery.z!=0. {
+      wall=opening(wall,view,normal,footprint,amount);
+    }
+    return wall;
+}
+fn streetFinish(v:Output,normal:vec3f,view:vec3f,pixel:vec3f,amount:f32,colour:vec3f)->vec3f {
+  let up=vec3f(0.,1.,0.);
+  var base=colour;
+  let rgb=pack4x8unorm(vec4(v.color.bgr,0.));
+  let vertical=abs(normal.y)<.65;
+  let face=select(v.world.z,v.world.x,abs(normal.z)>abs(normal.x));
+  let across=select(vec3(0.,0.,1.),vec3(1.,0.,0.),abs(normal.z)>abs(normal.x));
+  let coord=select(v.world.xz,vec2(face,v.world.y),vertical);
+  let span=vec2(length(pixel.xz),length(pixel));
+  let bark=rgb==0x604738u || rgb==0x584232u || rgb==0x644b37u;
+  let wood=rgb==0x8f6648u || rgb==0x875e43u || rgb==0x996041u || rgb==0x704131u || rgb==0xb47b50u;
+  let iron=rgb==0x34434au || rgb==0x323738u || rgb==0x28383au || rgb==0x374c44u || rgb==0x374744u || rgb==0x942e2du || rgb==0x717d83u || rgb==0xb5bec0u || v.kind<= -17;
+  if wood || bark {
+    let uv=select(coord*vec2(.73,2.2),coord.yx*vec2(.35,1.36),bark);
+    let grain=surfaceTile(14,uv,span*1.6,select(across,up,bark),select(up,across,bark),amount);
+    base*=mix(vec3(1.),select(vec3(1.13,.98,.85),vec3(.82,.89,.93),bark)*grain,amount);
+    if wood && vertical && v.uv.x>.001 {
+      let edge=fract(v.uv.y*8.);
+      if rgb==0x875e43u {base*=mix(1.,.31+.69*smoothstep(0.,.08,min(edge,1.-edge)),amount);}
+      let bolt=length(vec2(abs(v.uv.x-.85)-.64,(edge-.5)*.125));
+      if bolt<.014 {base=mix(base,vec3(.3,.24,.14)+.49*smoothstep(.006,.012,bolt),amount);}
+    }
+  }else if iron {
+    let chips=textureSampleLevel(materials,materialSampler,coord*1.48,10,log2(max(1.,length(pixel)*410.)));
+    let rust=smoothstep(.69,.85,chips.r+.34*(chips.b-.5));
+    base=mix(base,base*(.79+.49*(chips.b-.5))+vec3(.28,.105,.027)*rust,amount);
+    finish=vec2(.31+.38*rust,amount);
+    pane=.19*amount;
+  }else if rgb==0x9eaeb0u && vertical {
+    // Safety stripes and glazing bars on the back panel of the bus shelter.
+    let uv=v.uv;
+    let rail=abs(fract(uv.x/.84)-.5);
+    let stripe=abs(abs(uv.y-1.16)-.06);
+    let frame=rail>.484 || uv.y<.065 || uv.y>1.89;
+    let frost=stripe<.018 || (abs(uv.y-.9)<.024 && fract(uv.x*9.)<.54);
+    let reflected=reflect(-view,normal);
+    let sky=cloudSky(reflected,horizon(reflected));
+    let glass=mix(vec3(.11,.19,.19),sky*vec3(.61,.78,.77),smoothstep(-.22,.26,reflected.y)*day());
+    base=mix(base,select(select(glass,vec3(.81,.86,.83),frost),vec3(.095,.14,.15),frame),amount);
+    pane=select(.62,.11,frame||frost)*amount;
+  }else if rgb==0xad3731u || rgb==0xc4862fu || rgb==0x25715fu {
+    // Unlit lenses, with no assumption about signal state.
+    let grid=fract(coord*92.)-.5;
+    base*=1.+amount*(.39-.8*smoothstep(.26,.48,length(grid)))*(1.-smoothstep(.003,.011,span.y));
+    pane=.12*amount;
+  }else if rgb==0x938c7fu || rgb==0xa99f90u {
+    base*=mix(1.,surfaceTile(11,coord*.45,span*.45,across,up,amount),amount);
+  }
+  return base;
+}
+fn weathered(v:Output,normal:vec3f,pixel:vec3f,colour:vec3f)->vec3f {
+   var base=colour;
+   let uv=select(vec2(v.world.x+v.world.z,v.world.y),v.world.xz,abs(normal.y)>.5);
+   let grime=textureSampleLevel(materials,materialSampler,uv*vec2(.069,.058),10,log2(max(1.,length(pixel)*26.)));
+   let wear=(grime.r-.5)*.33+(grime.a-.5)*.29+(grime.g-.5)*.12;
+   base*=1.+finish.y*select(1.,.45,abs(normal.y)>.5)*(vec3(wear)+vec3(.075,.01,-.08)*(grime.b-.5));
+   return base;
+}
+
+fn sprayPoint(point:vec3f,uv:vec2f,a:vec4f,b:vec4f,broad:bool)->vec3f {
+   // Lower, spreading deciduous crowns. Keep the planted heights and
+   // world-square sprays. The two parks have different avenue profiles.
+   let gardens=all(abs(a.xz-vec2(2660.,-1235.))<vec2(360.,175.));
+   let meadows=all(abs(a.xz-vec2(3260.,60.))<vec2(660.,360.));
+   let mature=meadows && b.y>14.;
+   // Away from the measured avenues retain the narrower spread of
+   // constrained street trees. Taller park trees carry broader shoulders.
+   let park=broad && (meadows || gardens);
+   let avenue=broad && !park;
+   let shoulder=select(0.,clamp(.5*(b.x+b.z)/max(.1,b.y),.284,.397),avenue);
+   let halfHeight=select(.36,.41,broad)*b.y;
+   let radius=clamp((b.x+b.z+halfHeight)/3.,select(shoulder*b.y,.347*b.y,park),1.42*halfHeight);
+   let spread=clamp(vec3(b.x,halfHeight,b.z),vec3(.72*radius),vec3(1.63*radius));
+   let radial=normalize(vec3(point.x,0.,point.z));
+   let side=vec3(-radial.z,0.,radial.x);
+   let rise=normalize(vec3(0.,1.,0.)-radial*(abs(uv.y)-4.));
+   let lateral=select(max(spread.xz,vec2(shoulder*b.y)),max(spread.xz,vec2(b.y*select(.435,.49,mature))),park);
+   let base=select(.67,select(.568,.558,park),broad);
+   let centre=point*vec3(lateral.x,spread.y,lateral.y)+vec3(0.,base*b.y,0.);
+   let q=centre+radius*(side*uv.x+rise*sign(uv.y)*abs(uv.x));
+   return a.xyz+vec3(q.x*a.w-q.z*b.w,q.y,q.z*a.w+q.x*b.w);
 }

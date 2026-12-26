@@ -32,7 +32,7 @@ Keep the installed city and prepared releases when cleaning builds. The desktop 
 
 **Satellite** starts with a 10 m overview and blends in a 2 m image around the focus as you zoom in. Look for the **2 m · EU Copernicus Land** credit when it arrives. The grid spacing beside the blue dot describes LiDAR. If the image service is unavailable, the terrain remains usable and you can retry.
 
-On the web, **Graphics → Profile → High** enables a larger detail radius and two shadow maps for powerful GPUs. **Ultra** is the default. See the [profile comparison](docs/webgpu.md#graphics-profiles).
+On the web, **Graphics → Profile → High** enables a larger detail radius and two shadow maps for powerful GPUs. **Ultra** is the default. Matching releases include [Blender materials, trees and 22 landmarks](docs/blender-materials.md) on Ultra, Cinematic and High. Performance skips the extra downloads. See the [profile comparison](docs/webgpu.md#graphics-profiles).
 
 ## Share a view
 

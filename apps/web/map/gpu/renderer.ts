@@ -22,7 +22,8 @@ import { markLight, lampSide } from './lightGrid.ts';
 import { installations, cones, siteGrid } from '../floodlights.ts';
 import { maps, resources, uploadBuffer } from './resources.ts';
 import { sceneBuffer, mapState, openings } from './scene.ts';
-import type { Timing } from '../graphics.ts';
+import { requestedMaterials, type Timing } from '../graphics.ts';
+import { blender } from './blender.ts';
 import { readFrame } from './capture.ts';
 import { timestamps } from './timing.ts';
 
@@ -135,6 +136,8 @@ async function setup(
       { binding: 15, visibility: fragment, buffer: { type: 'read-only-storage' } },
       { binding: 16, visibility: fragment, buffer: { type: 'read-only-storage' } },
       { binding: 17, visibility: fragment, buffer: { type: 'read-only-storage' } },
+      { binding: 18, visibility: fragment, texture: { viewDimension: '2d-array' } },
+      { binding: 19, visibility: fragment, sampler: {} },
     ],
   });
   const main = device.createPipelineLayout({ bindGroupLayouts: [layout] });
@@ -185,7 +188,11 @@ async function setup(
       multisample: { count: shadow ? 1 : 4 },
     });
   }
-  const [local, plain, walls, caster, sky, grid, water, sprites] = await Promise.all([
+  const packedModel: GPUVertexAttribute[] = [
+    { shaderLocation: 0, offset: 0, format: 'float32x3' },
+    { shaderLocation: 1, offset: 12, format: 'uint32' },
+  ];
+  const [local, plain, walls, caster, sky, grid, water, sprites, trim, site] = await Promise.all([
     pipeline('local', 'shadeCity', near),
     pipeline('skyline', 'shadeSkyline', [packed]),
     pipeline('wall', 'shadeWall', [
@@ -199,7 +206,23 @@ async function setup(
     pipeline('survey', 'groundPixel', [position]),
     pipeline('coast', 'seaPixel', [position]),
     pipeline('bulb', 'glow', []),
+    pipeline('profileVertex', 'shadeCity', [
+      {
+        arrayStride: 24,
+        attributes: [...packedModel, { shaderLocation: 2, offset: 16, format: 'float32x2' }],
+      },
+      {
+        arrayStride: 32,
+        stepMode: 'instance',
+        attributes: [
+          { shaderLocation: 3, offset: 0, format: 'float32x4' },
+          { shaderLocation: 4, offset: 16, format: 'float32x4' },
+        ],
+      },
+    ]),
+    pipeline('landmarkVertex', 'shadeCity', [{ arrayStride: 16, attributes: packedModel }]),
   ]);
+  const detail = blender(device, refresh, trim, site);
   const shadowGroup = device.createBindGroup({
     layout: caster.getBindGroupLayout(0),
     entries: [{ binding: 0, resource: { buffer: uniform } }],
@@ -216,7 +239,7 @@ async function setup(
     depth?.destroy();
     color = depth = undefined;
   }
-  function targets(shadowSize: number, cascades: number) {
+  function targets(shadowSize: number, cascades: number, materials: GPUTextureView) {
     const size = [canvas.width, canvas.height];
     if (!color || color.width !== canvas.width || color.height !== canvas.height) {
       releaseFrame();
@@ -241,8 +264,8 @@ async function setup(
       previous = '';
     }
     const views = maps().map(images.image);
-    if (!group || views.some((view, i) => view !== bound[i])) {
-      bound = views;
+    if (!group || materials !== bound[views.length] || views.some((view, i) => view !== bound[i])) {
+      bound = [...views, materials];
       group = device.createBindGroup({
         layout,
         entries: [
@@ -255,6 +278,8 @@ async function setup(
           { binding: 15, resource: { buffer: beams } },
           { binding: 16, resource: { buffer: lampBins } },
           { binding: 17, resource: { buffer: siteBins } },
+          { binding: 18, resource: materials },
+          { binding: 19, resource: detail.sampler },
         ],
       });
     }
@@ -304,6 +329,7 @@ async function setup(
     function dispose() {
       g.removeEventListener('dispose', dispose);
       cache.delete(g);
+      detail.release(g);
       for (const b of buffers) b.destroy();
       draw.index?.destroy();
     }
@@ -350,16 +376,18 @@ async function setup(
     },
     dispose() {
       for (const draw of cache.values()) draw.dispose();
+      detail.dispose();
       images.dispose();
     },
     bytes: () =>
       [...cache.values()].reduce(
         (n, d) => n + d.buffers.reduce((v, b) => v + b.size, 0) + (d.index?.size ?? 0),
-        0,
+        detail.bytes(),
       ),
 
     textures: () =>
       images.bytes() +
+      detail.textures() +
       (shadow ? 4 * shadow.width * shadow.height : 0) +
       32 * canvas.width * canvas.height,
     draw(
@@ -377,7 +405,9 @@ async function setup(
       // Level 5 is the replay-only, single 4096² experiment.
       const shadowSize = [1, 512, 1024, 2048, 2048, 4096][levels[4]!]!;
       const cascades = levels[4] === 4 ? 2 : 1;
-      const { color, depth, shadow, group } = targets(shadowSize, cascades);
+      const level = active ? levels[2]! : 0;
+      const materials = detail.update(level, requestedMaterials.value);
+      const { color, depth, shadow, group } = targets(shadowSize, cascades, materials);
       const dir = sun.y > 0 ? sun : moon;
       const shadowOn = active && shadowSize > 1 && dir.y > 0 && (sun.y > 0 || phase > 0.08);
       const view = new Matrix4().copy(camera.matrixWorldInverse).setPosition(0, 0, 0);
@@ -521,6 +551,7 @@ async function setup(
       });
       pass.setBindGroup(0, group);
       for (const m of visible) emit(pass, m);
+      detail.draw(pass, visible, frustum, eye, level, levels[5]!);
       if (active) {
         pass.setPipeline(sky);
         pass.draw(3);

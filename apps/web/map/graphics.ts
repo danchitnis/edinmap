@@ -1,7 +1,9 @@
 import { CityClock, civil, fromCivil } from '../../../shared/daylight.ts';
+import { bakes } from './gpu/bakes.ts';
 
 export const clock = new CityClock();
 export const detailRadius = { value: 310 };
+export const requestedMaterials = { value: 2 };
 export const profiles = {
   Performance: [70, 190, 1, 1, 1, 1, 1, 1, 0],
   Ultra: [100, 310, 2, 2, 2, 2, 2, 2, 2],
@@ -76,6 +78,7 @@ export function graphics(refresh: () => void) {
       .join('')}<option disabled>Custom</option></select>
     <button id="render-stats">Stats · F3</button></div>
     <div id="high-note" hidden>For powerful GPUs · 750 m detail and two shadow maps</div>
+    <div id="blender-note" hidden></div>
     <select aria-label="Slow frames">${policies.map((p) => '<option>' + p + '</option>').join('')}</select>
     <div id="render-sliders"></div>
   </div>
@@ -220,6 +223,10 @@ export function graphics(refresh: () => void) {
   }
   function sync() {
     get('#high-note').hidden = profile.value !== 'High';
+    const note = get('#blender-note');
+    note.hidden = !bakes.base || chosen[2]! < 2;
+    note.textContent =
+      chosen[2] === 3 ? 'Blender materials · 512 px' : 'Blender materials · 256 px';
     policy.disabled = profile.value === 'Cinematic';
     get('#render-stats').setAttribute('aria-pressed', String(!stats.hidden));
     root.querySelectorAll<HTMLInputElement>('[data-setting]').forEach((input) => {
@@ -367,6 +374,7 @@ export function graphics(refresh: () => void) {
       );
     });
     detailRadius.value = active[1]!;
+    requestedMaterials.value = chosen[2]!;
     if (now - lastUi > 220) {
       if (!clockPanel.hidden) displayTime();
       show();

@@ -57,9 +57,11 @@ export function checkAssets(root: string, built: boolean, manifest = webManifest
     if (!stat.isFile()) throw Error('Expected a regular web file at ' + path);
     const generated =
       built && (name === '_headers' || /^_astro\/[\w.-]+[.-][\w-]{8}\.(js|css|woff2?)$/.test(name));
-    if (!generated && !expected.delete(name)) throw Error('Unexpected web asset ' + path);
-    const sha =
-      name === 'lamps.bin'
+    const bake = built && /^blender-(?:base|fine|\d{1,3})-([0-9a-f]{64})\.dat$/.exec(name);
+    if (!generated && !bake && !expected.delete(name)) throw Error('Unexpected web asset ' + path);
+    const sha = bake
+      ? bake[1]
+      : name === 'lamps.bin'
         ? lamps['lamps.bin']
         : name.startsWith(prefix) && manifest[name.slice(prefix.length)];
     if (
@@ -127,7 +129,7 @@ export function checkRenderer(root: string) {
   if (!shared) throw Error('Missing shared city WGSL');
 }
 
-export function checkWorker(overview: Buffer) {
+export function checkWorker(overview: Buffer, bakes = new Map<string, Buffer>()) {
   const worker = '.cloudflare/output/v1/workers/default';
   // This app is prerendered. A server bundle needs a separate review before shipping.
   if (
@@ -137,6 +139,8 @@ export function checkWorker(overview: Buffer) {
   )
     throw Error('Unexpected Cloudflare Worker output');
   writeFileSync(join(worker, 'assets', 'city-overview.webp'), overview, { flag: 'wx' });
+  for (const [name, bytes] of bakes)
+    writeFileSync(join(worker, 'assets', name), bytes, { flag: 'wx' });
   const { total, bytes } = checkAssets(join(worker, 'assets'), true);
   checkRenderer(join(worker, 'assets'));
   exportSite(join(worker, 'assets'), webBuild);

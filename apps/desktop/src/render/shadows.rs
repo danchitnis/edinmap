@@ -12,7 +12,7 @@ pub(super) struct Cascade {
     horizon_group: w::BindGroup,
     cached: Option<Vec3>,
     direction: Vec3,
-    settings: [f32; 3],
+    settings: [f32; 4],
     projection: Mat4,
 }
 pub(super) struct Shadows {
@@ -141,7 +141,7 @@ impl Shadows {
                 camera,
                 cached: None,
                 direction: Vec3::ZERO,
-                settings: [0.; 3],
+                settings: [0.; 4],
                 projection: Mat4::IDENTITY,
             }
         });
@@ -178,7 +178,13 @@ impl Renderer {
             return;
         }
         let sun = Vec3::from_slice(&values[5]);
-        let settings = [values[29][2], values[33][0], values[5][3]];
+        let landmarks = self.quality[3] > 1. && self.map[0] < 2. && self.landmarks.bytes > 0;
+        let settings = [
+            values[29][2],
+            values[33][0],
+            values[5][3],
+            f32::from(landmarks),
+        ];
         values[22][3] = 1.;
         let eye = Vec3::from_slice(&values[4]);
         let distance = eye.distance(focus);
@@ -270,10 +276,14 @@ impl Renderer {
                 pass.set_vertex_buffer(0, mesh.vertices.slice(..));
                 pass.set_bind_group(1, &mesh.shadow_mask, &[]);
                 pass.set_vertex_buffer(1, self.models.identity.slice(..));
-                pass.draw(0..mesh.count, 0..1);
+                pass.draw(0..mesh.original, 0..1);
                 if let Some((index, count)) = &mesh.indices {
                     pass.set_index_buffer(index.slice(..), w::IndexFormat::Uint32);
                     pass.draw_indexed(0..*count, 0, 0..1);
+                }
+                if landmarks {
+                    self.landmarks
+                        .draw(&mut pass, id, |p, extent| overlaps(matrix, p, extent));
                 }
                 if let Some(items) = &mesh.instances {
                     self.models.draw(
@@ -281,6 +291,8 @@ impl Renderer {
                         items,
                         Vec2::new(centre.x, centre.z),
                         values[5][3],
+                        false,
+                        false,
                     );
                 }
             }

@@ -86,6 +86,10 @@ build/desktop/target/release/edinmap build/desktop/edinburgh --export-lights pub
 
 For repeatable native captures set `EDINMAP_TIME` to Unix UTC seconds, for example `1782043200` for 21 June 2026 at 13:00 BST, and `EDINMAP_PROFILE` to performance, ultra or cinematic. Use `EDINMAP_FULLSCREEN=1` or `EDINMAP_NO_STATS=1` for the window benchmark. The inspection-only views `Ross Fountain` and `Wooded path` work with `--snapshot` without changing the 42 saved cameras. The standalone `swift tools/metal-light-check.swift build/desktop/edinburgh Holyrood build/checks/rays.ppm` experiment traces the loaded building triangles in nine cells. It excludes terrain, instanced models and the full material pass.
 
+### Blender detail
+
+Ultra and Cinematic use the [shared Blender materials and landmarks](blender-materials.md). The installer embeds both files before signing. Performance keeps procedural surfaces. To review the near detail, use `--snapshot` with `Meadow Walk`, `EFI`, `McEwan Hall`, `Old College` or `Surgeons Hall`. The Royal Mile passage linings follow the existing collision openings.
+
 ### Check visibility and performance offline
 
 ```sh

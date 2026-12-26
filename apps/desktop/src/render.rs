@@ -1,6 +1,13 @@
+mod closes;
 pub(crate) mod floodlights;
+mod landmarks;
+mod materials;
+mod sections;
+mod streetscape;
+mod terrain;
 mod timings;
 mod transport;
+const SKY_ID: i32 = -3;
 const UNIFORMS: usize = 40 + 2 * 96 + 13;
 mod instances;
 mod shadows;
@@ -86,11 +93,34 @@ pub(crate) struct Mesh {
     lamps: Vec<crate::lamps::Lamp>,
     instances: Option<instances::Instances>,
     vertices: w::Buffer,
+    solid: u32,
+    original: u32,
     count: u32,
     indices: Option<(w::Buffer, u32)>,
+    patches: Vec<terrain::Patch>,
     map: w::BindGroup,
     shadow_mask: w::BindGroup,
     bytes: usize,
+}
+// EDM1 triangles are three 24-byte vertices, with a signed style in
+// the top byte of the first colour. Keep roads, terrain and foliage in
+// the original pass. Both passes share the original shadow casters.
+fn split_solids(verts: &mut [u8]) -> u32 {
+    let mut others = Vec::new();
+    let mut solid = 0;
+    for at in (0..verts.len()).step_by(72) {
+        let kind = verts[at + 15] as i8;
+        if matches!(kind, 1..=95 | -15 | -11 | -4 | -2) {
+            if solid != at {
+                verts.copy_within(at..at + 72, solid);
+            }
+            solid += 72;
+        } else {
+            others.extend_from_slice(&verts[at..at + 72]);
+        }
+    }
+    verts[solid..].copy_from_slice(&others);
+    (solid / 24) as u32
 }
 struct DistantMesh {
     id: i32,
@@ -133,6 +163,8 @@ pub(crate) struct Uploader {
     queue: w::Queue,
     layout: w::BindGroupLayout,
     shadow_layout: w::BindGroupLayout,
+    street_detail: bool,
+    sections: Option<usize>,
     local_only: bool,
     sampler: w::Sampler,
 }
@@ -205,7 +237,10 @@ impl Uploader {
             instances: None,
             vertices,
             count,
+            original: count,
+            solid: count,
             indices: index,
+            patches: vec![],
             map,
             shadow_mask,
             bytes: bytes.len() + rgba.len() + std::mem::size_of_val(indices),
@@ -213,9 +248,23 @@ impl Uploader {
     }
     pub(crate) fn prepare(&self, city: &City, t: &mut Tile) -> Mesh {
         let mut verts = std::mem::take(&mut t.vertices);
+        if city.city == "edinburgh" {
+            closes::line(&mut verts, t.footprints(), t.passages());
+        }
+        // Draw walls and roofs through a branch without fragment discard.
+        // Preserve order within each group to keep depth ties deterministic.
+        // Keep optional trim and foliage in a trailing range. Shadows use
+        // the original casters and distant tiles never submit this range.
+        let original = verts.len();
+        let mut items = t.take_instances();
+        let original_items = items.len();
+        if self.street_detail {
+            streetscape::detail(&mut verts, self.sections, &mut items);
+        }
+        let solid = split_solids(&mut verts[..original]);
         let offset = (verts.len() / 24) as u32;
         let n = 250u32;
-        let mut idx = Vec::with_capacity((6 * n * n) as usize);
+        let start = verts.len();
         for row in 0..=n {
             for col in 0..=n {
                 let uv = Vec2::new(col as f32, row as f32) / n as f32;
@@ -233,16 +282,15 @@ impl Uploader {
                     uv: uv.into(),
                 };
                 verts.extend_from_slice(bytemuck::bytes_of(&v));
-                if row < n && col < n {
-                    let a = offset + row * (n + 1) + col;
-                    idx.extend_from_slice(&[a, a + n + 1, a + 1, a + 1, a + n + 1, a + n + 2]);
-                }
             }
         }
+        let (idx, patches) = terrain::grid(bytemuck::cast_slice(&verts[start..]), offset, n, n);
         let mut mesh = self.mesh(verts, &idx, &std::mem::take(&mut t.texture), t.width as u32);
-        let items = t.take_instances();
+        mesh.patches = patches;
+        mesh.original = (original / 24) as u32;
+        mesh.solid = solid;
         if self.local_only {
-            mesh.lamps = crate::lamps::collect(t, &items);
+            mesh.lamps = crate::lamps::collect(t, &items[..original_items]);
         }
         mesh.bytes += items.len() * 32;
         mesh.instances = instances::Instances::new(&self.device, items);
@@ -253,6 +301,7 @@ pub struct Renderer {
     pub device: w::Device,
     pub queue: w::Queue,
     pub gpu: String,
+    landmarks: landmarks::Library,
     models: instances::Library,
     pub map: [f32; 4],
     pub lens: Option<f32>,
@@ -262,8 +311,10 @@ pub struct Renderer {
     flood_bytes: usize,
     pub has_flood_atlas: bool,
     pipeline: w::RenderPipeline,
+    model_pipeline: w::RenderPipeline,
+    sky_pipeline: w::RenderPipeline,
+    solid_pipeline: w::RenderPipeline,
     distant_pipeline: w::RenderPipeline,
-    distant_scene: w::BindGroup,
     horizon: Vec<DistantMesh>,
     horizon_bytes: usize,
     camera: w::Buffer,
@@ -282,6 +333,8 @@ pub struct Renderer {
     shadows: shadows::Shadows,
     transport: transport::Transport,
     paint: w::Texture,
+    street_detail: bool,
+    material_bytes: usize,
     paint_group: w::BindGroup,
     paint_area: [f32; 4],
     sampler: w::Sampler,
@@ -302,8 +355,15 @@ impl Renderer {
     }
     pub fn configure_motion(&mut self, s: &crate::Settings, cost: u8, dt: f32, idle: f32) {
         let previous = self.effects[0];
+        let material = self.quality[3];
         let levels = s.active(cost);
         self.configure(levels);
+        // Crossfade automatic tier changes while walking. A hard switch
+        // between reflective glass and a room is visible even in one frame.
+        if s.adaptive && s.levels[0] >= 2 && material >= 1. {
+            let step = 6. * dt.max(0.);
+            self.quality[3] = self.quality[3].clamp(material - step, material + step);
+        }
         self.effects[0] = s.reflection_level(levels[1], previous, dt, idle);
     }
     pub async fn new(adapter: &w::Adapter, city: &City) -> Result<Self> {
@@ -316,14 +376,19 @@ impl Renderer {
                 None,
             )
             .await?;
+        let (tiles, sampler, material_bytes, sections) = materials::upload(&device, &queue, city);
+        let street_detail = !sections.is_empty();
         // Both targets pair the same city materials with their own resource layout.
         let shader = device.create_shader_module(w::ShaderModuleDescriptor {
             label: Some("City"),
             source: w::ShaderSource::Wgsl(
-                concat!(
-                    include_str!("scene.wgsl"),
-                    "\n",
-                    include_str!("../../../shared/shaders/city.wgsl")
+                format!(
+                    "const hasCity = {street_detail};\n{}",
+                    concat!(
+                        include_str!("scene.wgsl"),
+                        "\n",
+                        include_str!("../../../shared/shaders/city.wgsl")
+                    )
                 )
                 .into(),
             ),
@@ -370,13 +435,14 @@ impl Renderer {
             step_mode: w::VertexStepMode::Vertex,
             attributes: &far_attrs,
         }];
-        let make_pipeline = |far: bool| {
+        let make_pipeline = |vertex: &str, fragment: &str, layout: Option<&w::PipelineLayout>| {
+            let far = vertex == "distant";
             device.create_render_pipeline(&w::RenderPipelineDescriptor {
                 label: Some(if far { "Horizon" } else { "Street scene" }),
-                layout: None,
+                layout,
                 vertex: w::VertexState {
                     module: &shader,
-                    entry_point: Some(if far { "distant" } else { "vertex" }),
+                    entry_point: Some(vertex),
                     compilation_options: Default::default(),
                     buffers: if far { &far_layout } else { &near_layout },
                 },
@@ -391,7 +457,7 @@ impl Renderer {
                 multisample: Default::default(),
                 fragment: Some(w::FragmentState {
                     module: &shader,
-                    entry_point: Some(if far { "distant_fragment" } else { "fragment" }),
+                    entry_point: Some(fragment),
                     compilation_options: Default::default(),
                     targets: &[Some(COLOR.into())],
                 }),
@@ -405,8 +471,22 @@ impl Renderer {
             usage: w::BufferUsages::UNIFORM | w::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
-        let pipeline = make_pipeline(false);
-        let distant_pipeline = make_pipeline(true);
+        let pipeline = make_pipeline("vertex", "fragment", None);
+        // A dedicated sky fragment avoids running the full material shader
+        // on the background triangle. Reuse the existing texture bindings.
+        let layout = device.create_pipeline_layout(&w::PipelineLayoutDescriptor {
+            label: Some("Shared city and horizon resources"),
+            bind_group_layouts: &[
+                &pipeline.get_bind_group_layout(0),
+                &pipeline.get_bind_group_layout(1),
+                &pipeline.get_bind_group_layout(2),
+            ],
+            push_constant_ranges: &[],
+        });
+        let sky_pipeline = make_pipeline("vertex", "sky_fragment", Some(&layout));
+        let model_pipeline = make_pipeline("model_vertex", "fragment", Some(&layout));
+        let solid_pipeline = make_pipeline("building_vertex", "solid_fragment", Some(&layout));
+        let distant_pipeline = make_pipeline("distant", "distant_fragment", Some(&layout));
         let (min, max) = city.bounds();
         let ([width, height], pixels) = city
             .atlas
@@ -494,7 +574,6 @@ impl Renderer {
             })
         };
         let scene = bind_camera(&pipeline);
-        let distant_scene = bind_camera(&distant_pipeline);
         let paint = device.create_texture(&w::TextureDescriptor {
             label: Some("Street markings"),
             size: w::Extent3d {
@@ -513,10 +592,22 @@ impl Renderer {
         let paint_group = device.create_bind_group(&w::BindGroupDescriptor {
             label: None,
             layout: &pipeline.get_bind_group_layout(2),
-            entries: &[w::BindGroupEntry {
-                binding: 0,
-                resource: w::BindingResource::TextureView(&paint.create_view(&Default::default())),
-            }],
+            entries: &[
+                w::BindGroupEntry {
+                    binding: 0,
+                    resource: w::BindingResource::TextureView(
+                        &paint.create_view(&Default::default()),
+                    ),
+                },
+                w::BindGroupEntry {
+                    binding: 1,
+                    resource: w::BindingResource::TextureView(&tiles),
+                },
+                w::BindGroupEntry {
+                    binding: 2,
+                    resource: w::BindingResource::Sampler(&sampler),
+                },
+            ],
         });
         let mut horizon = Vec::new();
         let mut horizon_bytes = 0;
@@ -552,13 +643,16 @@ impl Renderer {
         });
         let info = adapter.get_info();
         let mut r = Self {
-            models: instances::Library::new(&device, &city.models),
+            landmarks: landmarks::Library::new(&device, city),
+            models: instances::Library::new(&device, &city.models, street_detail, &sections),
             device,
             queue,
             gpu: format!("{} · {:?}", info.name, info.backend),
             pipeline,
+            model_pipeline,
+            sky_pipeline,
+            solid_pipeline,
             distant_pipeline,
-            distant_scene,
             horizon,
             horizon_bytes,
             network_bytes: pixels.len() + city.models.iter().map(Vec::len).sum::<usize>(),
@@ -569,6 +663,8 @@ impl Renderer {
             camera,
             scene,
             paint,
+            street_detail,
+            material_bytes,
             shadows,
             transport,
             flood_bytes: floods.bytes,
@@ -612,14 +708,19 @@ impl Renderer {
             color: 102 << 24,
             uv,
         });
-        r.upload(-3, bytemuck::cast_slice(&sky).to_vec(), &[], &[255; 4], 1);
+        r.upload(
+            SKY_ID,
+            bytemuck::cast_slice(&sky).to_vec(),
+            &[],
+            &[255; 4],
+            1,
+        );
         if city.extension > 0. {
             let g = &city.grid;
             let width = g.cols as usize * g.span;
             let cols = width.div_ceil(12) as u32;
             let rows = (city.extension / 12.).ceil() as u32;
             let mut bank = vec![];
-            let mut idx = vec![];
             for j in 0..=rows {
                 for i in 0..=cols {
                     let x = g.west + width as f32 * i as f32 / cols as f32;
@@ -632,20 +733,14 @@ impl Renderer {
                         color,
                         uv: [0.; 2],
                     });
-                    if i < cols && j < rows {
-                        let a = j * (cols + 1) + i;
-                        idx.extend_from_slice(&[
-                            a,
-                            a + cols + 1,
-                            a + 1,
-                            a + 1,
-                            a + cols + 1,
-                            a + cols + 2,
-                        ]);
-                    }
                 }
             }
-            r.upload(-2, bytemuck::cast_slice(&bank).to_vec(), &idx, &[255; 4], 1);
+            let (idx, patches) = terrain::grid(&bank, 0, cols, rows);
+            let mut mesh =
+                r.uploader()
+                    .mesh(bytemuck::cast_slice(&bank).to_vec(), &idx, &[255; 4], 1);
+            mesh.patches = patches;
+            r.meshes.insert(-2, mesh);
         }
         Ok(r)
     }
@@ -655,6 +750,8 @@ impl Renderer {
             queue: self.queue.clone(),
             layout: self.pipeline.get_bind_group_layout(1),
             shadow_layout: self.shadows.near.get_bind_group_layout(1),
+            street_detail: self.street_detail,
+            sections: self.models.sections,
             local_only: self.transport.area[2] == 0.,
             sampler: self.sampler.clone(),
         }
@@ -708,6 +805,8 @@ impl Renderer {
     }
     pub fn memory(&self, frame: &Frame) -> usize {
         (streets::SIDE * streets::SIDE * 4) as usize
+            + self.material_bytes
+            + self.landmarks.bytes
             + shadows::BYTES
             + self.transport.bytes
             + self.flood_bytes
@@ -878,9 +977,16 @@ impl Renderer {
         pass.set_bind_group(0, &self.scene, &[]);
         pass.set_bind_group(2, &self.paint_group, &[]);
         for (id, mesh) in &self.meshes {
+            let mut count = mesh.original;
             if let Some(centre) = self.centres.get(id) {
                 let delta = Vec3::new(centre.x, 175., centre.y) - eye;
                 let half = self.span * 0.5 + 120.;
+                if self.quality[3] > 1.
+                    && self.map[0] < 2.
+                    && delta.x.abs().max(delta.z.abs()) < half + 165.
+                {
+                    count = mesh.count;
+                }
                 if self.map[1] == 1. && !frustum.visible(delta, Vec3::new(half, 430., half)) {
                     continue;
                 }
@@ -889,27 +995,61 @@ impl Renderer {
             pass.set_vertex_buffer(0, mesh.vertices.slice(..));
             pass.set_vertex_buffer(1, self.models.identity.slice(..));
             if self.map[0] < 2. || self.map[0] >= 4. || *id < 0 {
-                pass.draw(0..mesh.count, 0..1);
+                if *id == SKY_ID {
+                    pass.set_pipeline(&self.sky_pipeline);
+                    pass.draw(0..mesh.count, 0..1);
+                    pass.set_pipeline(&self.pipeline);
+                } else if *id < 0 {
+                    pass.draw(0..mesh.count, 0..1);
+                } else {
+                    // Draw sculpted fronts before the windows they cover, so
+                    // early depth rejection can skip the original room shader.
+                    let landmarks =
+                        self.quality[3] > 1. && self.map[0] < 2. && self.landmarks.has_cell(*id);
+                    if mesh.solid > 0 || landmarks {
+                        pass.set_pipeline(&self.solid_pipeline);
+                        if landmarks {
+                            self.landmarks.draw(&mut pass, *id, |centre, half| {
+                                frustum.visible(centre - eye, half)
+                            });
+                            pass.set_vertex_buffer(0, mesh.vertices.slice(..));
+                        }
+                        pass.draw(0..mesh.solid, 0..1);
+                        pass.set_pipeline(&self.pipeline);
+                    }
+                    if mesh.solid < count {
+                        pass.draw(mesh.solid..count, 0..1);
+                    }
+                }
             }
             if let Some((index, count)) = &mesh.indices {
                 pass.set_index_buffer(index.slice(..), w::IndexFormat::Uint32);
-                pass.draw_indexed(0..*count, 0, 0..1);
+                if self.map[1] == 1. && !mesh.patches.is_empty() {
+                    terrain::visible(&mesh.patches, &frustum, eye, |range| {
+                        pass.draw_indexed(range, 0, 0..1)
+                    });
+                } else {
+                    pass.draw_indexed(0..*count, 0, 0..1);
+                }
             }
             if self.map[0] < 2. || self.map[0] >= 4. {
                 if let Some(instances) = &mesh.instances {
+                    pass.set_pipeline(&self.model_pipeline);
                     self.models.draw(
                         &mut pass,
                         instances,
                         Vec2::new(shadow_centre.x, shadow_centre.z),
                         detail,
+                        self.quality[3] > 1. && self.quality[0] > 1. && self.map[0] < 2.,
+                        self.quality[3] > 1. && self.map[0] < 2.,
                     );
+                    pass.set_pipeline(&self.pipeline);
                 }
             }
         }
         // A cell is represented once. Replace the coarse mesh atomically
         // when its textured terrain and full building geometry are ready.
         pass.set_pipeline(&self.distant_pipeline);
-        pass.set_bind_group(0, &self.distant_scene, &[]);
         let mut drawn = 0;
         for mesh in &self.horizon {
             if self.meshes.contains_key(&mesh.id)
@@ -1054,6 +1194,21 @@ impl Renderer {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn solid_split_preserves_order_and_triangle_payloads() {
+        let triangles = [-1i8, 65, -3, -11, 0, -2, 100, -15, 11, -4].map(|style| {
+            let mut tri = [style as u8; 72];
+            tri[71] = 42;
+            tri
+        });
+        let mut data = triangles.concat();
+        assert_eq!(split_solids(&mut data), 18);
+        let expected = [1, 3, 5, 7, 8, 9, 0, 2, 4, 6]
+            .map(|i| triangles[i])
+            .concat();
+        assert_eq!(data, expected);
+        assert_eq!(split_solids(&mut []), 0);
+    }
     #[test]
     fn long_view_keeps_edge_tiles_and_culls_behind() {
         let view = Frustum::new(Mat4::perspective_rh(1.06, 1.6, 13440., 0.14), 12000.);
