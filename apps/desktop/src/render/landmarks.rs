@@ -18,11 +18,15 @@ fn word(data: &mut &[u8]) -> Option<[u8; 4]> {
 fn decode(bytes: &[u8], revision: &str) -> Option<(Vec<Site>, Vec<u8>)> {
     let mut data = bytes.strip_prefix(b"ELM1")?;
     let (pack, rest) = data.split_at_checked(64)?;
-    // These two manifests differ only in public transport overlays.
+    // These editions share all buildings. Only transport overlays and
+    // fitted street furniture differ from the original Blender survey.
     // Any other geometry revision needs its own matching landmark pack.
     const LOCAL: &str = "b411a9e21e45b0da7572de178371bb5bc63810fd48be386bc1ffe506c09d2763";
     const PUBLIC: &str = "ae14aa677365e592ca7bf80df65fd0f31b258274dc1d4c4034d451103d434033";
-    if revision.as_bytes() != pack && !(revision == PUBLIC && pack == LOCAL.as_bytes()) {
+    const FITTED_LOCAL: &str = "24707d3f2a844027fb3eac25679b1883356138060967911b21a395efb01bfcd3";
+    const FITTED_PUBLIC: &str = "8daf7693fb37da4653a2cf8bfc2c76a5852ee2da3ba5656544c653414e3c0470";
+    let compatible = matches!(revision, PUBLIC | FITTED_LOCAL | FITTED_PUBLIC);
+    if revision.as_bytes() != pack && !(compatible && pack == LOCAL.as_bytes()) {
         return None;
     }
     data = rest;

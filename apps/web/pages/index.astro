@@ -74,6 +74,9 @@ const icons = {
         tabindex="0"
         aria-label={`Interactive 3D terrain map of ${city.name}. Drag to pan, right-drag or Ctrl-drag to rotate and tilt, scroll to zoom. Use arrow keys to pan, plus and minus to zoom, and Home to reset.`}
       ></canvas>
+      <div id="gamepad-help" class="panel" role="status">
+        Gamepad · A walk · X drive · Y fly
+      </div>
       <span id="reticle" aria-hidden="true"></span>
       <header>
         <div class="brand">
@@ -173,17 +176,6 @@ const icons = {
         <label>
           <input type="checkbox" id="retina" checked /> High resolution
         </label>
-        <label for="flight-distance">
-          Drone visibility
-          <select id="flight-distance">
-            <option value="1000">1 km</option>
-            <option value="3000" selected>
-              3 km
-            </option>
-            <option value="5000">5 km</option>
-            <option value="10000">10 km</option>
-          </select>
-        </label>
         <button class="option" id="reset-map">
           Opening map · R
         </button>
@@ -191,6 +183,10 @@ const icons = {
         <p>
           Walk or fly with WASD. Drag to look around. Press C for the walking camera, M to return to
           the map.
+        </p>
+        <p>
+          Drive from the map centre · W/S to accelerate or reverse, A/D to steer, Space to brake and
+          V to switch views.
         </p>
         <p>Drone · Q/E changes altitude. Arrows steer. F faces forward. Hold Shift for speed.</p>
       </section>
@@ -201,7 +197,7 @@ const icons = {
             id={id}
             aria-label={label}
             title={label}
-            aria-pressed={id === 'walk' || id === 'drone' ? 'false' : undefined}
+            aria-pressed={id === 'walk' || id === 'drone' || id === 'car' ? 'false' : undefined}
           >
             {icon === 'north' ? (
               <svg viewBox="0 0 40 40" aria-hidden="true">
@@ -316,12 +312,16 @@ const icons = {
           <span>+5 m</span>
         </div>
       </section>
+      <output class="panel" id="car-speed"></output>
       <div id="walk-controls">
         <button id="walk-pad" class="panel" aria-label="Drag to move">
           <span></span>
         </button>
         <div id="walk-hint" class="panel" role="status"></div>
         <div id="walk-actions">
+          <button type="button" class="panel action" id="car-view" title="Switch driving view · V">
+            Driver
+          </button>
           <button
             id="open-camera"
             class="panel action"
@@ -337,42 +337,58 @@ const icons = {
             <span>Camera</span>
           </button>
           <section id="walk-settings" class="panel" aria-label="Walking settings" hidden>
-            <div class="heading">
-              <label for="walk-speed">Walking speed</label>
-              <span id="walk-speed-value"></span>
+            <div id="walking-fields">
+              <div class="heading">
+                <label for="walk-speed">Walking speed</label>
+                <span id="walk-speed-value"></span>
+              </div>
+              <input
+                type="range"
+                id="walk-speed"
+                aria-describedby="walk-speed-help"
+                min="0.5"
+                max="8"
+                step="0.1"
+                value="2.6"
+              />
+              <div id="walk-speed-help">
+                Sets your pace on level ground. Hills adjust it as you walk.
+              </div>
+              <div class="heading">
+                <label for="walk-height">Eye height</label>
+                <span id="walk-height-value"></span>
+              </div>
+              <input type="range" id="walk-height" min="0.8" max="2.5" step="0.01" value="1.68" />
             </div>
-            <input
-              type="range"
-              id="walk-speed"
-              aria-describedby="walk-speed-help"
-              min="0.5"
-              max="8"
-              step="0.1"
-              value="2.6"
-            />
-            <div id="walk-speed-help">
-              Sets your pace on level ground. Hills adjust it as you walk.
+            <div id="car-wind" hidden>
+              <div class="heading">
+                <label for="wind-speed">Wind speed</label>
+                <span id="wind-speed-value"></span>
+              </div>
+              <input type="range" id="wind-speed" min="0" max="30" step="1" value="0" />
+              <div class="heading">
+                <label for="wind-from">Wind from</label>
+                <span id="wind-from-value"></span>
+              </div>
+              <input type="range" id="wind-from" min="0" max="360" step="15" value="270" />
             </div>
-            <div class="heading">
-              <label for="walk-height">Eye height</label>
-              <span id="walk-height-value"></span>
-            </div>
-            <input type="range" id="walk-height" min="0.8" max="2.5" step="0.01" value="1.68" />
-            <div class="heading">
-              <label for="walk-visibility">Visibility</label>
-              <span id="walk-visibility-value"></span>
-            </div>
-            <input
-              type="range"
-              id="walk-visibility"
-              min="200"
-              max="10000"
-              step="100"
-              value={visibility.value}
-              aria-describedby="walk-visibility-help"
-            />
-            <div id="walk-visibility-help">
-              Move right for less fog. Longer views load more data.
+            <div id="travel-visibility">
+              <div class="heading">
+                <label for="walk-visibility">Visibility</label>
+                <span id="walk-visibility-value"></span>
+              </div>
+              <input
+                type="range"
+                id="walk-visibility"
+                min="200"
+                max="10000"
+                step="100"
+                value={visibility.value}
+                aria-describedby="walk-visibility-help"
+              />
+              <div id="walk-visibility-help">
+                Move right for less fog. Longer views load more data.
+              </div>
             </div>
             <button id="walk-reset">
               <svg aria-hidden="true">

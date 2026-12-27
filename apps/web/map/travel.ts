@@ -1,16 +1,23 @@
-import { angle, type View } from '../../shared/view-link.ts';
-import { flightInstruments } from '../drone/instruments.ts';
-import ui from '../../shared/interface.json' with { type: 'json' };
+import { neutral, type Controls } from '../../../controllers/gamepad.ts';
+import { travelRuntime } from '../../../modes/runtime.ts';
+import { vehicle } from './gpu/vehicle.ts';
+import { engineAudio } from './engine.ts';
+import carStart from '../../../modes/car/demo.json' with { type: 'json' };
+import walkStart from '../../../modes/walking/demo.json' with { type: 'json' };
+import droneStart from '../../../modes/drone/demo.json' with { type: 'json' };
+import { angle, type View } from '../../../shared/view-link.ts';
+import { flightInstruments } from '../../../modes/drone/instruments.ts';
+import ui from '../../../shared/interface.json' with { type: 'json' };
 import { city as region } from '#city/index.ts';
-import { advanceFlight } from '../drone/flight.ts';
-import { movementKeys, walkingInput } from './input.ts';
+import { advanceFlight } from '../../../modes/drone/flight.ts';
+import { movementKeys, walkingInput } from '../../../controllers/keyboard.ts';
 import { MathUtils, Vector3, type PerspectiveCamera } from 'three';
 import type { MapControls } from 'three/addons/controls/MapControls.js';
-import { exaggeration, walking } from '../../apps/web/map/terrain.ts';
-import { maxStep, paceFactor, profileOverlay, walkProfile } from './walkProfile.ts';
-import { phoneCamera } from '../../apps/web/map/city/phone.ts';
-import { visibility } from '../../apps/web/map/city/visibility.ts';
-import type { cityLayer } from '../../apps/web/map/city/layer.ts';
+import { exaggeration, walking } from './terrain.ts';
+import { profileOverlay, walkProfile } from '../../../modes/walking/walkProfile.ts';
+import { phoneCamera } from './city/phone.ts';
+import { visibility } from './city/visibility.ts';
+import type { cityLayer } from './city/layer.ts';
 
 type Options = {
   camera: PerspectiveCamera;
@@ -18,22 +25,37 @@ type Options = {
   canvas: HTMLCanvasElement;
   city: ReturnType<typeof cityLayer>;
   ground: (x: number, z: number) => number | undefined;
+  drivePoint: () => [number, number] | undefined;
   refresh: () => void;
   resize: () => void;
   prepare: () => void;
   restore: () => void;
 };
-export function walker({
+export function travelController({
   camera,
   controls,
   canvas,
   city,
   ground,
+  drivePoint,
   refresh,
   resize,
   prepare,
   restore,
 }: Options) {
+  const car = document.querySelector<HTMLButtonElement>('#car')!;
+  const viewButton = document.querySelector<HTMLButtonElement>('#car-view')!;
+  const speedometer = document.querySelector<HTMLElement>('#car-speed')!;
+  let controller = neutral,
+    connected = false;
+  let waitForNeutral = false;
+  const driveHint = () =>
+    connected
+      ? 'RT/LT drive · Stick steer · A brake · LB/RB shift · Y view · B map'
+      : 'W/S drive · A/D steer · Space brake · [ ] shift · V view';
+  let driving = false,
+    demoFlight = false;
+  let audio: ReturnType<typeof engineAudio> | undefined;
   const button = document.querySelector<HTMLButtonElement>('#walk')!;
   const drone = document.querySelector<HTMLButtonElement>('#drone')!;
   const mode = document.querySelector<HTMLElement>('#travel-mode')!;
@@ -50,20 +72,59 @@ export function walker({
   const speed = document.querySelector<HTMLInputElement>('#walk-speed')!;
   const eyeHeight = document.querySelector<HTMLInputElement>('#walk-height')!;
   const distance = document.querySelector<HTMLInputElement>('#walk-visibility')!;
-  const sliders = [speed, eyeHeight, distance];
+  const windSpeed = document.querySelector<HTMLInputElement>('#wind-speed')!;
+  const windFrom = document.querySelector<HTMLInputElement>('#wind-from')!;
+  const sliders = [speed, eyeHeight, distance, windSpeed, windFrom];
+  const visibilityControl = document.querySelector<HTMLElement>('#travel-visibility')!;
+  const resetTravel = document.querySelector<HTMLButtonElement>('#walk-reset')!;
+  const resetMap = document.querySelector<HTMLButtonElement>('#reset-map')!;
+  const imagery = document.querySelector<HTMLButtonElement>('#vhr-notice')!;
+  const notices = imagery.parentElement!;
+  const retryLabel = imagery.textContent;
+  function travelSettings(active: boolean) {
+    const label = driving ? 'Driving settings' : flying ? 'Drone settings' : 'Walk settings';
+    document.querySelector<HTMLElement>('#car-wind')!.hidden = !active || !driving;
+    adjust.title = label;
+    adjust.setAttribute('aria-label', label);
+    settings.setAttribute('aria-label', label);
+    // The same slider and live value serve all three modes. Keep the
+    // optional imagery retry action reachable without covering the view.
+    visibilityControl.querySelector('label')!.textContent = active
+      ? 'Visibility'
+      : 'Travel visibility';
+    const reset = active ? resetTravel : resetMap;
+    reset.parentElement!.insertBefore(visibilityControl, reset);
+    if (active) {
+      imagery.textContent = 'Using local map · Retry 2 m imagery';
+      settings.appendChild(imagery);
+    } else {
+      imagery.textContent = retryLabel;
+      notices.appendChild(imagery);
+    }
+  }
   const main = document.querySelector('main')!;
   const target = controls.target;
   const overlay = profileOverlay();
-  const surface = (x: number, z: number, previous: number) =>
+  const surface = (x: number, z: number, previous?: number) =>
     city.floor(x, z, ground(x, z), previous);
-  let lastProfile: { dx: number; dz: number; grade: number | undefined } | undefined;
-  const keys = new Set<string>();
-  const instruments = flightInstruments(keys, faceForward, refresh, (metres) => {
-    if (flying) {
-      visibility.value = metres;
-      refresh();
-    }
+  // Wheel contacts stop at the first failed probe. Chase-camera probes
+  // later in the same tick must not overwrite the reason for that stop.
+  const blockedHint = 'Blocked · Reverse or steer away';
+  let contactNotice: string | undefined;
+  const runtime = travelRuntime((x, z, previous) => {
+    const height = surface(x, z, previous);
+    if (height === undefined) contactNotice ??= city.floorNotice ?? blockedHint;
+    return height;
   });
+  function switchView() {
+    audio?.resume();
+    runtime.view();
+    refresh();
+  }
+  viewButton.onclick = switchView;
+
+  const keys = new Set<string>();
+  const instruments = flightInstruments(keys, faceForward, refresh);
   let yaw = 0,
     pitch = 0,
     forward = 0,
@@ -88,13 +149,19 @@ export function walker({
     for (const input of sliders) {
       const value = input.valueAsNumber;
       const label =
-        input === speed
-          ? value.toFixed(1) + ' m/s'
-          : input === eyeHeight
-            ? value.toFixed(2) + ' m'
-            : value >= 1000
-              ? value / 1000 + ' km'
-              : value + ' m';
+        input === windSpeed
+          ? value + ' m/s'
+          : input === windFrom
+            ? value +
+              '° ' +
+              ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][Math.round(value / 45) % 8]
+            : input === speed
+              ? value.toFixed(1) + ' m/s'
+              : input === eyeHeight
+                ? value.toFixed(2) + ' m'
+                : value >= 1000
+                  ? value / 1000 + ' km'
+                  : value + ' m';
       const fill = (value - Number(input.min)) / (Number(input.max) - Number(input.min));
       input.style.setProperty('--fill', fill * 100 + '%');
       input.setAttribute('aria-valuetext', label);
@@ -103,9 +170,15 @@ export function walker({
     if (walking.value) refresh();
   }
   adjust.onclick = () => showSettings(settings.hidden === true);
-  settings.oninput = updateSettings;
-  document.querySelector('#walk-reset')!.addEventListener('click', () => {
-    for (const input of sliders) input.value = input.defaultValue;
+  for (const input of sliders) input.oninput = updateSettings;
+  travelSettings(false);
+  resetTravel.addEventListener('click', () => {
+    const fields = driving
+      ? [distance, windSpeed, windFrom]
+      : flying
+        ? [distance]
+        : [speed, eyeHeight, distance];
+    for (const input of fields) input.value = input.defaultValue;
     updateSettings();
   });
   updateSettings();
@@ -137,10 +210,14 @@ export function walker({
   }
   trigger.onclick = raiseCamera;
   const hint = () =>
-    matchMedia('(pointer: coarse)').matches ? 'Drag to look · Use the pad to walk' : ui.walkHint;
-  function enter(fly = false, view?: View) {
+    connected
+      ? 'Sticks move / look · LB run · B map'
+      : matchMedia('(pointer: coarse)').matches
+        ? 'Drag to look · Use the pad to walk'
+        : ui.walkHint;
+  function enter(fly = false, view?: View, drive = false, demo = false) {
     if (walking.value) {
-      if (flying === fly) {
+      if (flying === fly && driving === drive && !demo) {
         leave();
         return;
       }
@@ -154,14 +231,45 @@ export function walker({
       updateSettings();
     }
     flying = fly;
-    if (flying) visibility.value = instruments.range();
+    driving = drive;
+    waitForNeutral = drive && !!(controller.triggers || controller.y);
+    if (!fly) runtime.enter(drive ? 'car' : 'walk');
+    main.toggleAttribute('data-car', drive);
+    travelSettings(true);
+    if (drive) {
+      void import('../../../modes/car/visual.ts')
+        .then(({ visual }) => {
+          if (driving) {
+            vehicle.visual = visual;
+            refresh();
+          }
+        })
+        .catch(() => {
+          if (driving) tip.textContent = 'Could not load the car · Return to the map and retry';
+        });
+      try {
+        audio = engineAudio(runtime.tone);
+      } catch {
+        console.warn('No audio output available');
+      }
+    }
+
     main.toggleAttribute('data-drone', flying);
-    mode.textContent = flying ? 'Drone' : 'Walking';
+    mode.textContent = drive ? 'Car' : flying ? 'Drone' : 'Walking';
     range = controls.getDistance();
     polar = controls.getPolarAngle();
     yaw = controls.getAzimuthalAngle();
     heading = view ? -view.heading : yaw;
     pitch = view?.pitch ?? (flying ? ui.flight.pitch : -0.09);
+    if (demo) {
+      const start = drive ? carStart : fly ? droneStart : walkStart;
+      target.set(start[0]!, start[1]!, start[2]!);
+      yaw = heading = -start[3]!;
+      pitch = start[4]!;
+      camera.position.setFromSphericalCoords(range, polar, yaw).add(target);
+      if (fly) altitude = start[1]!;
+    }
+    demoFlight = demo && fly;
     scale = exaggeration.value;
     controls.enabled = false;
     walking.value = true;
@@ -171,7 +279,7 @@ export function walker({
     prepare();
     resize();
     main.dataset.walking = '';
-    const active = flying ? drone : button;
+    const active = driving ? car : flying ? drone : button;
     active.setAttribute('aria-pressed', 'true');
     active.title = 'Return to map';
     active.setAttribute('aria-label', active.title);
@@ -187,7 +295,14 @@ export function walker({
     }
     walking.value = false;
     overlay.hide();
-    lastProfile = undefined;
+    runtime.leave();
+    delete vehicle.frame;
+    delete vehicle.visual;
+    audio?.close();
+    audio = undefined;
+    travelSettings(false);
+    driving = false;
+    delete main.dataset.car;
     returning = ready = false;
     clear();
     controls.enabled = true;
@@ -201,7 +316,7 @@ export function walker({
     delete main.dataset.walking;
     delete main.dataset.drone;
     mode.textContent = '';
-    for (const item of [button, drone]) {
+    for (const item of [button, drone, car]) {
       item.title = ui.rail.find((c) => c.id === item.id)!.label;
       item.setAttribute('aria-label', item.title);
       item.setAttribute('aria-pressed', 'false');
@@ -217,7 +332,7 @@ export function walker({
     phone.close();
     trigger.disabled = true;
     showSettings(false);
-    if (immediate || !ready || returning || reduced.matches) {
+    if (driving || immediate || !ready || returning || reduced.matches) {
       finish();
       return;
     }
@@ -227,6 +342,13 @@ export function walker({
     refresh();
   }
   function landing() {
+    if (driving) {
+      const pose = runtime.carLanding(target.x, target.z, -yaw);
+      if (!pose) return false;
+      target.fromArray(pose);
+      pitch = pose[3]!;
+      return true;
+    }
     if (shared) {
       const h = surface(target.x, target.z, shared.y);
       if (h === undefined || Math.abs(h - shared.y) > 2) return false;
@@ -247,17 +369,11 @@ export function walker({
     }
     return false;
   }
-  function step(dx: number, dz: number) {
-    const x = target.x + dx,
-      z = target.z + dz;
-    const h = surface(x, z, target.y);
-    if (h === undefined || Math.abs(h - target.y) > maxStep) return false;
-    target.set(x, h, z);
-    return true;
-  }
+  let showingGamepad: boolean | undefined;
   function frame(loaded: boolean) {
     const now = performance.now();
     if (!ready) {
+      if (driving && !vehicle.visual) return;
       if (!loaded) {
         if (!document.querySelector('#status:not([hidden])'))
           tip.textContent = 'Waiting for a walkable surface…';
@@ -265,22 +381,33 @@ export function walker({
       }
       if (flying) {
         target.y = ground(target.x, target.z) ?? target.y;
-        altitude = shared?.y ?? target.y + ui.flight.height;
+        if (!demoFlight) altitude = shared?.y ?? target.y + ui.flight.height;
       } else if (!landing()) {
-        tip.textContent = shared
-          ? 'Shared walking surface unavailable · Return to the map'
-          : 'No open ground here · Return to the map';
+        tip.textContent =
+          city.floorNotice ??
+          (shared
+            ? 'Shared walking surface unavailable · Return to the map'
+            : 'No open ground here · Return to the map');
         return;
       }
-      transition = shared ? now - 820 : now;
+      transition = shared || driving ? now - 820 : now;
       shared = undefined;
       ready = true;
+      showingGamepad = undefined;
       refresh();
-      tip.textContent = flying
-        ? matchMedia('(pointer: coarse)').matches
-          ? 'Drag to look · Use the pad to fly · ↑ ↓ altitude'
-          : ui.flightHint
+    }
+    const note = driving
+      ? driveHint()
+      : flying
+        ? connected
+          ? 'Sticks fly / look · RT/LT altitude · LB boost · B map'
+          : matchMedia('(pointer: coarse)').matches
+            ? 'Drag to look · Use the pad to fly · ↑ ↓ altitude'
+            : ui.flightHint
         : hint();
+    if (connected !== showingGamepad) {
+      tip.textContent = note;
+      showingGamepad = connected;
     }
     const dt = Math.min(0.08, (now - (previous || now)) / 1000);
     previous = now;
@@ -290,7 +417,8 @@ export function walker({
       finish();
       return;
     }
-    if (!flying && !returning && blend === 1 && trigger.disabled) trigger.disabled = false;
+    if (!driving && !flying && !returning && blend === 1 && trigger.disabled)
+      trigger.disabled = false;
     if (phone.active()) {
       camera.rotation.set(pitch, yaw, 0, 'YXZ');
       camera.far = visibility.value + 500;
@@ -299,8 +427,71 @@ export function walker({
       phone.heading(yaw);
       return;
     }
+    if (driving) {
+      const { f, s } = walkingInput(
+        keys,
+        forward + (waitForNeutral ? 0 : controller.triggers || controller.y),
+        side + controller.x,
+      );
+      contactNotice = undefined;
+      const frame = runtime.tick(
+        target,
+        -yaw,
+        pitch,
+        dt,
+        f,
+        s,
+        keys,
+        0,
+        controller.south,
+        controller.turn + +keys.has('KeyE') - +keys.has('KeyQ'),
+        windSpeed.valueAsNumber,
+        windFrom.valueAsNumber,
+      );
+      vehicle.frame = frame;
+      target.fromArray(frame.position);
+      yaw = -frame.yaw;
+      pitch = frame.pitch;
+      camera.position.fromArray(frame.eye);
+      camera.rotation.set(frame.eyePitch, -frame.eyeYaw, 0, 'YXZ');
+      camera.fov = frame.fov;
+      camera.near = 0.05;
+      camera.far = Math.max(1600, visibility.value + 500);
+      camera.updateProjectionMatrix();
+      camera.updateMatrixWorld();
+      exaggeration.value = 1;
+      audio?.update(frame.hz, document.hidden ? 0 : frame.gain);
+      const display =
+        Math.round(Math.abs(frame.speed) * 2.23694) +
+        ' mph · ' +
+        (frame.gear < 0 ? 'R' : 'D' + frame.gear) +
+        ' · ' +
+        (frame.grade * 100).toFixed(1) +
+        '%' +
+        (frame.animation[2] ? ' · Brake' : '');
+      if (speedometer.textContent !== display) speedometer.textContent = display;
+      viewButton.textContent = frame.animation[3] ? 'Chase' : 'Driver';
+      tip.textContent = frame.blocked ? (contactNotice ?? blockedHint) : driveHint();
+      if (
+        keys.size ||
+        forward ||
+        side ||
+        frame.speed ||
+        frame.settling ||
+        Math.abs(frame.animation[0]!) > 0.001
+      )
+        refresh();
+      return;
+    }
     if (flying) {
-      const delta = advanceFlight(heading, keys, forward, side, blend === 1 && !returning ? dt : 0);
+      const delta = advanceFlight(
+        heading,
+        keys,
+        forward + controller.y,
+        side + controller.x,
+        blend === 1 && !returning ? dt : 0,
+        controller,
+      );
       heading = delta.yaw;
       yaw += delta.turn;
       pitch = MathUtils.clamp(pitch + delta.pitch, -1.5, 1.5);
@@ -311,7 +502,11 @@ export function walker({
       instruments.show(altitude - target.y, heading, yaw);
       if (keys.size || forward || side) refresh();
     } else {
-      const { f, s, sprint } = walkingInput(keys, forward, side);
+      if (!returning && blend === 1) {
+        yaw -= controller.turn * dt * 1.9;
+        pitch = MathUtils.clamp(pitch + controller.pitch * dt * 1.45, -1.5, 1.5);
+      }
+      const { f, s, sprint } = walkingInput(keys, forward + controller.y, side + controller.x);
       const input = Math.hypot(f, s);
       const sin = Math.sin(yaw),
         cos = Math.cos(yaw);
@@ -320,23 +515,14 @@ export function walker({
       const fromX = target.x,
         fromZ = target.z;
       if (input && blend === 1 && !returning) {
-        // Reuse the sample taken at the end of the previous frame unless
-        // the player turned, strafed or reversed.
-        const grade =
-          lastProfile?.dx === dirX && lastProfile.dz === dirZ
-            ? lastProfile.grade
-            : walkProfile(target, dirX, dirZ, surface).grade;
-        const base = speed.valueAsNumber * (sprint ? 5 / Number(speed.defaultValue) : 1);
-        let distance = dt * base * paceFactor(grade) * Math.min(input, 1);
-        let blocked = false;
-        while (distance > 0) {
-          const stride = Math.min(0.12, distance);
-          distance -= stride;
-          const dx = dirX * stride,
-            dz = dirZ * stride;
-          if (!step(dx, dz) && !(dx && step(dx, 0)) && !(dz && step(0, dz))) blocked = true;
-        }
-        const note = blocked ? 'Route blocked · Try another direction' : hint();
+        const base =
+          speed.valueAsNumber * (sprint || controller.fast ? 2.5 / Number(speed.defaultValue) : 1);
+        const frame = runtime.tick(target, -yaw, pitch, dt, f, s, keys, base);
+        target.fromArray(frame.position);
+        const blocked = frame.blocked;
+        const note = blocked
+          ? (city.floorNotice ?? 'Route blocked · Try another direction')
+          : hint();
         if (tip.textContent !== note) tip.textContent = note;
         refresh();
       }
@@ -349,7 +535,7 @@ export function walker({
         target.y = floor;
       if (blend === 1 && !returning) {
         const profile = walkProfile(target, dirX, dirZ, surface);
-        lastProfile = { dx: dirX, dz: dirZ, grade: profile.grade };
+
         overlay.show(profile, dt ? Math.hypot(target.x - fromX, target.z - fromZ) / dt : 0);
       }
     }
@@ -368,6 +554,31 @@ export function walker({
     camera.updateMatrixWorld();
     if (t < 1) refresh();
   }
+  function drive() {
+    if (!walking.value) {
+      const point = drivePoint();
+      if (point) {
+        // Translate the orbit with its target so its bearing is unchanged.
+        camera.position.x += point[0] - target.x;
+        camera.position.z += point[1] - target.z;
+        target.x = point[0];
+        target.z = point[1];
+      }
+    }
+    enter(false, undefined, true);
+  }
+  car.onclick = drive;
+  function demo(name: string) {
+    if (['walk', 'drone', 'car'].includes(name))
+      enter(name === 'drone', undefined, name === 'car', true);
+  }
+  document.addEventListener('visibilitychange', () => {
+    if (driving) {
+      clear();
+      audio?.update(32, 0);
+      refresh();
+    }
+  });
   button.onclick = () => enter(false);
   drone.onclick = () => enter(true);
   function faceForward() {
@@ -392,6 +603,21 @@ export function walker({
       )
         return;
       if (phone.active()) return;
+      if (e.target instanceof HTMLInputElement && e.key.startsWith('Arrow')) return;
+      if (driving) {
+        audio?.resume();
+        if (e.code === 'BracketLeft' || e.code === 'BracketRight') {
+          e.preventDefault();
+          if (!e.repeat) runtime.shift(e.code === 'BracketRight' ? 1 : -1);
+          refresh();
+          return;
+        }
+        if (e.code === 'KeyV') {
+          e.preventDefault();
+          if (!e.repeat) switchView();
+          return;
+        }
+      }
       if (flying && e.code === 'KeyF') {
         faceForward();
         return;
@@ -414,13 +640,17 @@ export function walker({
         return;
       }
       if (e.target instanceof HTMLInputElement && e.key.startsWith('Arrow')) return;
-      if (!flying && (e.code === 'KeyQ' || e.code === 'KeyE')) {
+      if (!driving && !flying && (e.code === 'KeyQ' || e.code === 'KeyE')) {
         e.preventDefault();
         eyeHeight.stepUp(e.code === 'KeyE' ? 5 : -5);
         updateSettings();
         return;
       }
-      if (movementKeys.has(e.code) || (flying && ['KeyQ', 'KeyE'].includes(e.code))) {
+      if (
+        (driving && e.code === 'Space') ||
+        movementKeys.has(e.code) ||
+        ((flying || driving) && ['KeyQ', 'KeyE'].includes(e.code))
+      ) {
         e.preventDefault();
         e.stopImmediatePropagation();
         keys.add(e.code);
@@ -429,7 +659,9 @@ export function walker({
     },
     true,
   );
-  window.addEventListener('keyup', (e) => keys.delete(e.code));
+  window.addEventListener('keyup', (e) => {
+    if (keys.delete(e.code)) refresh();
+  });
   canvas.addEventListener('pointerdown', (e) => {
     if (!walking.value || phone.active()) return;
     showSettings(false);
@@ -437,7 +669,7 @@ export function walker({
     canvas.setPointerCapture(e.pointerId);
   });
   canvas.addEventListener('pointermove', (e) => {
-    if (pointer?.pointerId !== e.pointerId) return;
+    if (driving || pointer?.pointerId !== e.pointerId) return;
     yaw -= (e.clientX - pointer.clientX) * 0.005;
     pitch = MathUtils.clamp(pitch - (e.clientY - pointer.clientY) * 0.005, -1.45, 1.45);
     pointer = e;
@@ -499,6 +731,7 @@ export function walker({
     { passive: true },
   );
   pad.onpointerdown = (e) => {
+    audio?.resume();
     stick = e.pointerId;
     pad.setPointerCapture(stick);
     steer(e);
@@ -507,17 +740,38 @@ export function walker({
   pad.onlostpointercapture = clear;
   return {
     phone,
+    gamepad(next: Controls, before: Controls, available: boolean) {
+      controller = next;
+      if (!next.triggers && !next.y) waitForNeutral = false;
+      connected = available;
+      if (!walking.value || returning) return;
+      if (next.east && !before.east) {
+        leave();
+        return;
+      }
+      if (driving && next.leftBumper !== next.rightBumper) {
+        if (next.leftBumper && !before.leftBumper) runtime.shift(-1);
+        if (next.rightBumper && !before.rightBumper) runtime.shift(1);
+      }
+      if (driving && next.north && !before.north) switchView();
+      if (flying && next.north && !before.north) faceForward();
+      if (driving && next.triggers && !before.triggers) audio?.resume();
+      refresh();
+    },
+    demo,
+    drive,
     frame,
     leave,
     enter,
     north: () => {
+      if (driving) return;
       yaw = 0;
       refresh();
     },
     snapshot() {
       clear();
       showSettings(false);
-      if (!ready || returning) return;
+      if (driving || !ready || returning) return;
       return {
         mode: flying ? ('drone' as const) : ('walk' as const),
         y: flying ? altitude : target.y,

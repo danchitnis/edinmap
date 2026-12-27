@@ -7,8 +7,9 @@ mod streetscape;
 mod terrain;
 mod timings;
 mod transport;
+mod vehicle;
 const SKY_ID: i32 = -3;
-const UNIFORMS: usize = 40 + 2 * 96 + 13;
+const UNIFORMS: usize = 40 + 2 * 96 + 13 + 3;
 mod instances;
 mod shadows;
 use crate::city::{City, Tile};
@@ -98,9 +99,27 @@ pub(crate) struct Mesh {
     count: u32,
     indices: Option<(w::Buffer, u32)>,
     patches: Vec<terrain::Patch>,
+    city_runs: [Vec<terrain::Patch>; 3],
     map: w::BindGroup,
     shadow_mask: w::BindGroup,
     bytes: usize,
+}
+impl Mesh {
+    fn draw_city(
+        &self,
+        pass: &mut w::RenderPass,
+        view: &Frustum,
+        eye: Vec3,
+        groups: std::ops::Range<usize>,
+    ) {
+        let starts = [0, self.solid, self.original];
+        for i in groups {
+            let base = starts[i];
+            terrain::visible(&self.city_runs[i], view, eye, |r| {
+                pass.draw(base + r.start..base + r.end, 0..1)
+            });
+        }
+    }
 }
 // EDM1 triangles are three 24-byte vertices, with a signed style in
 // the top byte of the first colour. Keep roads, terrain and foliage in
@@ -241,6 +260,7 @@ impl Uploader {
             solid: count,
             indices: index,
             patches: vec![],
+            city_runs: Default::default(),
             map,
             shadow_mask,
             bytes: bytes.len() + rgba.len() + std::mem::size_of_val(indices),
@@ -285,7 +305,14 @@ impl Uploader {
             }
         }
         let (idx, patches) = terrain::grid(bytemuck::cast_slice(&verts[start..]), offset, n, n);
+        let geometry: &[Vertex] = bytemuck::cast_slice(&verts[..start]);
+        let runs = [
+            terrain::triangles(&geometry[..solid as usize]),
+            terrain::triangles(&geometry[solid as usize..original / 24]),
+            terrain::triangles(&geometry[original / 24..]),
+        ];
         let mut mesh = self.mesh(verts, &idx, &std::mem::take(&mut t.texture), t.width as u32);
+        mesh.city_runs = runs;
         mesh.patches = patches;
         mesh.original = (original / 24) as u32;
         mesh.solid = solid;
@@ -315,6 +342,8 @@ pub struct Renderer {
     sky_pipeline: w::RenderPipeline,
     solid_pipeline: w::RenderPipeline,
     distant_pipeline: w::RenderPipeline,
+    vehicle: Option<vehicle::Vehicle>,
+    pub vehicle_frame: Option<edinmap_travel::Frame>,
     horizon: Vec<DistantMesh>,
     horizon_bytes: usize,
     camera: w::Buffer,
@@ -643,6 +672,8 @@ impl Renderer {
         });
         let info = adapter.get_info();
         let mut r = Self {
+            vehicle: None,
+            vehicle_frame: None,
             landmarks: landmarks::Library::new(&device, city),
             models: instances::Library::new(&device, &city.models, street_detail, &sections),
             device,
@@ -859,6 +890,18 @@ impl Renderer {
         let focal = Vec3::new(matrix.x_axis.y, matrix.y_axis.y, matrix.z_axis.y).length();
         values[29][3] = 2. / (frame.size[1] as f32 * focal);
         values[244] = self.transport.area;
+        static SIGNAL_CLOCK: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
+        values[247][0] = (SIGNAL_CLOCK
+            .get_or_init(std::time::Instant::now)
+            .elapsed()
+            .as_secs_f64()
+            % 40.) as f32;
+        if let Some(f) = self.vehicle_frame {
+            values[245] = f.body.position.extend(1.).into();
+            let axis = Mat4::from_rotation_y(-f.body.yaw)
+                * Mat4::from_rotation_x(f.body.pitch + f.suspension[1]);
+            values[246] = (-axis.z_axis.truncate()).extend(f.animation[2]).into();
+        }
         values[34..38].copy_from_slice(&matrix.inverse().to_cols_array_2d());
         let glow = sky.lamps * f32::from(self.atmosphere[1]) * 0.5;
         let post = self.map[0] < 2.
@@ -936,6 +979,11 @@ impl Renderer {
         };
         values[38][3] = self.exposure;
         self.update_shadow(shadow_centre, &mut values, encoder);
+        if let Some(f) = self.vehicle_frame {
+            self.capture_streets(f, values, encoder);
+        } else {
+            self.vehicle = None;
+        }
         self.queue
             .write_buffer(&self.camera, 0, bytemuck::cast_slice(&values));
         let mut pass = encoder.begin_render_pass(&w::RenderPassDescriptor {
@@ -1014,11 +1062,20 @@ impl Renderer {
                             });
                             pass.set_vertex_buffer(0, mesh.vertices.slice(..));
                         }
-                        pass.draw(0..mesh.solid, 0..1);
+                        if self.map[1] == 1. {
+                            mesh.draw_city(&mut pass, &frustum, eye, 0..1);
+                        } else {
+                            pass.draw(0..mesh.solid, 0..1);
+                        }
                         pass.set_pipeline(&self.pipeline);
                     }
                     if mesh.solid < count {
-                        pass.draw(mesh.solid..count, 0..1);
+                        if self.map[1] == 1. {
+                            let end = if count > mesh.original { 3 } else { 2 };
+                            mesh.draw_city(&mut pass, &frustum, eye, 1..end);
+                        } else {
+                            pass.draw(mesh.solid..count, 0..1);
+                        }
                     }
                 }
             }
@@ -1067,6 +1124,9 @@ impl Renderer {
         }
         if self.map[0] < 2. && sky.lamps > 0. && self.quality[2] > 0. {
             self.transport.draw(&mut pass, eye, &frustum);
+        }
+        if let (Some(f), Some(vehicle)) = (self.vehicle_frame, &self.vehicle) {
+            vehicle.draw(&self.queue, &mut pass, f, matrix, eye, sky.sun);
         }
         drop(pass);
         if post {

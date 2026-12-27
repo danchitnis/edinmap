@@ -28,11 +28,13 @@ Keep the installed city and prepared releases when cleaning builds. The desktop 
 - Select **2D** for an overhead view, the compass to face north or **Home** for the full area.
 - Use **Layers** to choose slope, elevation or 3D buildings. The web app also offers satellite imagery. The terrain views start at 3× height. The city model and measurements use true heights.
 - Select **P** for the photo survey, **i** for information or the sliders for settings.
-- Select **Drone** to fly. Use WASD to move, Shift to speed up, Q/E to descend or climb and arrow keys to steer. Drag to look independently of the flight direction and press **F** to face forward. The web settings offer 1–10 km drone visibility. Press **M** or Escape to return to the map.
+- Select **Car** to drive from the map centre in the direction you’re facing. Use W/S to accelerate or reverse, A/D to steer, Space to brake and V to switch between chase and right-hand driver views. Press M to return.
+- Select **Drone** to fly. Use WASD to move, Shift to speed up, Q/E to descend or climb and arrow keys to steer. Drag to look independently of the flight direction and press **F** to face forward. Press **M** or Escape to return to the map.
+- Open **Settings** in the top right to adjust **Visibility**. Walking, driving and flying share the same distance, including both car cameras. In the web map you can set **Travel visibility** before entering a mode. The web slider ranges from 200 m to 10 km and starts at 500 m. The desktop slider ranges from 2 km to 30 km and starts at 12 km.
 
-**Satellite** starts with a 10 m overview and blends in a 2 m image around the focus as you zoom in. Look for the **2 m · EU Copernicus Land** credit when it arrives. The grid spacing beside the blue dot describes LiDAR. If the image service is unavailable, the terrain remains usable and you can retry.
+**Satellite** starts with a 10 m overview and blends in a 2 m image around the focus as you zoom in. Look for the **2 m · EU Copernicus Land** credit when it arrives. The grid spacing beside the blue dot describes LiDAR. If the image service is unavailable, the local map remains usable. While walking, driving or flying, open **Settings** to retry the 2 m imagery.
 
-On the web, **Graphics → Profile → High** enables a larger detail radius and two shadow maps for powerful GPUs. **Ultra** is the default. Matching releases include [Blender materials, trees and 22 landmarks](docs/blender-materials.md) on Ultra, Cinematic and High. Performance skips the extra downloads. See the [profile comparison](docs/webgpu.md#graphics-profiles).
+On the web, **Graphics → Profile → High** enables a larger detail radius and two shadow maps for powerful GPUs. **Balanced** is the default on touch devices with a coarse primary pointer. Other devices start on **Ultra**. Saved choices take precedence. Matching releases include [Blender materials, trees and 22 landmarks](docs/blender-materials.md) on Balanced, Ultra, Cinematic and High. Performance skips the extra downloads. See the [profile comparison](docs/webgpu.md#graphics-profiles).
 
 ## Share a view
 
@@ -50,6 +52,12 @@ EDINMAP_PUBLIC_URL=https://example.org/ tools/local-app.sh
 
 Keep the previous domain redirecting to the new site if old links should still open in browsers.
 
+## Drive and use a controller
+
+Centre the map on a street, rotate to face the way you want to drive and select the car. The Broughton Street demo is available at `?demo=car`. Press V for the right-hand cockpit of the [Forth GT](modes/car/README.md). The lights come on at dusk. Use the map clock to try a night drive.
+
+To use a [gamepad](controllers/README.md), open the web viewer in Google Chrome, focus the map and press a controller button. From the map, the left face button starts the car, the bottom button starts walking and the top button starts the drone. The right button returns to the map.
+
 ## Explore at street level
 
 Choose **Layers → 3D buildings** to see the reconstruction from above. Select the walking figure or keep zooming in at the closest 3D view to descend. The layer turns on automatically while walking. For a close aerial view, select **Satellite** with **Buildings and trees** and zoom in to see reconstructed roof tiles, parks, kerbs and paving. Street surfaces follow OpenStreetMap geometry and remain visible when you turn off street names. The model selects roof shapes from Scottish laser returns, height grids and mapped features. Try Liberton Kirk to see a small tower picked out by the survey.
@@ -65,7 +73,7 @@ Choose **Layers → 3D buildings** to see the reconstruction from above. Select 
 
 In walking mode, scroll up, press **C** or select **Camera**. Drag or use the arrow keys to aim. Scroll, pinch or use the zoom controls to go from **0.5× to 50×**. The phone temporarily extends visibility and keeps you standing at the same spot. From Arthur’s Seat, face roughly **283°** and aim just below the horizon to frame Edinburgh Castle. Try 10× for the skyline and 25× for the castle.
 
-Press the shutter or **Space**, then choose **Download** for a JPEG or **Retake** to keep shooting. The thumbnail recalls the most recent shot until you reload the page. **Done** closes the phone and restores your walking visibility. **Esc** backs out one step at a time. The image is generated locally from the 3D scene.
+Press the shutter or **Space**, then choose **Download** for a JPEG or **Retake** to keep shooting. The thumbnail recalls the most recent shot until you reload the page. **Done** closes the phone and restores your travel visibility. **Esc** backs out one step at a time. The image is generated locally from the 3D scene.
 
 ## Measure a slope
 
@@ -99,7 +107,7 @@ The web 3D labels and search use [the Edinburgh street index](cities/edinburgh/s
 
 To add a city, create a sibling of `cities/edinburgh` with its survey definition, credits, overrides, views, sources and generator. Select it through the `#city/*` import mapping and connect the matching asset commands and pack recipe. Edinburgh is the only implemented city. The web renderer still expects the Edinburgh module interfaces and survey layout. Test with `npm run test:fixtures` before loading full data.
 
-Add movement variants and device mappings under `modes/<mode>`. The browser adapter sends normalized input to walking. The native event loop sends direction and lift to the Rust mode modules. Add tests for releases, focus loss and held inputs during a switch. Cycling and driving are reserved for later development.
+The [travel mode guide](modes/README.md) covers the Edinburgh demos, shared Rust API and tests. The browser uses WebAssembly. Install the Rust target with `rustup target add wasm32-unknown-unknown` before running the web build. The guide includes the equivalent command for the checkout-local toolchain.
 
 With Node 24 or 26 and npm, run `npm ci`. Git excludes compiled city files and JPEG previews. For a fresh checkout restore the web release before starting the map.
 

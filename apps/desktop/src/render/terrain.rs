@@ -8,6 +8,31 @@ pub(super) struct Patch {
     end: u32,
 }
 
+// Local city batches are already in draw order. Bound runs of complete
+// triangles, allowing for signalPoint's expanding lens in the vertex shader.
+// Patch ends are relative to the beginning of each material range.
+pub(super) fn triangles(vertices: &[Vertex]) -> Vec<Patch> {
+    let mut end = 0;
+    vertices
+        .chunks(384 * 3)
+        .map(|batch| {
+            let mut low = Vec3::splat(f32::INFINITY);
+            let mut high = -low;
+            for v in batch {
+                let p = Vec3::from(v.xyz);
+                low = low.min(p);
+                high = high.max(p);
+            }
+            end += batch.len() as u32;
+            Patch {
+                centre: (low + high) * 0.5,
+                half: (high - low) * 0.5 + Vec3::splat(1.5),
+                end,
+            }
+        })
+        .collect()
+}
+
 pub(super) fn grid(
     vertices: &[Vertex],
     offset: u32,
@@ -74,6 +99,23 @@ pub(super) fn visible(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn triangle_runs_keep_partial_batches_and_skip_hidden_faces() {
+        let mut points = vec![
+            Vertex {
+                xyz: [0., 0., -20.],
+                ..Default::default()
+            };
+            384 * 6 + 3
+        ];
+        for v in &mut points[384 * 3..384 * 6] {
+            v.xyz[2] = 20.;
+        }
+        let view = Frustum::new(Mat4::perspective_rh(1.06, 1.6, 13440., 0.14), 12000.);
+        let mut runs = vec![];
+        visible(&triangles(&points), &view, Vec3::ZERO, |r| runs.push(r));
+        assert_eq!(runs, [0..1152, 2304..2307]);
+    }
     #[test]
     fn patches_cover_the_same_grid_including_partial_edges() {
         let (cols, rows) = (103, 57);

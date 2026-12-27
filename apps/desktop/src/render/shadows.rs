@@ -21,6 +21,13 @@ pub(super) struct Shadows {
     pub(super) near: w::RenderPipeline,
     distant: w::RenderPipeline,
 }
+// A small pan should not invalidate every cascade on the next idle
+// frame. Snap by a fraction of the coverage, well inside the overlaps.
+// Quantisation is deterministic, including when revisiting a saved view.
+fn anchor(focus: Vec3, layer: usize) -> Vec3 {
+    let step = WIDTH[layer] / 32.;
+    (focus / step).round() * step
+}
 fn projection(i: usize, centre: Vec3, sun: Vec3) -> Mat4 {
     let half = WIDTH[i] * 0.5;
     // At low elevation most of a square light frustum would see empty sky.
@@ -202,7 +209,7 @@ impl Renderer {
             {
                 continue;
             }
-            let centre = if i == 3 { city } else { focus };
+            let centre = if i == 3 { city } else { anchor(focus, i) };
             // Re-anchor once after movement or a manual time change. A
             // later tile refresh should use the very same light projection.
             let exact =
@@ -302,6 +309,15 @@ impl Renderer {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn shadow_anchor_reuses_small_pans_and_tracks_large_moves() {
+        for (i, &width) in WIDTH.iter().take(3).enumerate() {
+            assert_eq!(anchor(Vec3::ZERO, i), anchor(Vec3::X, i));
+            let p = Vec3::new(2650., 134., -1005.);
+            assert!(anchor(p, i).distance(p) < width * 0.03);
+            assert_ne!(anchor(p, i), anchor(p + Vec3::X * width, i));
+        }
+    }
     #[test]
     fn winter_shadow_stays_on_the_same_light_ray_at_all_scales() {
         let sun = crate::daylight::Sky::at(1797854400.).sun;

@@ -3,14 +3,20 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { gunzipSync } from 'node:zlib';
 import { city, streetGroup } from '#city/index.ts';
-import { decode, type Street } from '#city/data.ts';
+import { decode } from '#city/data.ts';
 import { prepareLocal } from '#city/rendering.ts';
-import { benchConflict, loadSections, streetHeight } from '#city/streetModel.ts';
+import {
+  attachStreets,
+  type StreetGroup,
+  benchConflict,
+  loadSections,
+  streetHeight,
+} from '#city/streetModel.ts';
 import { cityWeb } from './paths.ts';
 
 const read = (name: string) => readFileSync(join(cityWeb, name));
 const compressed = async <T>(name: string) => JSON.parse(gunzipSync(read(name)).toString()) as T;
-const groups = new Map<number, Record<number, Street[]>>();
+const groups = new Map<number, StreetGroup>();
 const ids = new Set<number>();
 const counts: Record<string, number> = {};
 const rows = ['Cell,OSM node,Easting (m),Northing (m),Base height (m),In street scene,Check'];
@@ -27,7 +33,7 @@ for (let id = 0; id < city.grid.count; id++) {
   if (!model?.objects.some((o) => o[1] === 'bench')) continue;
   const group = streetGroup(id);
   if (!groups.has(group)) groups.set(group, await compressed('streets-' + group + '.dat'));
-  t.s = [...(t.s ?? []), ...(groups.get(group)![id] ?? [])];
+  attachStreets(t, id, groups.get(group)!);
   const missing: string[] = [];
   await prepareLocal(id, t, signal, missing, compressed);
   if (missing.length) throw Error('Missing geometry ' + missing.join(', '));

@@ -21,8 +21,13 @@ case ${1:-full} in
   *) echo 'Expected full, fixtures or browser' >&2; exit 2 ;;
 esac
 npm run test:fixtures
+node tools/travel-check.ts
 npm run typecheck
 npm run lint
+travel=../../modes/Cargo.toml
+tools/cargo.sh fmt --manifest-path "$travel" --all --check
+tools/cargo.sh test --manifest-path "$travel" --workspace --release --locked --offline
+tools/cargo.sh clippy --manifest-path "$travel" --workspace --release --locked --offline --all-targets -- -D warnings
 tools/cargo.sh fmt --check
 tools/cargo.sh test --release --locked --offline
 tools/cargo.sh clippy --release --locked --offline --all-targets -- -D warnings

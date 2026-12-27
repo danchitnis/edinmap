@@ -1,4 +1,4 @@
-// The standalone renderer trial and checkouts without local bakes can omit this.
+// Checkouts without local bakes can omit this.
 const inventory = import.meta.env.PUBLIC_BLENDER as string | undefined;
 export const bakes = JSON.parse(inventory || '{}') as Record<string, string>;
 

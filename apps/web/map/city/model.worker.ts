@@ -1,4 +1,9 @@
-import { loadSections, nearbySections } from '#city/streetModel.ts';
+import {
+  attachStreets,
+  type StreetGroup,
+  loadSections,
+  nearbySections,
+} from '#city/streetModel.ts';
 import { city, streetGroup } from '#city/index.ts';
 import {
   prepareLocal,
@@ -8,8 +13,9 @@ import {
   webGeometry,
 } from '#city/rendering.ts';
 import { spanIndex, fitSpans, type Span } from '#city/spans.ts';
-import { origin, decode, type Street, type Tile } from '#city/data.ts';
+import { origin, decode, type Tile } from '#city/data.ts';
 import { skyline } from '#city/skyline.ts';
+import { triangleBounds } from './ranges.ts';
 import { type Buffers } from '../../../../shared/geometry.ts';
 import { frontageGroup, type Frontages } from '#city/frontages.ts';
 import { bakes, fetchBake } from '../gpu/bakes.ts';
@@ -44,24 +50,33 @@ export type Request = {
   serial: number;
   detail: DetailLevel;
   focus?: [number, number, number] | undefined;
+  source?: Blob | undefined;
   cancel?: boolean;
 };
 export type Result = {
   id: number;
   serial: number;
-  detail: DetailLevel;
-  data?: Tile;
-  skyline?: ReturnType<typeof skyline>;
-  buffers: Buffers[];
-  focus?: [number, number, number] | undefined;
-  missing: string[];
-  failed?: boolean;
-};
+} & (
+  | { failed: true; detail: DetailLevel }
+  | ({
+      failed?: false;
+      source: Blob;
+      missing: string[];
+    } & (
+      | { detail: 'skyline'; skyline: ReturnType<typeof skyline> }
+      | {
+          detail: boolean;
+          data: Tile;
+          buffers: (Buffers & { ranges: Float32Array })[];
+          focus?: [number, number, number] | undefined;
+        }
+    ))
+);
 
 // Neighbouring jobs share a download. Cancelling one job must not cancel
 // the other cells in the same 2.5 km square.
-type Streets = Record<number, Street[]>;
-const blocks = new Map<number, Promise<Streets>>();
+
+const blocks = new Map<number, Promise<StreetGroup>>();
 async function compressed<T>(name: string, signal?: AbortSignal): Promise<T> {
   const timeout = AbortSignal.timeout(15000);
   const response = await fetch(city.webPath + name, {
@@ -85,17 +100,24 @@ async function decks(data: Tile, missing: string[]) {
   }
 }
 
-async function streets(id: number, data: Tile, missing: string[]) {
+async function streets(id: number, data: Tile, missing: string[], near: boolean) {
   const key = streetGroup(id);
   const file = 'streets-' + key + '.dat';
-  const promise = blocks.get(key) ?? compressed<Streets>(file);
+  const promise = blocks.get(key) ?? compressed<StreetGroup>(file);
   blocks.delete(key);
   blocks.set(key, promise);
   if (blocks.size > 6) blocks.delete(blocks.keys().next().value!);
   try {
-    const paths = (await promise)[id];
-    if (paths) data.s = (data.s ?? []).concat(paths);
+    const group = await promise;
+    // Keep detailed fixtures on the same streaming budget as the pavement.
+    attachStreets(
+      data,
+      id,
+      near || !group.fixtures ? group : { [id]: group[id] ?? [], fixtures: {} },
+    );
   } catch {
+    // Never fall back to obsolete observations from a partial section load.
+    attachStreets(data, id, { fixtures: {} });
     if (blocks.get(key) === promise) blocks.delete(key);
     missing.push(file);
   }
@@ -107,14 +129,21 @@ async function load(
   detail: DetailLevel,
   signal: AbortSignal,
   focus?: [number, number, number],
+  source?: Blob,
 ) {
   const base = city.webPath;
-  const data = await decode(
-    await fetch(base + id + '.bin', {
+  // A skyline cell already has the compressed survey needed for collisions.
+  // Decode a fresh copy because geometry preparation mutates the tile and
+  // posting the result transfers its land and grade buffers.
+  if (!source) {
+    const response = await fetch(base + id + '.bin', {
       signal: AbortSignal.any([signal, AbortSignal.timeout(15000)]),
-    }),
-    id,
-  );
+    });
+    if (!response.ok) throw Error('HTTP ' + response.status + ' for ' + base + id + '.bin');
+    source = await response.blob();
+  }
+  if (signal.aborted) return;
+  const data = await decode(new Response(source), id);
   const missing: string[] = [];
   const finishes = frontages(id, missing);
   if (data.sections && focus && detail !== 'skyline') {
@@ -135,7 +164,8 @@ async function load(
       missing.push('street sections');
     }
   }
-  if (detail !== 'skyline') await Promise.all([streets(id, data, missing), decks(data, missing)]);
+  if (detail !== 'skyline')
+    await Promise.all([streets(id, data, missing, !!focus), decks(data, missing)]);
   if (signal.aborted) return;
   if (detail !== 'skyline') await prepareLocal(id, data, signal, missing, compressed);
   if (signal.aborted) return;
@@ -166,38 +196,44 @@ async function load(
   );
   const plans = await finishes;
   if (signal.aborted) return;
+  if (missing.length) console.warn('City detail unavailable', id, missing.join(', '));
   if (detail === 'skyline') {
     const packed = skyline(id, data, extras, webBuilding(id), plans);
-    self.postMessage(
-      { id, serial, detail, skyline: packed, buffers: [], missing } satisfies Result,
-      { transfer: [packed.plain.buffer, packed.facades.buffer] },
-    );
+    self.postMessage({ id, serial, detail, source, skyline: packed, missing } satisfies Result, {
+      transfer: [packed.plain.buffer, packed.facades.buffer],
+    });
     return;
   }
-  const buffers = [...webGeometry(id, data, detail, plans), ...extras];
-  const transfer = new Set(buffers.flatMap((b) => [b.positions.buffer, b.attributes.buffer]));
+  const buffers = [...webGeometry(id, data, detail, plans), ...extras].map((b) => ({
+    ...b,
+    ranges: triangleBounds(b.positions),
+  }));
+  const transfer = new Set(
+    buffers.flatMap((b) => [b.positions.buffer, b.attributes.buffer, b.ranges.buffer]),
+  );
   if (data.grade) transfer.add(data.grade.nodes.buffer as ArrayBuffer);
   transfer.add(data.land.buffer as ArrayBuffer);
-  self.postMessage({ id, serial, detail, data, buffers, missing, focus } satisfies Result, {
+  self.postMessage({ id, serial, detail, source, data, buffers, missing, focus } satisfies Result, {
     transfer: [...transfer],
   });
 }
-self.onmessage = ({ data: { id, serial, detail, cancel, focus } }: MessageEvent<Request>) => {
+self.onmessage = ({
+  data: { id, serial, detail, cancel, focus, source },
+}: MessageEvent<Request>) => {
   jobs.get(id)?.abort();
   if (cancel) return;
   const ctrl = new AbortController();
   jobs.set(id, ctrl);
-  void load(id, serial, detail, ctrl.signal, focus)
-    .catch(() => {
-      if (!ctrl.signal.aborted)
-        self.postMessage({
-          id,
-          serial,
-          detail,
-          failed: true,
-          buffers: [],
-          missing: [],
-        } satisfies Result);
+  void load(id, serial, detail, ctrl.signal, focus, source)
+    .catch((error: unknown) => {
+      if (ctrl.signal.aborted) return;
+      console.warn('City tile unavailable', id, detail, error);
+      self.postMessage({
+        id,
+        serial,
+        detail,
+        failed: true,
+      } satisfies Result);
     })
     .finally(() => {
       if (jobs.get(id) === ctrl) jobs.delete(id);

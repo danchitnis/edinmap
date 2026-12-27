@@ -14,7 +14,8 @@ import {
   type Result,
 } from '#city/grid.ts';
 import { interpolate } from './slope.ts';
-import { pivot, surface, walking } from './terrain.ts';
+import { terrainSegments, coveredByCity } from './terrainDetail.ts';
+import { cityMask, natural, pivot, surface, walking } from './terrain.ts';
 
 type Surface = ReturnType<typeof surface>;
 type Task = { patch: Patch; priority: number };
@@ -85,7 +86,9 @@ export function createStream(scene: Scene, refresh: () => void, status: (state: 
       const p = patchAt('dtm', x, z, depth);
       if (!p) return;
       const item = cache.get(key(p));
-      if (!item?.mesh.visible) continue;
+      // Keep the whole streamed neighbourhood available for collision and picking,
+      // including ground behind the camera when reversing.
+      if (!item || !shown.has(item)) continue;
       return interpolate(x, z, depth, displayedCell) ?? readCell(item, p, x, z, true);
     }
     return;
@@ -188,21 +191,35 @@ export function createStream(scene: Scene, refresh: () => void, status: (state: 
         }
       }
       const fine = p.depth === 5 || (!moving && pixels > 200);
+      // The request halo is deliberately larger than the view. Cull only
+      // submissions, preserving the scheduler, native rasters and grade edits.
+      const adaptive = (natural.value || walking.value) && !lens && !measurement.length;
+      const draw =
+        !adaptive ||
+        frustum.intersectsBox(
+          box.set(
+            new Vector3(x, -600, z),
+            new Vector3(x + size, Math.max(550, item.high), z + size),
+          ),
+        );
+      const segments = adaptive ? terrainSegments(projected, near, fine) : fine ? 312 : 156;
       if (layer === 'dsm' && (!walking.value || !close)) {
         const raised: Patch = { ...p, layer: 'dsm' };
         queue(raised, 20 + distance / 100000);
         const objects = cache.get(key(raised));
         if (objects) {
           objects.ground.value = item.texture;
-          objects.setDetail(fine);
-          objects.mesh.visible = true;
+          objects.setDetail(segments);
+          // groundPixel discards raised survey fragments in resident cells.
+          objects.mesh.visible =
+            draw && !coveredByCity(cityMask.value.image.data as Uint8Array, x, z, size);
           shown.add(objects);
         }
       }
       item.setGrades(grades);
       shown.add(item);
-      item.setDetail(fine);
-      item.mesh.visible = true;
+      item.setDetail(segments, adaptive);
+      item.mesh.visible = draw;
       depth = Math.max(depth, p.depth);
     }
 

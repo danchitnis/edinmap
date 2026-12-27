@@ -1,5 +1,5 @@
 import { publicFiles } from './public-files.ts';
-import { loadSections, nativeStreets } from '#city/streetModel.ts';
+import { attachStreets, type StreetGroup, loadSections, nativeStreets } from '#city/streetModel.ts';
 import { webForPack, desktopPack } from './paths.ts';
 import { squareObstacles } from '#city/survey/square.ts';
 import { basin } from '#city/survey/gardens.ts';
@@ -27,7 +27,7 @@ import { readFileSync, readdirSync, lstatSync } from 'node:fs';
 import { join } from 'node:path';
 import { gunzipSync } from 'node:zlib';
 import { city, streetGroup } from '#city/index.ts';
-import { decode, type Street } from '#city/data.ts';
+import { decode } from '#city/data.ts';
 import { validatePhoto } from './validate-photo.ts';
 import { mileViews, mileInventory, mileCredits } from '#city/mile/index.ts';
 import { loadCorridor } from './mile.ts';
@@ -199,7 +199,7 @@ assert.equal(Object.keys(index.tiles).length, city.grid.count);
 let features = 0,
   buildings = 0;
 const seen = new Set<number>();
-const groups = new Map<number, Record<number, Street[]>>();
+const groups = new Map<number, StreetGroup>();
 for (let i = 0; i < city.grid.count; i++) {
   const record = index.tiles[i]!;
   const file = i + '.tile';
@@ -213,6 +213,13 @@ for (let i = 0; i < city.grid.count; i++) {
       async (file) => Uint8Array.from(web(file)).buffer,
       tile.power,
     );
+  const group = streetGroup(i);
+  if (!groups.has(group))
+    groups.set(
+      group,
+      JSON.parse(gunzipSync(web('streets-' + group + '.dat')).toString()) as StreetGroup,
+    );
+  attachStreets(tile, i, groups.get(group)!);
   if (colours) {
     // Recompute all eligible matches, including empty cells. Neighbouring
     // mapped paint can change the tint but never the photographic references.
@@ -297,30 +304,21 @@ for (let i = 0; i < city.grid.count; i++) {
     stats.trees += trees.filter((v) => v[9] !== 0).length;
     const fixtures = circles.slice(trees.length);
     assert.ok(fixtures.every(([x, z, r]) => Number.isFinite(x) && Number.isFinite(z) && r === 4.6));
-    stats.bollards += Math.floor(fixtures.length / 3);
-    stats.lamps += fixtures.length - Math.floor(fixtures.length / 3);
+    const posts = tile.streetModel?.columns ? 0 : fixtures.length - Math.floor(fixtures.length / 3);
+    stats.bollards += fixtures.length - posts;
+    stats.lamps += posts;
     for (const f of index.mile!.filter((f) => f.cell === i)) {
       assert.equal(tile.b[f.part]?.[0], f.id, 'Unmatched footprint part');
       assert.ok(record.facades.includes(f.id), 'Wall missing from cell');
     }
   }
-  const group = streetGroup(i);
-  if (!groups.has(group))
-    groups.set(
-      group,
-      JSON.parse(gunzipSync(web('streets-' + group + '.dat')).toString()) as Record<
-        number,
-        Street[]
-      >,
-    );
-  tile.s = [...(tile.s ?? []), ...(groups.get(group)![i] ?? [])];
   if (localDecks.has(i))
     prepareDecks(
       tile,
       i,
       i === deanCell ? (JSON.parse(gunzipSync(web('dean.dat')).toString()) as DeanData) : undefined,
     );
-  const streets = tile.s;
+  const streets = tile.s!;
   if (tile.streetModel) {
     tile.streetModel.streetPaint = streets;
     const raw = gunzipSync(packed);

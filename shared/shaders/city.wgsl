@@ -535,3 +535,76 @@ fn sprayPoint(point:vec3f,uv:vec2f,a:vec4f,b:vec4f,broad:bool)->vec3f {
    let q=centre+radius*(side*uv.x+rise*sign(uv.y)*abs(uv.x));
    return a.xyz+vec3(q.x*a.w-q.z*b.w,q.y,q.z*a.w+q.x*b.w);
 }
+
+// Two dipped beams and tail spill in the same metre space as the street lights.
+// The viewer supplies the centre of the axles, forward vector and brake intensity.
+fn vehicleLight(world: vec3f, n: vec3f) -> vec3f {
+ let lamp=scene.vehicle;
+ let power=lamp.w*scene.solar.w;
+ if power<=0. {return vec3f(0.);}
+ let delta=world-lamp.xyz;
+ if dot(delta,delta)>3600. {return vec3f(0.);}
+ let forward=scene.travel.xyz;
+ let right=normalize(vec3f(-forward.z,0.,forward.x));
+ let up=cross(right,forward);
+ let z=dot(delta,forward);
+ let y=dot(delta,up);
+ let x=dot(delta,right);
+ if z < -1.4 {
+    let tail=length(vec3f(abs(x)-.58,y-.72,z+2.1));
+    return vec3f(.74,.013,.008)*power*(.28+scene.travel.w*1.9)*smoothstep(1.4,2.8,-z)*(1.-smoothstep(.3,3.6,tail));
+ }
+ let d=z-2.06;
+ if d<=0. {return vec3f(0.);}
+ let cutoff=1.-smoothstep(-.02,.012,(y-.60)/(d+.12));
+ let vertical=smoothstep(-.42,-.14,(y-.60)/(d+.12))*cutoff;
+ let width=.32+.29*d;
+ let lobes=vec2f(x-.6-.049*d,x+.6+.093*d)/width;
+ let cones=dot(exp(-lobes*lobes*1.85),vec2f(1.));
+ let facing=.52+.48*abs(dot(n,forward));
+ let attenuation=3.8/(1.+d*d*.006)*(1.-smoothstep(35.,56.,d));
+ return vec3f(.94,.978,1.)*(power*vertical*cones*attenuation*facing);
+}
+
+// Street furniture uses -21 for the underside of a lantern and -22..-24
+// for the three lenses. Timings are illustrative, independent of map time.
+// Opposing approaches share a phase, with clearance before cross traffic.
+fn signalOn(kind:i32, a:f32, seconds:f32)->bool {
+ let t=(seconds+select(0.,20.,abs(sin(a))>abs(cos(a))))%40.;
+ if kind == -22 {return t<2. || t>=19.;}
+ if kind == -23 {return t<2. || (t>=16. && t<19.);}
+ return t>=2. && t<16.;
+}
+fn signalPoint(p:vec3f, kind:i32, uv:vec2f, seconds:f32)->vec3f {
+ if kind> -22 || kind< -24 || !signalOn(kind,uv.x,seconds) {return p;}
+ let side=vec3f(cos(uv.x),0.,sin(uv.x));
+ let face=vec3f(-side.z,0.,side.x);
+ let eye=scene.eye.xyz-p;
+ let d=length(eye);
+ if dot(eye,face)<.2*d {return p;}
+ // Grow the lit disc at distance, in the plane of the lens. Clear the
+ // sun hood while retaining the normal depth test against other objects.
+ let extra=clamp(.0058*d-.132,0.,1.05);
+ let a=(uv.y-1.)*.5235988;
+ let rim=side*cos(a)+vec3f(0.,sin(a),0.);
+ return p+face*min(.22,extra*2.)+rim*select(0.,extra,uv.y>0.);
+}
+fn fixtureColour(v:Output,seconds:f32)->vec3f {
+ if v.kind == -21 {
+   return mix(vec3f(.41,.39,.34),vec3f(1.,.97,.84),scene.solar.w*min(1.,scene.quality.z));
+ }
+ let face=vec3f(-sin(v.uv.x),0.,cos(v.uv.x));
+ let front=smoothstep(.16,.5,dot(face,normalize(-v.relative)));
+ let on=signalOn(v.kind,v.uv.x,seconds);
+ var lens=vec3f(1.,.055,.025);
+ if v.kind == -23 {lens=vec3f(1.,.73,.025);}
+ if v.kind == -24 {lens=vec3f(.02,1.,.56);}
+ // Each fan interpolates from zero at its centre to one at the rim.
+ let core=1.-smoothstep(.0,.64,v.uv.y);
+ let led=lens+core*vec3f(.39,.25,.15);
+ return mix(.12*v.color,led,front*f32(on)*(1.-.48*smoothstep(.71,1.,v.uv.y)));
+}
+fn streetPool(r:f32,down:f32)->vec3f {
+ let power=108.*(.08+.92*smoothstep(-.04,.47,down))/(2.+r*r);
+ return vec3f(1.,.79,.55)*power*(1.-smoothstep(10.5,15.,r));
+}

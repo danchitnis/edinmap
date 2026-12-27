@@ -1,15 +1,16 @@
 # Blender detail for Edinburgh
 
-Both viewers use the same offline Blender assets. The web and Mac builds start on Ultra for new users. Existing settings are preserved. Materials apply to the 3D city, walking and flight. Terrain analysis and satellite views keep their own colours.
+Both viewers use the same offline Blender assets. The web build starts on Balanced for touch devices with a coarse primary pointer. Other browsers and the Mac viewer start on Ultra. Existing settings are preserved. Materials apply to the 3D city, walking and flight. Terrain analysis and satellite views keep their own colours.
 
 | Profile | Web materials | Compressed material transfer | Mac materials |
 | --- | --- | --- | --- |
 | Performance | Procedural | None | Procedural |
+| Balanced | 256 × 256 | 5.88 MB | 512 × 512 |
 | Ultra | 256 × 256 | 5.88 MB | 512 × 512 |
 | Cinematic | 512 × 512 | 17.67 MB above Ultra | 512 × 512 |
 | High | 512 × 512 | Same as Cinematic | Web only |
 
-In Custom, Materials 2 selects Ultra detail and Materials 3 selects Cinematic detail. Leaf clusters also require Foliage 2 or higher. Close surface detail fades by 72 m on Ultra and 120 m on Cinematic. Foliage returns to the underlying tree mesh by 117 m and 165 m respectively. On the web, automatic adjustments preserve enabled Blender landmarks and leaf clusters in nearby cells. Cinematic and High hold fixed quality.
+In Custom, Materials 2 selects Ultra detail and Materials 3 selects Cinematic detail. Leaf clusters also require Foliage 2 or higher. Close surface detail fades by 72 m on Balanced and Ultra and 120 m on Cinematic. Foliage returns to the underlying tree mesh by 117 m and 165 m respectively. On the web, automatic adjustments preserve enabled Blender landmarks and leaf clusters in nearby cells. Cinematic and High hold fixed quality.
 
 ## Build and restore
 

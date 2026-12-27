@@ -1,14 +1,4 @@
-export function flightInstruments(
-  keys: Set<string>,
-  faceForward: () => void,
-  refresh: () => void,
-  onRange: (metres: number) => void,
-) {
-  const selector = document.getElementById('flight-distance');
-  if (!(selector instanceof HTMLSelectElement)) throw new Error('Missing flight distance selector');
-  const flightDistance = selector;
-  const range = () => Number(flightDistance.value);
-  flightDistance.onchange = () => onRange(range());
+export function flightInstruments(keys: Set<string>, faceForward: () => void, refresh: () => void) {
   const flightAltitude = document.getElementById('flight-altitude')!;
   const flightHeading = document.getElementById('flight-heading')!;
   const flightView = document.getElementById('flight-view')!;
@@ -31,7 +21,6 @@ export function flightInstruments(
     control.onlostpointercapture = () => keys.delete(key);
   }
   return {
-    range,
     show(height: number, heading: number, yaw: number) {
       // Two copies of the compass rose let the strip cross north without a seam.
       flightAltitude.textContent = Math.round(height) + ' m';

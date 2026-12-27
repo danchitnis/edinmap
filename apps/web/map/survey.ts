@@ -62,7 +62,9 @@ export async function survey(dialog: HTMLDialogElement, jump: (x: number, z: num
         const tile = (await new Response(
           res.body.pipeThrough(new DecompressionStream('gzip')),
         ).json()) as Record<string, Street[]>;
-        for (const s of Object.values(tile).flat())
+        for (const s of Object.entries(tile).flatMap(([id, paths]) =>
+          id === 'fixtures' ? [] : paths,
+        ))
           if (s[0] === 'carriageway')
             for (const r of s[4]) {
               path.moveTo(r[0]! / 10, r[1]! / 10);

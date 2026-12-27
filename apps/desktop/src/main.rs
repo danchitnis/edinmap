@@ -7,8 +7,10 @@ mod lamps;
 use graphics::{Effects, Priority};
 mod benchmark;
 mod city;
-#[path = "../../../modes/drone/mod.rs"]
-mod drone;
+#[cfg(target_os = "macos")]
+mod engine;
+use edinmap_travel::{walking, Input, Pose, TravelMode};
+
 mod horizon;
 mod inspect;
 mod interface;
@@ -24,8 +26,7 @@ mod share;
 mod street_model;
 mod streets;
 mod survey;
-#[path = "../../../modes/walking/mod.rs"]
-mod walking;
+
 use anyhow::{Context, Result};
 use city::{City, Tile};
 use glam::{Vec2, Vec3, Vec3Swizzles};
@@ -52,6 +53,8 @@ fn default_visibility_km() -> f32 {
 #[serde(default)]
 struct Settings {
     walk_speed: f32,
+    wind_speed: f32,
+    wind_from: f32,
     eye_height: f32,
     adaptive: bool,
     priority: Priority,
@@ -76,6 +79,8 @@ impl Default for Settings {
     fn default() -> Self {
         Self {
             walk_speed: 2.6,
+            wind_speed: 0.,
+            wind_from: 270.,
             eye_height: 1.68,
             adaptive: true,
             priority: Priority::Automatic,
@@ -175,6 +180,9 @@ struct Game {
     street_worker: streets::Worker,
     pending: Option<i32>,
     failed: HashSet<i32>,
+    car: Option<edinmap_travel::car::Car>,
+    #[cfg(target_os = "macos")]
+    engine: Option<engine::Engine>,
     camera: Camera,
     nav: navigation::Navigation,
     phone: phone::Phone,
@@ -305,6 +313,9 @@ impl Game {
             pending: None,
             failed: HashSet::new(),
             camera,
+            car: None,
+            #[cfg(target_os = "macos")]
+            engine: None,
             keys: HashSet::new(),
             pointer: Vec2::ZERO,
             stick: Vec2::ZERO,
@@ -369,7 +380,16 @@ impl Game {
             }
         }
     }
+    fn leave_car(&mut self) {
+        self.car = None;
+        self.renderer.vehicle_frame = None;
+        #[cfg(target_os = "macos")]
+        {
+            self.engine = None;
+        }
+    }
     fn toggle(&mut self) {
+        self.leave_car();
         self.keys.clear();
         self.drag = false;
         if self.camera.fly {
@@ -425,33 +445,63 @@ impl Game {
             self.update_map(dt);
             return;
         }
-        let held = |k| f32::from(self.keys.contains(&k));
+        let held = |key| f32::from(self.keys.contains(&key));
+        let flying = self.camera.fly && self.car.is_none();
+        let movement = |key, arrow| held(key).max(if flying { 0. } else { held(arrow) });
+        let lift = held(Key::KeyE) - held(Key::KeyQ);
+        let input = Input {
+            dt,
+            forward: movement(Key::KeyW, Key::ArrowUp)
+                - movement(Key::KeyS, Key::ArrowDown)
+                - self.stick.y,
+            right: movement(Key::KeyD, Key::ArrowRight) - movement(Key::KeyA, Key::ArrowLeft)
+                + self.stick.x,
+            turn: if self.car.is_some() {
+                lift
+            } else {
+                held(Key::ArrowRight) - held(Key::ArrowLeft)
+            },
+            pitch: held(Key::ArrowUp) - held(Key::ArrowDown),
+            lift,
+            brake: self.keys.contains(&Key::Space),
+            fast: self.keys.contains(&Key::ShiftLeft) || self.keys.contains(&Key::ShiftRight),
+            walk_speed: self.settings.walk_speed,
+            wind: edinmap_travel::car::wind(self.settings.wind_speed, self.settings.wind_from),
+        };
         let c = &mut self.camera;
-        if c.fly {
-            c.yaw += (held(Key::ArrowRight) - held(Key::ArrowLeft)) * dt * UI.flight.turn;
-            c.pitch = (c.pitch + (held(Key::ArrowUp) - held(Key::ArrowDown)) * dt).clamp(-1.5, 1.5);
-        }
-        let f = c.forward();
-        let down = |k, arrow| held(k).max(if c.fly { 0. } else { held(arrow) });
-        let dir = (f
-            * (down(Key::KeyW, Key::ArrowUp) - down(Key::KeyS, Key::ArrowDown) - self.stick.y)
-            + f.perp()
-                * (down(Key::KeyD, Key::ArrowRight) - down(Key::KeyA, Key::ArrowLeft)
-                    + self.stick.x))
-            .normalize_or_zero();
-        let fast = held(Key::ShiftLeft) > 0. || held(Key::ShiftRight) > 0.;
-        if c.fly {
-            let before = c.pos;
-            drone::advance(
-                &mut c.pos,
-                dir,
-                held(Key::KeyE) - held(Key::KeyQ),
-                dt * if fast {
-                    UI.flight.fast
+        let before = c.pos;
+        let mode: &mut dyn TravelMode = if let Some(car) = self.car.as_mut() {
+            car
+        } else if c.fly {
+            &mut edinmap_travel::drone::Drone
+        } else {
+            &mut walking::Walk
+        };
+        let frame = mode.tick(
+            Pose {
+                position: c.pos,
+                yaw: c.yaw,
+                pitch: c.pitch,
+            },
+            input,
+            &|p, y| self.city.floor(&self.tiles, p, Some(y)),
+        );
+        c.pos = frame.body.position;
+        c.pitch = frame.body.pitch;
+        c.yaw = frame.body.yaw;
+        self.speed = frame.speed;
+        if self.car.is_some() {
+            self.renderer.vehicle_frame = Some(frame);
+            #[cfg(target_os = "macos")]
+            if let Some(engine) = &self.engine {
+                engine.update(if self.window.has_focus() {
+                    frame.engine
                 } else {
-                    UI.flight.speed
-                },
-            );
+                    [32., 0.]
+                });
+            }
+        }
+        if c.fly {
             let g = &self.city.grid;
             c.pos.x = c
                 .pos
@@ -469,15 +519,6 @@ impl Game {
                     c.pos.y = c.pos.y.max(t.height_at(c.pos.xz()) + 1.);
                 }
             }
-        } else {
-            let before = c.pos;
-            walking::advance(
-                &mut c.pos,
-                dir,
-                dt * self.settings.walk_speed * if fast { 2. } else { 1. },
-                |p, y| self.city.floor(&self.tiles, p, Some(y)),
-            );
-            self.speed = c.pos.xz().distance(before.xz()) / dt.max(0.0001);
         }
     }
     fn controls(&mut self, ctx: &egui::Context) {
@@ -506,7 +547,7 @@ impl Game {
             self.performance_hud(ctx);
         }
         if self.menu {
-            egui::Window::new("Graphics")
+            egui::Window::new("Settings")
                 .frame(graphics::overlay().inner_margin(10.))
                 .collapsible(false)
                 .resizable(false)
@@ -517,7 +558,34 @@ impl Game {
                 .anchor(egui::Align2::LEFT_TOP, [16., 78.])
                 .show(ctx, |ui| {
                     self.graphics_controls(ui);
+                    ui.collapsing("Travel demos", |ui| {
+                        for (id, label) in [
+                            ("walk", "Walk · South Bridge"),
+                            ("drone", "Drone · Old Town"),
+                            ("car", "Car · Broughton Street"),
+                        ] {
+                            if ui.button(label).clicked() {
+                                self.demo(id);
+                                self.menu = false;
+                            }
+                        }
+                    });
                     let s = &mut self.settings;
+                    if self.car.is_some() {
+                        ui.collapsing("Driving wind", |ui| {
+                            ui.add(
+                                egui::Slider::new(&mut s.wind_speed, 0.0..=30.0)
+                                    .step_by(1.)
+                                    .text("Speed (m/s)"),
+                            );
+                            ui.add(
+                                egui::Slider::new(&mut s.wind_from, 0.0..=360.0)
+                                    .step_by(15.)
+                                    .text("From (°)"),
+                            );
+                            ui.small("0° north · 90° east · 180° south · 270° west");
+                        });
+                    }
                     ui.collapsing("Navigation", |ui| {
                         ui.add(
                             egui::Slider::new(&mut s.walk_speed, 0.5..=8.)
@@ -541,6 +609,12 @@ impl Game {
                                     self.nav.dismiss();
                                     self.nav.active = false;
                                     self.camera = Camera::at(view);
+                                    self.car = None;
+                                    self.renderer.vehicle_frame = None;
+                                    #[cfg(target_os = "macos")]
+                                    {
+                                        self.engine = None;
+                                    }
                                     self.menu = false;
                                     self.keys.clear();
                                     self.notice.clear();
@@ -673,20 +747,32 @@ impl Game {
                 (o.distance * 2.1).max(self.settings.visibility_km * 1000.),
             )
         } else {
-            (
-                self.camera.pos
-                    + Vec3::Y
-                        * if self.camera.fly {
-                            0.
-                        } else {
-                            self.nav.shared_eye.unwrap_or(self.settings.eye_height)
-                        },
-                self.camera.direction(),
-                self.phone.visibility(self.settings.visibility_km * 1000.),
-            )
+            if let Some(f) = gpu.vehicle_frame {
+                let eye = f.eye;
+                let forward = Vec3::new(
+                    eye.yaw.sin() * eye.pitch.cos(),
+                    eye.pitch.sin(),
+                    -eye.yaw.cos() * eye.pitch.cos(),
+                );
+                (eye.position, forward, self.settings.visibility_km * 1000.)
+            } else {
+                (
+                    self.camera.pos
+                        + Vec3::Y
+                            * if self.camera.fly {
+                                0.
+                            } else {
+                                self.nav.shared_eye.unwrap_or(self.settings.eye_height)
+                            },
+                    self.camera.direction(),
+                    self.phone.visibility(self.settings.visibility_km * 1000.),
+                )
+            }
         };
         gpu.map = self.nav.uniforms();
-        gpu.travel_fov = self.nav.travel_fov;
+        gpu.travel_fov = gpu
+            .vehicle_frame
+            .map_or(self.nav.travel_fov, |f| f.fov_degrees.to_radians());
         gpu.lens = if self.phone.active {
             Some(self.phone.zoom)
         } else {
@@ -982,6 +1068,10 @@ impl ApplicationHandler for App {
             }
             WindowEvent::Focused(focused) => {
                 if !focused {
+                    #[cfg(target_os = "macos")]
+                    if let Some(engine) = &g.engine {
+                        engine.update([32., 0.]);
+                    }
                     g.keys.clear();
                     g.drag = false;
                     g.nav.press = None;
@@ -1051,6 +1141,14 @@ impl ApplicationHandler for App {
                             }
                             _ if g.menu || g.ctx.wants_keyboard_input() => {}
                             Key::KeyP if g.city.survey.is_some() => g.open_survey(),
+                            Key::BracketLeft | Key::BracketRight if g.car.is_some() => {
+                                g.car.as_mut().unwrap().shift(if code == Key::BracketRight {
+                                    1
+                                } else {
+                                    -1
+                                });
+                            }
+                            Key::KeyV if g.car.is_some() => g.car.as_mut().unwrap().change_view(),
                             Key::KeyC if !map && !g.camera.fly => g.open_phone(),
                             Key::KeyF if !map && g.camera.fly => g.camera.look_offset = 0.,
                             Key::KeyM if !map => g.back_to_map(),
@@ -1065,6 +1163,7 @@ impl ApplicationHandler for App {
                             Key::Minus | Key::NumpadSubtract if map => {
                                 g.zoom(g.size() * 0.5, 1. / UI.zoom)
                             }
+                            Key::KeyR if g.car.is_some() => g.drive(),
                             Key::KeyR => {
                                 g.camera = Camera::at(&g.city.views[0]);
                                 g.keys.clear();
@@ -1115,7 +1214,7 @@ impl ApplicationHandler for App {
                 let next = Vec2::new(position.x as f32, position.y as f32);
                 if g.nav.active {
                     g.drag_map(next)
-                } else if g.drag && !g.phone.active {
+                } else if g.drag && !g.phone.active && g.car.is_none() {
                     let d = (next - g.pointer) * 0.003;
                     g.camera.look(d.x, -d.y);
                 }
@@ -1130,6 +1229,9 @@ impl ApplicationHandler for App {
                 };
                 if g.nav.active {
                     g.zoom(g.pointer, (-y * 0.003).exp());
+                    return;
+                }
+                if g.car.is_some() {
                     return;
                 }
                 if g.phone.active {
@@ -1224,8 +1326,22 @@ mod tests {
         c.look(std::f32::consts::FRAC_PI_2, 0.15);
         assert!(before.dot(c.direction().xz()).abs() < 0.0001);
         assert_eq!(before, c.forward());
-        let dir = c.forward();
-        drone::advance(&mut c.pos, dir, 0., 10.);
+        c.pos = edinmap_travel::drone::Drone
+            .tick(
+                Pose {
+                    position: c.pos,
+                    yaw: c.yaw,
+                    pitch: c.pitch,
+                },
+                Input {
+                    dt: 10. / 24.,
+                    forward: 1.,
+                    ..Default::default()
+                },
+                &|_, _| None,
+            )
+            .body
+            .position;
         assert!(c.pos.xz().distance(before * 10.) < 0.0001);
         c.look_offset = 0.;
         assert!(before.dot(c.direction().xz()) > 0.98);

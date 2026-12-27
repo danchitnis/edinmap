@@ -21,7 +21,7 @@ import { surfaceUniforms } from '../city/surfaces.ts';
 // variable-sized set of reconstructed underpasses in city coordinates.
 export const openings = [...crossings, regent];
 export function sceneBuffer() {
-  const data = new Float32Array(392 + openings.length * 8);
+  const data = new Float32Array(400 + openings.length * 8);
   data.set([city.grid.west, city.grid.north, city.east, city.south], 344);
   data.set([...centre, ...basis], 364);
   data.set(mosaicTransform, 368);

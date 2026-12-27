@@ -77,7 +77,10 @@ plutil -lint "$app/Contents/Info.plist"
 # Keep the verified edition with the launcher, independent of staging cleanup.
 revision=$(plutil -extract revision raw -o - "$city/city.json")
 case "$revision" in *[!0-9a-f]*|'') echo 'Invalid pack revision' >&2; exit 1 ;; esac
-export EDINMAP_LIGHT_CACHE="$base/work/$revision"
+# The survey revision can stay constant across changes to street geometry.
+# Include the EDM1 tile hashes when reusing a baked light field.
+geometry=$(shasum -a 256 "$city/city.json" | cut -d ' ' -f1)
+export EDINMAP_LIGHT_CACHE="$base/work/$geometry"
 cp -cR "$(cd "$city" && pwd -P)" "$app/Contents/Resources/edinburgh"
 # Source builds and extracted desktop archives share the same two files.
 # A rebuild can also reuse the embedded pair after local inputs are retired.

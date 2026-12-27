@@ -10,8 +10,9 @@ import type { Buffers } from '../../../../shared/geometry.ts';
 
 const material = new Material();
 
-export function mesh({ positions, attributes }: Buffers) {
+export function mesh({ positions, attributes, ranges }: Buffers & { ranges?: Float32Array }) {
   const g = new BufferGeometry();
+  g.userData.ranges = ranges;
   g.setAttribute('position', new BufferAttribute(positions, 3));
   const data = new InterleavedBuffer(attributes, 5);
   g.setAttribute('params', new InterleavedBufferAttribute(data, 3, 0));

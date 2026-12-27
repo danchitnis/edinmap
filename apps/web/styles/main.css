@@ -1220,19 +1220,22 @@ main[data-walking] canvas:active {
 }
 #walk-settings {
   position: fixed;
-  right: var(--pad);
+  /* Keep the travel mode rail accessible beside the open panel. */
+  right: calc(var(--pad) + var(--diameter) + 10px);
   top: calc(var(--pad) + var(--diameter) + 15px);
-  width: min(270px, calc(100% - 2 * var(--pad)));
+  width: min(270px, calc(100% - 2 * var(--pad) - var(--diameter) - 10px));
   max-height: calc(100dvh - var(--bottom) - 120px);
   overflow: auto;
   padding: 14px 16px 6px;
   pointer-events: auto;
 }
-#walk-settings span {
+#walk-settings span,
+#travel-visibility span {
   color: var(--accent);
   font: 13px var(--mono);
 }
-#walk-settings input {
+#walk-settings input,
+#travel-visibility input {
   height: 38px;
   margin: 0;
   outline-offset: -3px;

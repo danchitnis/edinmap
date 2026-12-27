@@ -18,6 +18,15 @@ import { publicRoot, webBuild } from './paths.ts';
 import { city } from '../cities/edinburgh/index.ts';
 import { validateWebManifest } from '../cities/edinburgh/pipeline/manifest.ts';
 
+// A compiled street edition exports its own heads from the matching EDM1 pack.
+// Keep release inputs pinned to their separately reviewed checksum.
+const stageLights = join(dirname(publicRoot), 'lamps.sha256');
+const lampHash =
+  publicRoot !== 'public' && existsSync(stageLights)
+    ? readFileSync(stageLights, 'utf8').trim()
+    : lamps['lamps.bin'];
+if (!/^[a-f0-9]{64}$/.test(lampHash)) throw Error('Invalid lamp export checksum');
+
 const prefix = city.webPath.slice(1);
 const webFiles = [
   'github.svg',
@@ -35,7 +44,12 @@ function webManifest(root = publicRoot) {
 }
 
 // Public files are copied verbatim by Astro, even when Git ignores them.
-export function checkAssets(root: string, built: boolean, manifest = webManifest()) {
+export function checkAssets(
+  root: string,
+  built: boolean,
+  manifest = webManifest(),
+  replacing = false,
+) {
   const expected = new Set([...webFiles, ...Object.keys(manifest).map((name) => prefix + name)]);
   // KIT1 light heads are a generated sidecar. Older web builds predate it.
   if (existsSync(join(root, 'lamps.bin'))) expected.add('lamps.bin');
@@ -63,14 +77,21 @@ export function checkAssets(root: string, built: boolean, manifest = webManifest
     const sha = bake
       ? bake[1]
       : name === 'lamps.bin'
-        ? lamps['lamps.bin']
+        ? lampHash
         : name.startsWith(prefix) && manifest[name.slice(prefix.length)];
-    if (
-      (built || name === 'lamps.bin') &&
-      sha &&
-      createHash('sha256').update(readFileSync(path)).digest('hex') !== sha
-    )
-      throw Error('Web city checksum mismatch for ' + path);
+    if ((built || name === 'lamps.bin') && sha) {
+      const actual = createHash('sha256').update(readFileSync(path)).digest('hex');
+      // The outgoing static site may still have the previously approved
+      // KIT1 export. Never accept this older checksum for new build inputs.
+      const previous =
+        replacing &&
+        name === 'lamps.bin' &&
+        [
+          '80f9a4a149886ac77c5049243b1d6a805f6d546112ae582285673b6e0eb4b760',
+          '311191864f3a602c25e2d76f22d645862635ed30c6a67259938a45210e1141e7',
+        ].includes(actual);
+      if (actual !== sha && !previous) throw Error('Web city checksum mismatch for ' + path);
+    }
     total++;
     bytes += stat.size;
   }
@@ -98,7 +119,7 @@ export function exportSite(source: string, destination: string, manifest = webMa
       // Refuse to remove an unrelated directory or a symlink.
       if (!lstatSync(destination).isDirectory())
         throw Error('Unexpected existing web output: ' + destination);
-      checkAssets(destination, true, webManifest(destination));
+      checkAssets(destination, true, webManifest(destination), true);
       renameSync(destination, previous);
     }
     try {

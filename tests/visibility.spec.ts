@@ -42,3 +42,47 @@ test('Walking visibility follows the view from Arthur’s Seat', async ({ page }
   await expect(page.locator('#city-notice')).toBeHidden();
   expect(errors).toEqual([]);
 });
+
+test('One visibility slider follows the car, drone and walking cameras', async ({ page }, info) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  let requests = 0;
+  await page.route(/WMSServer\?/, async (route) => {
+    requests++;
+    await route.fulfill({ status: 403, headers: { 'access-control-allow-origin': '*' } });
+  });
+  await page.goto('/?demo=car');
+  await expect(page.locator('#car-speed')).toContainText('mph');
+  await expect.poll(() => requests).toBeGreaterThan(0);
+  const retry = page.locator('#vhr-notice');
+  await expect(retry).toBeHidden();
+  await page.getByRole('button', { name: 'Driving settings' }).click();
+  const slider = page.getByRole('slider', { name: 'Visibility' });
+  await expect(page.locator('#walking-fields')).toBeHidden();
+  await expect(retry).toBeVisible();
+  const before = requests;
+  await retry.click();
+  await expect.poll(() => requests).toBeGreaterThan(before);
+  await slider.fill('5000');
+  await page.screenshot({ path: info.outputPath('driving-settings.png') });
+  await page.locator('#car-view').click();
+  await expect(slider).toHaveValue('5000');
+  for (const [mode, label, value, next] of [
+    ['drone', 'Drone', '5000', '3500'],
+    ['walk', 'Walk', '3500', '700'],
+    ['car', 'Driving', '700', '1000'],
+  ] as const) {
+    await page.locator('#' + mode).click();
+    await page.getByRole('button', { name: label + ' settings' }).click();
+    await expect(slider).toHaveValue(value);
+    await expect(page.locator('#walking-fields')).toBeVisible({ visible: mode === 'walk' });
+    await slider.fill(next);
+  }
+  await page.locator('#walk-exit').click();
+  await page.locator('#settings').click();
+  await expect(slider).toHaveValue('1000');
+  await slider.fill('1200');
+  await page.locator('#close-settings').click();
+  await page.locator('#walk').click();
+  await page.locator('#walk-adjust').click();
+  await expect(slider).toHaveValue('1200');
+});

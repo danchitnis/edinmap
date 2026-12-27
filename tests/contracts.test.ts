@@ -34,7 +34,7 @@ await test('shared modules are independent of cities, modes and applications', (
   }
 });
 
-import { walkingInput } from '../modes/walking/input.ts';
+import { walkingInput } from '../controllers/keyboard.ts';
 await test('walking combines a virtual stick and keys without duplicating equivalent controls', () => {
   const keys = new Set(['KeyW', 'ArrowUp', 'KeyA', 'ShiftRight']);
   assert.deepEqual(walkingInput(keys, 0, 0.25), { f: 1, s: -0.75, sprint: true });

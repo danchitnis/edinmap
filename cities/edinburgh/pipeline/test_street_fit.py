@@ -3,11 +3,31 @@
 import unittest
 
 import shapely as sh
+from align_fixtures import fit
 from street_detail import fitted_paint
 from street_model import cycle_width, fit_flight
 
 
 class StreetFitTest(unittest.TestCase):
+    def test_council_column_on_detached_path(self):
+        path = sh.box(0, -10, 2, 10)
+        empty = sh.Polygon()
+        q, _, arm = fit(sh.Point(1.1, 0), "street_lamp", path, empty, empty)
+        self.assertAlmostEqual(q.x, 1.79)
+        self.assertAlmostEqual(q.y, 0)
+        self.assertEqual(arm, 0.52)
+        verge = sh.Point(-1, 0)
+        self.assertEqual(fit(verge, "street_lamp", path, empty, empty)[0], verge)
+
+    def test_whole_bin_clears_road_and_unfittable_sites_are_omitted(self):
+        path = sh.box(0, -10, 2, 10)
+        road = sh.box(-12, -10, 0, 10)
+        q, _, _ = fit(sh.Point(-1, 0), "waste_basket", path, road, sh.Polygon())
+        self.assertAlmostEqual(q.x, 0.36)
+        self.assertTrue(q.buffer(0.27).disjoint(road))
+        for kind in ("waste_basket", "street_lamp"):
+            self.assertIsNone(fit(sh.Point(-6, 0), kind, path, road, sh.Polygon()))
+
     def test_crossings_and_segregated_width(self):
         self.assertIsNone(cycle_width({"cycleway": "crossing"}))
         self.assertIsNone(cycle_width({"foot": "designated", "segregated": "no"}))

@@ -1,3 +1,4 @@
+import { connectGamepads } from '../../../controllers/gamepad.ts';
 import './graphics.css';
 import { publicLayers } from './publicLayers.ts';
 import { graphics, clock } from './graphics.ts';
@@ -22,7 +23,7 @@ import { transport } from './city/transport.ts';
 import { crossingAt, roadFloor } from '#city/forth.ts';
 import { cityLayer } from './city/layer.ts';
 import { walkingView } from './city/visibility.ts';
-import { walker } from '../../../modes/walking/walk.ts';
+import { travelController } from './travel.ts';
 import { walking, exaggeration, pivot, slopes, natural, satellite, photoMix } from './terrain.ts';
 
 function element<T extends Element = HTMLElement>(selector: string) {
@@ -309,12 +310,20 @@ export function start() {
     return z < region.grid.north ? sample : stream.ground(x, z);
   }
   const city = cityLayer(scene, refresh, element('#city-notice'));
-  const walk = walker({
+  const walk = travelController({
     camera,
     controls,
     canvas,
     city,
     ground: stream.ground,
+    drivePoint() {
+      // After panning over a hill the horizontal pan plane may no longer
+      // meet the terrain under the centre ring. Respect explicit map links.
+      const { x, y, z } = controls.target;
+      if (sharedPivot || !natural.value || Math.abs((focusGround(x, z) ?? y) - y) < 1) return;
+      camera.updateMatrixWorld();
+      return pickGround(innerWidth / 2, innerHeight / 2);
+    },
     resize,
     refresh,
     prepare() {
@@ -334,6 +343,7 @@ export function start() {
   popover('clock-toggle', element('#clock-panel'), hud.displayTime);
   popover('render-toggle', element('#render-settings'), hud.sync);
   let lastMotion = 0;
+  let signalTimer: number | undefined;
   const lastPosition = new Vector3(),
     lastDirection = new Vector3();
 
@@ -343,6 +353,10 @@ export function start() {
     // During review the JPEG replaces the live frame entirely.
     const renderer = gpu.current;
     if (!renderer || walk.phone.frozen()) return;
+    if (renderer.busy()) {
+      refresh();
+      return;
+    }
     const phone = walk.phone.active();
 
     // Apply look/slider changes before deciding which distant cells are visible.
@@ -443,6 +457,19 @@ export function start() {
         ),
       );
       gpu.presented();
+      // A stationary driver still needs to see the phase change. Wake only
+      // at the four transitions of a half-cycle, even with the map clock paused.
+      if (signalTimer === undefined && inWalk && city.hasSignals()) {
+        const phase = performance.now() % 20000;
+        const next = [2000, 16000, 19000, 20000].find((t) => t > phase)!;
+        signalTimer = window.setTimeout(
+          () => {
+            signalTimer = undefined;
+            if (walking.value) refresh();
+          },
+          next - phase + 5,
+        );
+      }
     } catch (error) {
       gpu.failed(error);
       return;
@@ -708,7 +735,7 @@ export function start() {
   function updateScale() {
     const scale = slider.valueAsNumber;
     exaggeration.value = natural.value ? 1 : scale;
-    element('output').textContent = scale.toFixed(1) + '×';
+    element('output[for="scale"]').textContent = scale.toFixed(1) + '×';
     slider.style.setProperty('--fill', ((scale - 1) * 100) / 9 + '%');
     refresh();
   }
@@ -938,6 +965,43 @@ export function start() {
   if (location.hash.startsWith('#view=')) openShared(true);
   else if (location.hash === '#city') void toggleStreets(true);
   else opening(location.hash);
+  const demo = new URLSearchParams(location.search).get('demo');
+  if (demo) walk.demo(demo);
+  connectGamepads(
+    () =>
+      !main.inert &&
+      !walk.phone.active() &&
+      !document.querySelector(
+        'dialog[open], #preferences:not([hidden]), #share-panel:not([hidden]), #walk-settings:not([hidden]), input:focus, select:focus, textarea:focus',
+      ),
+    (pad, previous, connected, dt) => {
+      main.toggleAttribute('data-gamepad', connected);
+      walk.gamepad(pad, previous, connected);
+      if (walking.value || previous.east || pad.east) return;
+      if (pad.west && !previous.west) walk.drive();
+      else if (pad.north && !previous.north) walk.demo('drone');
+      else if (pad.south && !previous.south) walk.demo('walk');
+      else if (pad.x || pad.y || pad.pitch || pad.turn || pad.triggers) {
+        atHome = false;
+        stopFlight();
+        const yaw = controls.getAzimuthalAngle();
+        const distance = controls.getDistance();
+        const step = distance * dt * 0.55;
+        controls.target.x += step * (pad.x * Math.cos(yaw) - pad.y * Math.sin(yaw));
+        controls.target.z -= step * (pad.y * Math.cos(yaw) + pad.x * Math.sin(yaw));
+        if (pad.pitch && !controls.maxPolarAngle) setFlat(false);
+        camera.position
+          .setFromSphericalCoords(
+            distance * Math.exp(-pad.triggers * dt * 1.8),
+            controls.getPolarAngle() + pad.pitch * dt,
+            yaw - pad.turn * dt * 1.7,
+          )
+          .add(controls.target);
+        controls.update();
+        refresh();
+      }
+    },
+  );
   // Keep the heat map legend out of the static first paint while scripts load.
   main.toggleAttribute('data-slopes', slopes.value);
 }

@@ -52,7 +52,7 @@ def terrain(x, y):
 
 def partition():
     jobs = [
-        {"rows": [], "features": [], "nodes": [], "ways": [], "matched": set()}
+        {"rows": [], "features": [], "nodes": [], "ways": []}
         for _ in range(960)
     ]
 
@@ -84,22 +84,10 @@ def partition():
             for job in owners(reduced.bounds):
                 job["rows"].append((attr, reduced))
     obs = json.loads(Path("build/staging/observations.json").read_text())
-    # Only promote a footprint on the wider map if the observed lamp
-    # also agrees with the council inventory to within a metre.
-    from public_fetch import catalogue, root
-
-    lamp = next(i for i in catalogue if i["name"] == "Lighting columns")
-    rows = json.loads((root / (lamp["item"] + ".json")).read_text())["features"]
-    lamps = sh.STRtree([sh.Point(r["geometry"]["x"], r["geometry"]["y"]) for r in rows])
     for n in obs["nodes"]:
         x, y = n[1:3]
         for job in owners((x, y, x, y), 8):
             job["nodes"].append(n)
-            if (
-                n[3] == "street_lamp"
-                and lamps.query(sh.Point(x, y), predicate="dwithin", distance=1).size
-            ):
-                job["matched"].add(n[0])
     ways = {w[0]: w for w in obs["ways"] if w[1] != "line"}
     with (cache / "street-features.jsonl").open() as f:
         for line in f:
@@ -138,7 +126,6 @@ def compile_tile(task):
             ),
             "height": terrain(x, y),
             "features": job["features"],
-            "matched": job["matched"],
         }
         try:
             add_area(i, (x + 312.5, y - 312.5), job["rows"], job, meshes, report, ctx)

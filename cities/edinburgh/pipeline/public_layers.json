@@ -45,7 +45,7 @@
     "geometry": "Point",
     "item": "e57d7da4a91b44cebc8d4b2c2aaad9a4",
     "url": "https://edinburghcouncilmaps.info/arcgis/rest/services/Atlas/Atlas/MapServer/103",
-    "description": "Improve the style or material of existing lamps."
+    "description": "Locate street lamps before fitting their bases to pavement edges."
   },
   {
     "phase": 3,

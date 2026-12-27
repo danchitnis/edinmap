@@ -29,7 +29,6 @@ AREAS = {
 COLOURS = {"Carriageway": 1, "Footway": 2}
 FIXTURES = {
     "bollard",
-    "street_lamp",
     "waste_basket",
     "bicycle_parking",
     "post_box",
@@ -493,16 +492,13 @@ def add_area(name, centre, rows, observations, meshes, audit, city=None):
             except ValueError:
                 report["unresolved"].append([key, "no terrain at fixture"])
                 continue
-            anchored = foot.covers(p) and (
-                kind != "street_lamp" or city is None or key in city["matched"]
-            )
+            anchored = foot.covers(p)
             q = nearest_points(p, road.boundary)[1] if not road.is_empty else p
             angle = math.atan2(a - q.x, b - q.y) if p.distance(q) > 0.01 else 0
             solid = (
                 anchored
                 and kind
                 in (
-                    "street_lamp",
                     "bollard",
                     "post_box",
                     "waste_basket",

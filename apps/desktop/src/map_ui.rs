@@ -50,9 +50,15 @@ impl Game {
                         }
                     } else {
                         ui.label(
-                            RichText::new(if self.camera.fly { "Drone" } else { "Walking" })
-                                .strong()
-                                .color(ACCENT),
+                            RichText::new(if self.car.is_some() {
+                                "Car"
+                            } else if self.camera.fly {
+                                "Drone"
+                            } else {
+                                "Walking"
+                            })
+                            .strong()
+                            .color(ACCENT),
                         );
                         ui.add_space(8.);
                     }
@@ -68,7 +74,7 @@ impl Game {
                                 (Text("P"), self.survey.open)
                             }
                             "clock-toggle" => (Glyph(&item.icon), self.clock.open),
-                            "share" => (Glyph(&item.icon), self.share.open),
+                            "share" if self.car.is_none() => (Glyph(&item.icon), self.share.open),
                             "about" => (Glyph(&item.icon), self.nav.info),
                             "fullscreen" => (Glyph(&item.icon), self.window.fullscreen().is_some()),
                             "settings" => (Glyph(&item.icon), self.menu),
@@ -108,7 +114,7 @@ impl Game {
                 ui.spacing_mut().item_spacing.y = UI.gap;
                 for item in &UI.rail {
                     let (icon, selected) = match item.id.as_str() {
-                        "compass" => (
+                        "compass" if self.car.is_none() => (
                             North(if map {
                                 self.nav.orbit.yaw
                             } else {
@@ -120,7 +126,11 @@ impl Game {
                         "perspective" if map => {
                             (Text(if self.nav.orbit.flat { "3D" } else { "2D" }), false)
                         }
-                        "walk" => (Glyph(&item.icon), !map && !self.camera.fly),
+                        "walk" => (
+                            Glyph(&item.icon),
+                            !map && !self.camera.fly && self.car.is_none(),
+                        ),
+                        "car" => (Glyph(&item.icon), self.car.is_some()),
                         "drone" => (Glyph(&item.icon), !map && self.camera.fly),
                         _ => continue,
                     };
@@ -135,7 +145,8 @@ impl Game {
                             "out" => self.zoom(self.size() * 0.5, 1. / UI.zoom),
                             "home" => self.home(),
                             "perspective" => self.nav.orbit.flat = !self.nav.orbit.flat,
-                            "walk" | "drone" if selected => self.back_to_map(),
+                            "car" | "walk" | "drone" if selected => self.back_to_map(),
+                            "car" => self.drive(),
                             "walk" | "drone" => self.travel(item.id == "drone"),
                             _ => unreachable!(),
                         }
@@ -156,7 +167,38 @@ impl Game {
                     }
                 });
             });
-            if !self.camera.fly {
+            if let Some(car) = self.car.as_mut() {
+                area("driver", Align2::LEFT_TOP, 16., 82.).show(ctx, |ui| {
+                    hud::controls().show(ui, |ui| {
+                        if let Some(f) = self.renderer.vehicle_frame {
+                            ui.strong(format!(
+                                "{:.0} mph · {} · {:+.1}%{}",
+                                f.speed.abs() * 2.23694,
+                                if f.gear < 0 {
+                                    "R".to_string()
+                                } else {
+                                    format!("D{}", f.gear)
+                                },
+                                f.grade * 100.,
+                                if f.animation[2] > 0. { " · Brake" } else { "" }
+                            ));
+                            if f.blocked {
+                                ui.label("Blocked · Reverse to clear");
+                            }
+                            if ui
+                                .button(if f.animation[3] > 0. {
+                                    "Chase · V"
+                                } else {
+                                    "Driver · V"
+                                })
+                                .clicked()
+                            {
+                                edinmap_travel::TravelMode::change_view(car);
+                            }
+                        }
+                    });
+                });
+            } else if !self.camera.fly {
                 let (x, y) = if ctx.screen_rect().width() < 440. {
                     (-16., -90.)
                 } else {
@@ -513,7 +555,20 @@ impl Game {
             });
         }
 
-        hud::travel(self, ctx);
+        if self.car.is_some() {
+            if ctx.screen_rect().width() > 850. {
+                area("drive-hint", Align2::LEFT_BOTTOM, 24., -52.).show(ctx, |ui| {
+                    hud::label(
+                        ui,
+                        "W/S drive · A/D steer · Space brake · V view",
+                        13.,
+                        Color32::WHITE,
+                    )
+                });
+            }
+        } else {
+            hud::travel(self, ctx);
+        }
     }
     fn annotate(&self, ctx: &Context) {
         let painter = ctx.layer_painter(egui::LayerId::background());

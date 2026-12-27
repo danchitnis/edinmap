@@ -514,15 +514,26 @@ impl City {
             {
                 continue;
             }
-            for pair in d.points.windows(2) {
+            for (i, pair) in d.points.windows(2).enumerate() {
                 let [x, y, z] = pair[0];
                 let [u, h, v] = pair[1];
                 let delta = Vec2::new(u - x, v - z);
                 let diff = p - Vec2::new(x, z);
                 let t = diff.dot(delta) / delta.length_squared();
-                if !(0.0..=1.).contains(&t) {
+                // The f32 samples of a straight deck are not exactly collinear.
+                // Join adjacent segments when a wheel projects beyond one
+                // and before the next. Keep the two abutments square.
+                let t = if t > 1. && i + 2 < d.points.len() {
+                    let [nx, _, nz] = d.points[i + 2];
+                    if (p - Vec2::new(u, v)).dot(Vec2::new(nx - u, nz - v)) >= 0. {
+                        continue;
+                    }
+                    1.
+                } else if (0.0..=1.).contains(&t) {
+                    t
+                } else {
                     continue;
-                }
+                };
                 let dist = (diff - t * delta).length();
                 let level = y + (h - y) * t + if dist > d.road { 0.12 } else { 0. };
                 if dist <= d.half && last.is_none_or(|l| (l - level).abs() < 0.8) {

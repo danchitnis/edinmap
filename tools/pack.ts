@@ -1,5 +1,11 @@
 import { publicFiles } from './public-files.ts';
-import { loadSections, streetMesh, nativeStreets } from '#city/streetModel.ts';
+import {
+  attachStreets,
+  type StreetGroup,
+  loadSections,
+  streetMesh,
+  nativeStreets,
+} from '#city/streetModel.ts';
 import { cityWeb, cityInputs, desktopPack } from './paths.ts';
 import { airfield } from '#city/survey/airport.ts';
 import { squareObstacles, squareGardens } from '#city/survey/square.ts';
@@ -41,7 +47,7 @@ import { fromFile } from 'geotiff';
 import { city, streetGroup } from '#city/index.ts';
 import { tiles } from '#city/grid.ts';
 import { drawCell } from '#city/streets.ts';
-import { decode, origin, span, type Street } from '#city/data.ts';
+import { decode, origin, span } from '#city/data.ts';
 import { spanIndex, fitSpans, type Span } from '#city/spans.ts';
 import {
   castleCell,
@@ -249,7 +255,7 @@ function landmark(name: string) {
     attributes: new Float32Array(b.buffer, b.byteOffset + n * 12, n * 5),
   });
 }
-const groups = new Map<number, Record<number, Street[]>>();
+const groups = new Map<number, StreetGroup>();
 let compiled = copied;
 for (const [area, tileName] of tiles.entries()) {
   const ids = Array.from(
@@ -281,12 +287,12 @@ for (const [area, tileName] of tiles.entries()) {
     tile.t = mile ? pilotTrees(tile, id) : [];
     const group = streetGroup(id);
     if (!groups.has(group)) groups.set(group, compressed('streets-' + group + '.dat'));
-    tile.s = [...(tile.s ?? []), ...(groups.get(group)![id] ?? [])];
+    attachStreets(tile, id, groups.get(group)!);
     fitSpans(tile.d, spans);
     if (localDecks.has(id))
       prepareDecks(tile, id, id === deanCell ? compressed<DeanData>('dean.dat') : undefined);
     if (id === castleCell) prepareCastle(tile, compressed<Castle>('castle.dat'));
-    const streets = tile.s;
+    const streets = tile.s!;
     if (tile.streetModel) tile.streetModel.streetPaint = streets;
     const { x, z } = origin(id);
     ctx.setTransform(2, 0, 0, 2, -2 * x, -2 * z);
@@ -363,7 +369,12 @@ for (const [area, tileName] of tiles.entries()) {
     const housing: [number, string][] = [];
     const survey: [number, number, number[], number][] = [];
     const fixtures = district?.fixtures.get(id) ?? [];
-    scene?.populate(trees, fixtures, ground, (u, v) => {
+    // The council layer replaces all raw district lamp instances.
+    // Fitted litter bins likewise have one owner, even when shifted.
+    const remaining = groups.get(group)!.fixtures
+      ? fixtures.filter(([, , kind]) => kind !== 'lamp' && kind !== 'bin')
+      : fixtures;
+    scene?.populate(trees, remaining, ground, (u, v) => {
       const k = 4 * (Math.floor(2 * (v - z)) * raster + Math.floor(2 * (u - x)));
       const rgb = (pixels[k]! << 16) | (pixels[k + 1]! << 8) | pixels[k + 2]!;
       return [0x50555a, 0x53768b, 0x88786a, 0x373a3d, 0xd5b954, 0xe5e3d6].includes(rgb);

@@ -1,33 +1,25 @@
-import ui from '../../shared/interface.json' with { type: 'json' };
+import { travelRuntime } from '../runtime.ts';
+const runtime = travelRuntime(() => undefined);
 
-// Three.js yaw increases to the left. Only steering changes this heading.
-// The camera can look away without changing the aircraft's course.
+// Three's yaw increases to the left. Keep free look separate from the aircraft heading.
 export function advanceFlight(
   heading: number,
   keys: ReadonlySet<string>,
   forward: number,
   side: number,
   dt: number,
+  axes = { turn: 0, pitch: 0, triggers: 0, fast: false },
 ) {
-  const down = (code: string) => Number(keys.has(code));
-  const turn = (down('ArrowLeft') - down('ArrowRight')) * dt * ui.flight.turn;
-  const pitch = (down('ArrowUp') - down('ArrowDown')) * dt;
-  const yaw = heading + turn;
-  const f = forward + down('KeyW') - down('KeyS');
-  const s = side + down('KeyD') - down('KeyA');
-  const lift = down('KeyE') - down('KeyQ');
-  const planar = Math.hypot(f, s);
-  const { speed, fast } = ui.flight;
-  const distance =
-    (dt * (keys.has('ShiftLeft') || keys.has('ShiftRight') ? fast : speed)) /
-    (planar && lift ? Math.SQRT2 : 1);
-  const k = distance / (planar || 1);
+  const f = forward + Number(keys.has('KeyW')) - Number(keys.has('KeyS'));
+  const s = side + Number(keys.has('KeyD')) - Number(keys.has('KeyA'));
+  const frame = runtime.flight(-heading, dt, f, s, keys, axes);
+  const yaw = -frame[3]!;
   return {
     yaw,
-    turn,
-    pitch,
-    dx: (s * Math.cos(yaw) - f * Math.sin(yaw)) * k,
-    dz: (-f * Math.cos(yaw) - s * Math.sin(yaw)) * k,
-    dy: lift * distance,
+    turn: yaw - heading,
+    pitch: frame[4]!,
+    dx: frame[0]!,
+    dy: frame[1]!,
+    dz: frame[2]!,
   };
 }

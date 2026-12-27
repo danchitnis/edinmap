@@ -105,10 +105,10 @@ nav svg {
   font-size: 12px;
 }
 main:not([data-walking]) #walk-adjust,
-main[data-walking]:not([data-drone]) #settings,
+main[data-walking] #settings,
 main[data-natural] :is(#buildings, .scale),
-main[data-walking] :is(#search, nav button:not(#walk, #drone, #compass)),
-main[data-drone] :is(#walk-profile, #open-camera, #walk-adjust),
+main[data-walking] :is(#search, nav button:not(#walk, #drone, #car, #compass)),
+main[data-drone] :is(#walk-profile, #open-camera, #walking-fields),
 main:not([data-drone]) #flight-panel {
   display: none;
 }
@@ -170,6 +170,13 @@ main:not([data-drone]) #flight-panel {
 }
 #preferences input {
   accent-color: var(--accent);
+}
+#preferences #travel-visibility {
+  margin-top: 8px;
+  border-top: 1px solid var(--line);
+}
+#preferences #walk-visibility-help {
+  display: none;
 }
 #preferences p {
   margin: 10px 0 3px;
@@ -294,15 +301,6 @@ main[data-natural] #street-names .district {
   font-size: 15px;
 }
 
-#flight-distance {
-  margin-left: auto;
-  font: inherit;
-  color: inherit;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  background: #081827;
-  padding: 4px 8px;
-}
 #flight-panel dl {
   display: flex;
   gap: 44px;
@@ -377,7 +375,7 @@ main[data-natural] #street-names .district {
   }
 }
 @media (min-width: 920px) {
-  main[data-walking]:not([data-drone]) #walk-pad {
+  main[data-walking]:not([data-drone], [data-car], [data-gamepad]) #walk-pad {
     display: grid;
     position: absolute;
     left: 50%;
@@ -436,4 +434,56 @@ main[data-walking] label:has(#network) {
     left: var(--pad);
     transform: none;
   }
+}
+#car-speed {
+  position: absolute;
+  top: 82px;
+  left: var(--pad);
+  z-index: 2;
+  font:
+    600 14px 'IBM Plex Mono',
+    monospace;
+  padding: 10px 14px;
+  color: var(--accent);
+}
+main:not([data-car]) :is(#car-speed, #car-view),
+main[data-car] :is(#share, #walk-profile, #open-camera, #walking-fields, #compass) {
+  display: none;
+}
+#walk-settings #vhr-notice {
+  margin-bottom: 8px;
+  padding: 8px;
+  width: 100%;
+  color: var(--muted);
+  font-size: 12px;
+  white-space: normal;
+}
+@media (max-width: 640px) {
+  main[data-car] #walk-actions .action {
+    min-width: 0;
+    padding: 0 10px;
+  }
+}
+@media (pointer: fine) {
+  main[data-car] #walk-pad {
+    display: none;
+  }
+}
+
+#gamepad-help {
+  display: none;
+  position: absolute;
+  left: 50%;
+  bottom: 70px;
+  transform: translateX(-50%);
+  padding: 8px 14px;
+  font-size: 13px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+main[data-gamepad]:not([data-walking]) #gamepad-help {
+  display: block;
+}
+main[data-gamepad] #walk-pad {
+  display: none;
 }

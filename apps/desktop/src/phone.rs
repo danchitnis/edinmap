@@ -80,7 +80,12 @@ impl Phone {
 }
 impl Game {
     pub fn open_phone(&mut self) {
-        if self.camera.fly || self.nav.active || self.menu || self.phone.active {
+        if self.car.is_some()
+            || self.camera.fly
+            || self.nav.active
+            || self.menu
+            || self.phone.active
+        {
             return;
         }
         self.keys.clear();

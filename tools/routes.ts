@@ -1,5 +1,12 @@
 import { merchantStreet, streetRoutes, streetSamples } from '#city/streetRoutes.ts';
-import { loadSections, streetBlocked, streetHeight, nativeStreets } from '#city/streetModel.ts';
+import {
+  attachStreets,
+  type StreetGroup,
+  loadSections,
+  streetBlocked,
+  streetHeight,
+  nativeStreets,
+} from '#city/streetModel.ts';
 import { cityWeb, cityInputs, checkDir } from './paths.ts';
 // Export web surface samples for replay in the native pack. Run after setup.
 import assert from 'node:assert/strict';
@@ -9,9 +16,10 @@ import { gunzipSync } from 'node:zlib';
 import { fromFile } from 'geotiff';
 import { pilotTrees } from '#city/mile/street.ts';
 import { decode, tileAt } from '#city/data.ts';
+import { streetGroup } from '#city/index.ts';
 import { fittedHeight } from '#city/grades.ts';
 import { floorAt, obstacles, type Cell } from '#city/collision.ts';
-import { localDecks, deanCell, prepareDecks, type DeanData } from '#city/dean.ts';
+import { localDecks, northBridge, deanCell, prepareDecks, type DeanData } from '#city/dean.ts';
 import { castleCell, prepareCastle, routes, type Castle } from '#city/castle.ts';
 import { spanIndex, fitSpans, type Span } from '#city/spans.ts';
 import { crossings, regent } from '#city/oldTown.ts';
@@ -31,11 +39,15 @@ for (const id of [343, 346, 382, 383, 384, 385, 386, 387, 424, 425, 426]) {
       async (file) => Uint8Array.from(read(file)).buffer,
       data.power,
     );
+  // Furniture placement uses the same centre lines and footpaths as the worker.
+  const group = load<StreetGroup>('streets-' + streetGroup(id) + '.dat');
+  attachStreets(data, id, group);
   data.t = pilotTrees(data, id);
   fitSpans(data.d, spans);
   if (localDecks.has(id))
     prepareDecks(data, id, id === deanCell ? load<DeanData>('dean.dat') : undefined);
   if (id === castleCell) prepareCastle(data, castle);
+  if (data.streetModel) data.streetModel.streetPaint = data.s!;
   cells.set(id, { data, near: obstacles(data) });
 }
 const checks: {
@@ -45,6 +57,7 @@ const checks: {
   previous: number;
   expected: number | null;
   step?: number[];
+  drive?: number[];
 }[] = [];
 function point(label: string, x: number, z: number, previous: number, ground = 0) {
   const expected = roadFloor(x, z, previous) ?? floorAt(cells, x, z, ground, previous);
@@ -79,6 +92,32 @@ function point(label: string, x: number, z: number, previous: number, ground = 0
   checks.push({ label, x, z, previous, expected });
 }
 if ([...cells.values()].some((cell) => cell.data.streetModel)) {
+  // Cross the full Princes Street transition, including both wheel tracks.
+  for (const t of [-6, -4, -2, 0, 2, 4, 6]) {
+    for (const direction of [-1, 1]) {
+      let previous = northBridge.level(0);
+      const end = direction === 1 ? 8 : -20;
+      const [ex, , ez] = northBridge.point(end, t, 0);
+      for (let i = 0; i < 280; ++i) {
+        const s = end - direction * (27.95 - i / 10);
+        const [x, , z] = northBridge.point(s, t, 0);
+        const expected = floorAt(cells, x, z, 0, previous);
+        assert.ok(
+          expected !== undefined && (!i || Math.abs(expected - previous) < 0.1),
+          'North Bridge approach at ' + [s, t],
+        );
+        checks.push({
+          label: 'North Bridge approach',
+          x,
+          z,
+          previous,
+          expected,
+          ...(i ? {} : { drive: [ex, ez] }),
+        });
+        previous = expected;
+      }
+    }
+  }
   // Test both joins on the actual Merchant Street approach, including
   // ground beyond the footprint occupied by the replacement arch.
   for (const direction of [-1, 1]) {

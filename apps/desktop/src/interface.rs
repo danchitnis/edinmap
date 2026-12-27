@@ -17,12 +17,8 @@ pub struct Search {
 }
 #[derive(Deserialize)]
 pub struct Flight {
-    pub speed: f32,
-    pub fast: f32,
-    pub turn: f32,
     pub height: f32,
     pub pitch: f32,
-    pub ceiling: f32,
 }
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]

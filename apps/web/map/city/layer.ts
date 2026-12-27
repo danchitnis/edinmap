@@ -23,18 +23,30 @@ import { offshore } from '../hydro.ts';
 import type { Grade } from '#city/grades.ts';
 import type { Request, Result, DetailLevel } from './model.worker.ts';
 
-type Loaded = Cell & {
-  focus?: [number, number, number] | undefined;
+// The collision queries below also sample cells diagonally across a corner.
+// Stream that entire square even when adaptive graphics lowers the detail radius.
+const halo = 75;
+const minimumReach = Math.SQRT2 * halo + 10;
+type Rendered = {
+  source: Blob;
   objects: Mesh[];
-  detail: boolean;
   bytes: number;
+  incomplete: boolean;
+  retry: boolean;
 };
+type Loaded = Cell &
+  Rendered & {
+    focus?: [number, number, number] | undefined;
+    detail: boolean;
+    signals: boolean;
+  };
 export function cityLayer(scene: Scene, refresh: () => void, notice: HTMLElement) {
   let worker: Worker | undefined;
   const loaded = new Map<number, Loaded>();
-  const distant = new Map<number, { objects: Mesh[]; bytes: number }>();
-  const pending = new Map<number, number>(),
-    failed = new Set<number>(),
+  const distant = new Map<number, Rendered>();
+  const current = (id: number) => loaded.get(id) ?? distant.get(id);
+  const pending = new Map<number, { serial: number; detail: DetailLevel }>(),
+    failed = new Map<number, { detail: DetailLevel; attempts: number; retryAt: number }>(),
     wanted = new Map<number, DetailLevel>();
   const mask = cityMask.value.image.data as Uint8Array;
   const paint = surfacePlan();
@@ -44,7 +56,7 @@ export function cityLayer(scene: Scene, refresh: () => void, notice: HTMLElement
   let atlas = -1,
     serial = 0;
   function drop(id: number) {
-    const entry = loaded.get(id) ?? distant.get(id);
+    const entry = current(id);
     if (!entry) return;
     for (const obj of entry.objects) {
       obj.removeFromParent();
@@ -57,17 +69,33 @@ export function cityLayer(scene: Scene, refresh: () => void, notice: HTMLElement
     cityMask.value.needsUpdate = true;
     atlas = -1;
   }
+  // A missing optional finish must never prevent a skyline cell from
+  // becoming a drivable street. Only a failed job blocks that level of detail.
+  function fail(id: number, detail: DetailLevel) {
+    const previous = failed.get(id);
+    const attempts = previous?.detail === detail ? previous.attempts + 1 : 1;
+    const delay = detail === 'skyline' ? undefined : [400, 1600][attempts - 1];
+    failed.set(id, { detail, attempts, retryAt: delay ? performance.now() + delay : Infinity });
+    if (delay) window.setTimeout(refresh, delay + 1);
+  }
   function fetchTile(id: number, detail: DetailLevel, focus?: [number, number, number]) {
     if (!worker) {
       worker = new Worker(new URL('./model.worker.ts', import.meta.url), { type: 'module' });
       worker.onmessage = ({ data: r }: MessageEvent<Result>) => {
-        if (pending.get(r.id) !== r.serial) return;
+        if (pending.get(r.id)?.serial !== r.serial) return;
         pending.delete(r.id);
         if (!wanted.has(r.id)) {
           refresh();
           return;
         }
-        if (r.skyline) {
+        if (r.failed) {
+          fail(r.id, r.detail);
+          refresh();
+          return;
+        }
+        failed.delete(r.id);
+        const state = { source: r.source, incomplete: r.missing.length > 0, retry: false };
+        if (r.detail === 'skyline') {
           if (wanted.get(r.id) === 'skyline') {
             drop(r.id);
             const { x, z } = origin(r.id);
@@ -76,14 +104,12 @@ export function cityLayer(scene: Scene, refresh: () => void, notice: HTMLElement
             if (plain.length) objects.push(skylineMesh(plain, x, z, false));
             if (facades.length) objects.push(skylineMesh(facades, x, z, true));
             for (const obj of objects) scene.add(obj);
-            distant.set(r.id, { objects, bytes: plain.byteLength + facades.byteLength });
-            if (r.missing.length) failed.add(r.id);
+            distant.set(r.id, {
+              ...state,
+              objects,
+              bytes: plain.byteLength + facades.byteLength + r.source.size,
+            });
           }
-          refresh();
-          return;
-        }
-        if (!r.data || r.failed || r.detail === 'skyline') {
-          failed.add(r.id);
           refresh();
           return;
         }
@@ -95,10 +121,12 @@ export function cityLayer(scene: Scene, refresh: () => void, notice: HTMLElement
         }
         for (const obj of objects) scene.add(obj);
         const bytes = r.buffers.reduce(
-          (sum, b) => sum + b.positions.byteLength + b.attributes.byteLength,
-          0,
+          (sum, b) => sum + b.positions.byteLength + b.attributes.byteLength + b.ranges.byteLength,
+          r.source.size,
         );
         loaded.set(r.id, {
+          signals: !!r.data.streetModel?.objects.some((o) => o[1] === 'traffic_signal'),
+          ...state,
           objects,
           bytes,
           data: r.data,
@@ -106,7 +134,6 @@ export function cityLayer(scene: Scene, refresh: () => void, notice: HTMLElement
           detail: r.detail,
           focus: r.focus,
         });
-        if (r.missing.length) failed.add(r.id);
         if (r.data.grade) {
           grades.cells.set(r.id, r.data.grade);
           grades.revision++;
@@ -117,18 +144,28 @@ export function cityLayer(scene: Scene, refresh: () => void, notice: HTMLElement
         refresh();
       };
       worker.onerror = () => {
-        for (const id of pending.keys()) failed.add(id);
+        for (const [id, job] of pending) fail(id, job.detail);
         pending.clear();
         worker?.terminate();
         worker = undefined;
         refresh();
       };
     }
-    pending.set(id, ++serial);
-    worker.postMessage({ id, detail, serial, focus } satisfies Request);
+    pending.set(id, { serial: ++serial, detail });
+    worker.postMessage({
+      id,
+      detail,
+      serial,
+      focus,
+      source: current(id)?.source,
+    } satisfies Request);
   }
   notice.onclick = () => {
-    for (const id of failed) drop(id);
+    // Keep the current collision data active until its replacement arrives.
+    for (const id of wanted.keys()) {
+      const entry = current(id);
+      if (entry?.incomplete) entry.retry = true;
+    }
     failed.clear();
     refresh();
   };
@@ -149,7 +186,7 @@ export function cityLayer(scene: Scene, refresh: () => void, notice: HTMLElement
     // At long range the survey is the overview. At closer zoom replace it cell by cell.
     if (enabled && radius < 4300) {
       const reach = walk
-        ? detailRadius.value
+        ? Math.max(minimumReach, detailRadius.value)
         : Math.min(low ? 730 : 1060, Math.max(210, radius * 0.74));
       for (let u = -3; u <= 3; u++)
         for (let v = -3; v <= 3; v++) {
@@ -178,7 +215,9 @@ export function cityLayer(scene: Scene, refresh: () => void, notice: HTMLElement
     // During camera use the walker stands still and the lens alone
     // selects cells. Otherwise keep a collision ring in all directions.
     const nearby = [...wanted.keys()];
-    if (walk && Math.hypot(camera.position.x - x, camera.position.z - z) < 1) {
+    // The chase camera sits six metres behind the collision focus. Keep its
+    // skyline active, but skip distant requests during the map transition.
+    if (walk && Math.hypot(camera.position.x - x, camera.position.z - z) < 8) {
       const inSight = lens ?? walkingView(camera);
       const margin = 65; // Buildings can straddle their owner cell's boundary.
       const range = Math.ceil((visibility.value + margin) / span);
@@ -224,6 +263,7 @@ export function cityLayer(scene: Scene, refresh: () => void, notice: HTMLElement
         worker?.postMessage({ id, detail: false, serial, cancel: true } satisfies Request);
         pending.delete(id);
       }
+    for (const [id, failure] of failed) if (wanted.get(id) !== failure.detail) failed.delete(id);
     for (const [id, detail] of wanted) {
       if (pending.size >= 3) break;
       const o = origin(id);
@@ -241,10 +281,18 @@ export function cityLayer(scene: Scene, refresh: () => void, notice: HTMLElement
           tile.focus[2] < reach ||
           Math.hypot(x - tile.focus[0], z - tile.focus[1]) > reach * 0.4);
       const available = detail === 'skyline' ? distant.has(id) : tile?.detail === detail && !reload;
-      if (!pending.has(id) && !failed.has(id) && !available)
+      const failure = failed.get(id);
+      if (
+        !pending.has(id) &&
+        (!failure || performance.now() >= failure.retryAt) &&
+        (!available || current(id)?.retry)
+      )
         fetchTile(id, detail, near ? [x, z, reach] : undefined);
     }
-    notice.hidden = ![...wanted.keys()].some((id) => failed.has(id));
+    notice.hidden = ![...wanted.keys()].some((id) => {
+      const entry = current(id);
+      return (entry?.incomplete && !entry.retry) || failed.get(id)?.retryAt === Infinity;
+    });
     const center = tileAt(x, z);
     const close =
       walk || (enabled && ((natural.value && radius < 4300) || (satellite.value && radius < 650)));
@@ -271,17 +319,23 @@ export function cityLayer(scene: Scene, refresh: () => void, notice: HTMLElement
     return (
       center < 0 ||
       roadFloor(x, z) !== undefined ||
-      (nearby.length > 0 && nearby.every((id) => loaded.has(id) || failed.has(id)))
+      (nearby.length > 0 &&
+        nearby.every((id) => loaded.has(id) || failed.get(id)?.retryAt === Infinity))
     );
   }
+  let missingFloorCell: number | undefined;
   function floor(x: number, z: number, ground: number | undefined, last?: number) {
+    missingFloorCell = undefined;
     const deck = roadFloor(x, z, last);
     if (deck !== undefined) return deck;
     if (offshore(x, z)) return;
-    for (const a of [-75, 75])
-      for (const b of [-75, 75]) {
+    for (const a of [-halo, halo])
+      for (const b of [-halo, halo]) {
         const id = tileAt(x + a, z + b);
-        if (id >= 0 && !loaded.has(id)) return;
+        if (id >= 0 && !loaded.has(id)) {
+          missingFloorCell = id;
+          return;
+        }
       }
     return floorAt(loaded, x, z, ground, last);
   }
@@ -299,16 +353,28 @@ export function cityLayer(scene: Scene, refresh: () => void, notice: HTMLElement
     update,
     floor,
     street,
+    // The travel controller reads this immediately after a failed contact.
+    get floorNotice() {
+      if (missingFloorCell === undefined) return;
+      return failed.get(missingFloorCell)?.retryAt === Infinity
+        ? 'Road data unavailable · Retry 3D detail'
+        : 'Loading road data…';
+    },
     get revision() {
       return revision;
     },
     grades,
-    settled: () => pending.size === 0,
+    hasSignals() {
+      for (const cell of loaded.values()) if (cell.signals) return true;
+      return false;
+    },
+    settled: () =>
+      pending.size === 0 && ![...failed.values()].some((f) => Number.isFinite(f.retryAt)),
     inventory: () => ({
       near: [...loaded.keys()].sort((a, b) => a - b),
       skyline: [...distant.keys()].sort((a, b) => a - b),
       pending: pending.size,
-      failed: [...failed],
+      failed: [...wanted.keys()].filter((id) => failed.has(id) || current(id)?.incomplete),
     }),
   };
 }

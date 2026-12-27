@@ -1,7 +1,7 @@
 import { contains, edgePoint, type Street } from '../../shared/tile.ts';
 import { Batch, deckStyle, type V } from '../../shared/geometry.ts';
 import { bridgeCell, crossings, regent } from './oldTown.ts';
-import { localDecks, stationCell } from './dean.ts';
+import { localDecks, northBridge, stationCell } from './dean.ts';
 
 // Positions are local metres, Y is absolute. Only top faces are walkable.
 // The same triangles are drawn, measured and exported to the native pack.
@@ -32,8 +32,59 @@ export type StreetModel = {
   objects: Fixture[];
   // Shared reference to the loaded cell's street paint for areas without 3D tops.
   streetPaint?: Street[];
+  // Council object ID to fitted outreach, in metres.
+  columns?: Map<number, number>;
   spans?: [number, number, number, number, number, number, number, number, number, number][];
 };
+type Fitted = [
+  number,
+  'street_lamp' | 'waste_basket',
+  number,
+  number,
+  number,
+  boolean,
+  false,
+  number,
+  number,
+];
+export type StreetGroup = Record<number, Street[]> & { fixtures?: Record<number, Fitted[]> };
+
+// The fitting pass sees neighbouring cells. Consume its result unchanged in
+// the streamed scene, native pack, physics replay and light export. Some
+// older 125 m sections contain OSM observations for the same lamp or bin.
+export function attachStreets(
+  tile: { s?: Street[]; streetModel?: StreetModel },
+  id: number,
+  group: StreetGroup,
+) {
+  tile.s = [...(tile.s ?? []), ...(group[id] ?? [])];
+  if (!group.fixtures) return;
+  const rows = group.fixtures[id] ?? [];
+  if (!tile.streetModel && !rows.length) return;
+  const model: StreetModel = (tile.streetModel ??= {
+    version: 1,
+    vertices: [],
+    faces: [],
+    objects: [],
+  });
+  model.objects = model.objects.filter(
+    ([, kind]) => kind !== 'street_lamp' && kind !== 'waste_basket',
+  );
+  model.columns = new Map();
+  for (const [key, kind, x, z, rotation, solid, , base, arm] of rows) {
+    if (
+      (kind !== 'street_lamp' && kind !== 'waste_basket') ||
+      ![key, x, z, rotation, base, arm].every(Number.isFinite) ||
+      typeof solid !== 'boolean' ||
+      arm < 0 ||
+      arm > 1.1
+    )
+      throw Error('Invalid street fixture');
+    if (kind === 'street_lamp') model.columns.set(key, arm);
+    model.objects.push([key, kind, x, z, rotation, solid, false, base]);
+  }
+}
+
 type Index = { cells: Map<number, Face[]>; solids: Solid[] };
 const index = new WeakMap<StreetModel, Index>();
 const key = (x: number, z: number) => x + 4096 * z;
@@ -111,7 +162,7 @@ function prepare(s: StreetModel) {
   furniture(s, undefined, solids);
   return data;
 }
-function surfaceAt(s: StreetModel | undefined, x: number, z: number) {
+export function surfaceAt(s: StreetModel | undefined, x: number, z: number) {
   if (!s) return;
   const faces = prepare(s).cells.get(key(Math.floor(x / 8), Math.floor(z / 8)));
   if (!faces) return;
@@ -230,15 +281,122 @@ export function streetBlocked(s: StreetModel | undefined, x: number, z: number, 
   );
 }
 const lampHeight = 5.63;
+
+// A road line can run in either direction. Orient its normal from the post
+// towards the carriageway, then use left-hand traffic to find the approach.
+function nearestLine(streets: Street[], x: number, z: number, type: 'road' | 'walk') {
+  let best,
+    limit = type === 'walk' ? 2 : 14;
+  for (const [kind, , width, , paths] of streets) {
+    if (kind !== type) continue;
+    for (const path of paths) {
+      for (let i = 2; i < path.length; i += 2) {
+        const a = path[i - 2]! / 10,
+          b = path[i - 1]! / 10;
+        const u = path[i]! / 10 - a,
+          v = path[i + 1]! / 10 - b;
+        const len2 = u * u + v * v;
+        if (!len2) continue;
+        const t = Math.min(1, Math.max(0, ((x - a) * u + (z - b) * v) / len2));
+        const dx = a + u * t - x,
+          dz = b + v * t - z;
+        const d = Math.sqrt(dx * dx + dz * dz);
+        if (d >= limit) continue;
+        const side = (u * dz - v * dx < 0 ? -1 : 1) / Math.sqrt(len2);
+        best = { nx: -v * side, nz: u * side, d, half: width / 20 };
+        limit = d;
+      }
+    }
+  }
+  return best;
+}
+
+type Placement = { x: number; z: number; a: number; arm: number };
+const placements = new WeakMap<StreetModel, Map<Fixture, Placement>>();
+function place(s: StreetModel, object: Fixture): Placement {
+  const [, kind, x, z, a] = object;
+  const pose = { x, z, a, arm: 0 };
+  if (kind === 'street_lamp' && s.columns) {
+    pose.arm = s.columns.get(object[0]) ?? 0;
+    return pose;
+  }
+  if (!s.streetPaint || (kind !== 'street_lamp' && kind !== 'traffic_signal')) return pose;
+  // Build the spatial index before caching a pose. Indexing also creates
+  // collision shapes and must never see a partially computed placement.
+  prepare(s);
+  let cache = placements.get(s);
+  if (!cache) placements.set(s, (cache = new Map<Fixture, Placement>()));
+  const old = cache.get(object);
+  if (old) return old;
+  cache.set(object, pose);
+  const road = nearestLine(s.streetPaint, x, z, 'road');
+  if (kind === 'traffic_signal') {
+    if (road) pose.a = Math.atan2(road.nz, road.nx) - 0.14;
+    return pose;
+  }
+
+  const foot = nearestLine(s.streetPaint, x, z, 'walk');
+  const start = surfaceAt(s, x, z);
+  const roadside = road && road.d < road.half + 3.2;
+  const line = roadside ? road : foot;
+  if (!line) return pose;
+  const { nx, nz } = line;
+  pose.a = Math.atan2(-nx, nz);
+  pose.arm = roadside ? 1.05 : 0.52;
+  if (start && start.kind !== 2) return pose;
+  let move = 0;
+  // Follow the surveyed pavement up to its kerb, leaving room for the base.
+  // Never jump across a break in the mesh or onto an adjacent level.
+  if (start && roadside) {
+    for (let i = 1; i <= 30; i++) {
+      const d = i / 10;
+      const next = surfaceAt(s, x + nx * d, z + nz * d);
+      if (!next || Math.abs(start.height - next.height) > 0.35) break;
+      if (next.kind !== 2) {
+        if (next.kind === 1) move = Math.max(0, d - 0.35);
+        break;
+      }
+    }
+  }
+  // Unadopted footpaths may have only a painted centreline. Move to the
+  // nearer margin, keeping the outreach directed back over the path.
+  if (!move && foot && foot.d < foot.half - 0.24 && foot.half <= 2) {
+    const d = foot.half - 0.17 - foot.d;
+    const px = x - foot.nx * d,
+      pz = z - foot.nz * d;
+    const target = surfaceAt(s, px, pz);
+    if (
+      start
+        ? target?.kind === 2 && Math.abs(start.height - target.height) < 0.35
+        : !target && !trafficPaint(s.streetPaint, px * 10, pz * 10)
+    ) {
+      pose.x = px;
+      pose.z = pz;
+    }
+  } else {
+    pose.x += nx * move;
+    pose.z += nz * move;
+  }
+  return pose;
+}
+
+function lampHead(p: Placement, y: number): V {
+  return [p.x - Math.sin(p.a) * p.arm, y + lampHeight, p.z + Math.cos(p.a) * p.arm];
+}
+
 export function nativeStreets(s: StreetModel) {
+  const solids = prepare(s).solids;
   const lamps = s.objects
     .filter(([, kind]) => kind === 'street_lamp')
-    .map(([, , x, z, , , , base]) => [x, (streetHeight(s, x, z) ?? base) + lampHeight, z]);
+    .map((obj) => {
+      const p = place(s, obj);
+      return lampHead(p, streetHeight(s, p.x, p.z) ?? obj[7]);
+    });
   return {
     version: s.version,
     vertices: s.vertices,
     faces: s.faces,
-    solids: prepare(s).solids,
+    solids,
     lamps,
   };
 }
@@ -246,7 +404,9 @@ function furniture(s: StreetModel, m?: Batch, solids?: Solid[]) {
   const metal = 0x34434a,
     trim = 0xb5bec0;
   for (const object of s.objects) {
-    const [, kind, x, z, a, solid, shelter, base, slim] = object;
+    const [, kind, , , , solid, shelter, base, slim] = object;
+    const pose = place(s, object);
+    const { x, z, a, arm } = pose;
     const y = streetHeight(s, x, z) ?? base;
     if (kind === 'bench' && benchConflict(s, object)) continue;
     if (m) m.anchor = y;
@@ -271,9 +431,25 @@ function furniture(s: StreetModel, m?: Batch, solids?: Solid[]) {
     };
     switch (kind) {
       case 'street_lamp':
-        post(5.7, 0.083, metal);
-        panel(0, 0, 5.67, 0.48, 0.12, 0.26, metal);
-        panel(0, 0, lampHeight, 0.4, 0.05, 0.2, 0xe8dec1);
+        post(arm ? 5.52 : 5.7, 0.083, metal);
+        if (m) {
+          const [hx, hy, hz] = lampHead(pose, y);
+          if (arm) beam(m, [x, y + 5.49, z], [hx, hy + 0.12, hz], 0.046, metal);
+          panel(0, arm, lampHeight + 0.025, 0.34, 0.12, 0.64, metal);
+          const corner = (u: number, v: number): V => [
+            hx + u * Math.cos(a) - v * Math.sin(a),
+            hy,
+            hz + v * Math.cos(a) + u * Math.sin(a),
+          ];
+          m.quad(
+            corner(-0.145, -0.28),
+            corner(0.145, -0.28),
+            corner(0.145, 0.28),
+            corner(-0.145, 0.28),
+            0xe8dec1,
+            -21,
+          );
+        }
         break;
       case 'bollard':
         post(0.92, 0.09, metal);
@@ -285,7 +461,8 @@ function furniture(s: StreetModel, m?: Batch, solids?: Solid[]) {
         post(3.55, 0.075, 0x323738);
         panel(0, 0, 2.28, 0.52, 1.27, 0.2, 0xe2e0d7);
         panel(0, 0.035, 2.32, 0.45, 1.19, 0.24, 0x171c20);
-        // Illustrative unlit lenses. No signal phase or timing is inferred.
+        // The lens fan stores facing and rim index for distance compensation.
+        // Pedestrian push-button assemblies keep their crossing orientation.
         for (const [i, colour] of [0xad3731, 0xc4862f, 0x25715f].entries()) {
           const h = 3.29 - i * 0.38;
           panel(0, 0.24, h + 0.13, 0.34, 0.045, 0.24, 0x222729);
@@ -303,6 +480,8 @@ function furniture(s: StreetModel, m?: Batch, solids?: Solid[]) {
               rim(j),
               rim(j + 1),
               colour,
+              crossing ? 0 : -22 - i,
+              crossing ? undefined : [a, 0, a, j + 1, a, j + 2],
             );
           }
         }
@@ -409,6 +588,35 @@ export function streetMesh(s: StreetModel) {
 }
 
 export type Section = [id: number, sha: string];
+// At the Princes Street abutment the survey falls towards the station
+// before reaching the end of the deck. Grade the upper street into the
+// deck in bridge coordinates, leaving the roads below it untouched.
+function joinNorthBridge({ vertices, faces }: StreetModel) {
+  const pavement = new Set<number>();
+  const tops = new Map<string, number>();
+  for (const [kind, a, b, c] of faces) {
+    if (kind === 2) for (const i of [a, b, c]) pavement.add(i);
+    if (kind === 4) {
+      for (const i of [a, b, c]) {
+        const [x, y, z] = vertices[i]!;
+        const key = x + ',' + z;
+        tops.set(key, Math.max(y, tops.get(key) ?? y));
+      }
+    }
+  }
+  vertices.forEach(([x, y, z], i) => {
+    if (y < 64 || y > 69.5) return;
+    const [s, t] = northBridge.local(x, z);
+    const weight = Math.min(1, (s + 26) / 10, (12 - s) / 7, (14 - Math.abs(t)) / 2);
+    if (weight <= 0) return;
+    const top = tops.get(x + ',' + z);
+    // Translate both ends of a vertical kerb together.
+    const lift = pavement.has(i) || top !== undefined ? 0.12 : 0;
+    const grade = s < 0 ? northBridge.level(0) + 0.028 * s : northBridge.level(s) - 0.02;
+    vertices[i]![1] += weight * (grade + lift - (top ?? y));
+  });
+}
+
 // The DTM can climb to the upper road several metres before a bridge.
 // Cut the existing arch footprint out of the new street mesh. The arch
 // supplies both levels. Match its ends at the cut and taper the correction
@@ -518,7 +726,10 @@ export async function loadSections(
       validateStreets(data);
       const id = Math.floor(num / 25);
       if (id === bridgeCell) for (const arch of crossings) joinArch(data, arch);
-      if (id === stationCell) joinArch(data, regent);
+      if (id === stationCell) {
+        joinArch(data, regent);
+        joinNorthBridge(data);
+      }
       return data;
     }),
   )) {

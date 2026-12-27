@@ -11,7 +11,7 @@ struct Scene {
   solar: vec4<f32>, lunar: vec4<f32>, night: vec4<f32>, quality: vec4<f32>,
   inverse_view:mat4x4<f32>, screen:vec4<f32>, spare:vec4<f32>,
   lights: array<vec4<f32>,192>,
-  district:mat4x4<f32>, city:mat4x4<f32>, region:mat4x4<f32>, grid:vec4<f32>
+  district:mat4x4<f32>, city:mat4x4<f32>, region:mat4x4<f32>, grid:vec4<f32>, vehicle:vec4f, travel:vec4f, signals:vec4f
 }
 @group(0) @binding(0) var<uniform> scene: Scene;
 @group(0) @binding(1) var network:texture_2d<f32>;
@@ -119,14 +119,16 @@ fn project(pos:vec3<f32>)->vec4<f32>{
 @vertex fn building_vertex(@location(0) point:vec3<f32>, @location(1) packed:u32, @location(2) uv:vec2<f32>)->Output{
  return building(point,packed,uv);
 }
-fn building(pos:vec3<f32>,packed:u32,uv:vec2<f32>)->Output{
+fn building(point:vec3<f32>,packed:u32,uv:vec2<f32>)->Output{
  var v:Output;
+ let pos=signalPoint(point,bitcast<i32>(packed)>>24u,uv,scene.signals.x);
  v.clip=project(pos);
  v.world=pos;
  v.relative=pos-scene.eye.xyz;
  v.color=unpack4x8unorm(packed).bgr;
  v.uv=uv;
  v.kind=bitcast<i32>(packed)>>24u;
+ if v.kind<= -22 && v.kind>= -24 {v.uv.y=min(uv.y,1.);}
  // Both triangles in an EDM1 box face start at its lower left corner.
  // Keep one schedule across the entire pane, including scaled kit instances.
  if v.kind == -11 && scene.quality.w>1. && hasCity && scene.map.x<2. {
@@ -455,7 +457,7 @@ fn illuminate(v:Output,n:vec3<f32>,view:vec3<f32>,base:vec3<f32>,leaf:f32,d:f32)
  if scene.effects.y>0.&&v.kind>0&&v.kind<=65&&abs(n.y)<.35{
    indirect*=1.-.18*(1.-smoothstep(-.12,.68,v.uv.y))*(1.-smoothstep(18.,90.,d));
  }
- var c=albedo*indirect;
+ var c=albedo*(indirect+vehicleLight(v.world,n));
  let sun=scene.sun.xyz;
  let occlusion=shade(v.world,n);
  c+=brdf(n,view,sun,albedo,rough,metal,leaf)*beam()*(1.-occlusion);
@@ -491,10 +493,10 @@ fn illuminate(v:Output,n:vec3<f32>,view:vec3<f32>,base:vec3<f32>,leaf:f32,d:f32)
         let w=.5*smoothstep(.28,.5,abs(offset));
         visibility=mix(visibility,lampVisibility(mask,neighbour,radial),w);
      }
-     let power=scene.solar.w*light.w*visibility*(1.-smoothstep(70.,185.,d))*(1.-smoothstep(8.,15.,r));
-     let pool=46.*(.27+.73*max(0.,l.y))/(2.+r2);
+     let power=scene.solar.w*light.w*visibility*(1.-smoothstep(70.,185.,d));
+     let pool=streetPool(r,l.y);
      let glow=2.8*(1.-smoothstep(.13,.43,r));
-     c+=vec3(1.,.643,.329)*power*(glow+pool*brdf(n,view,l,albedo,rough,metal,leaf));
+     c+=power*(vec3(1.,.87,.63)*glow+pool*brdf(n,view,l,albedo,rough,metal,leaf));
    }
  }
  var rooms=1.;
@@ -534,6 +536,7 @@ fn shadeSurface(v:Output,solid:bool)->vec4<f32>{
  // so that edge-on walls and subpixel windows fade out without shimmer.
  let wallPixel=length(vec2(dpdx(v.uv.x),dpdy(v.uv.x)));
  let floorPixel=length(vec2(dpdx(v.uv.y),dpdy(v.uv.y)));
+ if v.kind<= -21 && v.kind>= -24 {return vec4f(fixtureColour(v,scene.signals.x),1.);}
  let buildingMap=scene.map.x==1.;
  let limit=mix(72.,120.,clamp(scene.quality.w-2.,0.,1.));
  let detailed=hasCity && scene.quality.w>1. && d<limit && scene.map.x<2.;

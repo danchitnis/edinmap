@@ -2,7 +2,7 @@
 
 **The dedicated skyline pass fixed the 10 km slowdown in the Safari pilot.** It recovered 60 FPS without reducing the draw distance or the number of loaded triangles. For the subsequent migration and restored lighting, see the [full app comparison](webgpu-production.md). The original 612 replays below predate this change.
 
-[WebGPU replay guide](webgpu.md) · [Shared shaders](../shared/shaders/city.wgsl) · [Scenario settings](../apps/web/trial/scenarios.ts)
+[Current WebGPU guide](webgpu.md) · [Shared shaders](../shared/shaders/city.wgsl) · [Full viewer benchmarks](frame-times.md)
 
 ## Repeated test of the integrated renderer
 
@@ -115,4 +115,4 @@ Use the archived interactive report in `build/checks/webgpu/edinmap-webgpu.zip` 
 
 The trial used the public Edinburgh city manifest with SHA-256 `ae14aa677365e592ca7bf80df65fd0f31b258274dc1d4c4034d451103d434033` on the `web-webgpu` branch based on `4798487432`. It ran 486 baseline replays and 126 extra-detail replays. The later scene selectors and Replay button are for manual preview only.
 
-The native Holyrood snapshot at a fixed clock was byte-identical before and after extracting the desktop WGSL. This check used the local analytic lamp fallback. Use the trial command for the WebGPU preview.
+The native Holyrood snapshot at a fixed clock was byte-identical before and after extracting the desktop WGSL. This check used the local analytic lamp fallback.

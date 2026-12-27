@@ -252,7 +252,7 @@ pub(super) fn travel(g: &Game, ctx: &Context) {
             .heights
             .iter()
             .flatten()
-            .map(|y| (y - c.pos.y).abs())
+            .map(|y| (*y as f32 - c.pos.y).abs())
             .fold(0.5, f32::max);
         let mid = origin + vec2(110., 69.);
         let line: Vec<_> = profile
@@ -260,7 +260,7 @@ pub(super) fn travel(g: &Game, ctx: &Context) {
             .iter()
             .enumerate()
             .filter_map(|(i, h)| {
-                h.map(|y| mid + vec2((i as f32 - 10.) * 11., -19. * (y - c.pos.y) / extent))
+                h.map(|y| mid + vec2((i as f32 - 10.) * 11., -19. * (y as f32 - c.pos.y) / extent))
             })
             .collect();
         if line.len() > 1 {

@@ -77,16 +77,23 @@ fn recovery(idle: f32) -> f32 {
 #[derive(Default, Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Preset {
     Performance,
+    Balanced,
     #[default]
     Ultra,
     Cinematic,
     Custom,
 }
 impl Preset {
-    pub const ALL: [Self; 3] = [Self::Performance, Self::Ultra, Self::Cinematic];
+    pub const ALL: [Self; 4] = [
+        Self::Performance,
+        Self::Balanced,
+        Self::Ultra,
+        Self::Cinematic,
+    ];
     pub fn parse(s: &str) -> Option<Self> {
         match s.to_ascii_lowercase().as_str() {
             "performance" | "low" | "medium" => Some(Self::Performance),
+            "balanced" => Some(Self::Balanced),
             "high" | "ultra" => Some(Self::Ultra),
             "cinematic" => Some(Self::Cinematic),
             _ => None,
@@ -95,6 +102,7 @@ impl Preset {
     pub fn apply(self, s: &mut Settings) {
         (s.range, s.detail, s.scale, s.levels) = match self {
             Self::Performance => (650., 160., 0.7, [1, 1, 1, 1, 1, 1, 0]),
+            Self::Balanced => (925., 310., 0.82, [2, 1, 1, 2, 1, 2, 1]),
             Self::Ultra => (1250., 500., 1., [2; 7]),
             Self::Cinematic => (1900., 900., 1., [3; 7]),
             Self::Custom => return,
@@ -262,6 +270,11 @@ impl Game {
         response.on_hover_text(hint);
     }
     pub fn graphics_controls(&mut self, ui: &mut egui::Ui) {
+        ui.add(
+            egui::Slider::new(&mut self.settings.visibility_km, 2.0..=30.)
+                .text("Visibility")
+                .suffix(" km"),
+        );
         ui.spacing_mut().slider_width = 96.;
         ui.horizontal(|ui| {
             egui::ComboBox::from_id_salt("profile")
@@ -308,9 +321,6 @@ impl Game {
         });
         for i in 0..LABELS.len() {
             self.slider(ui, i);
-        }
-        if self.city.horizon.is_some() {
-            ui.add(egui::Slider::new(&mut self.settings.visibility_km, 2.0..=30.).text("View km"));
         }
     }
 }

@@ -49,12 +49,7 @@ function landmarks(data: ArrayBuffer) {
   return result;
 }
 
-export function blender(
-  device: GPUDevice,
-  refresh: () => void,
-  trim: GPURenderPipeline,
-  site: GPURenderPipeline,
-) {
+export function blender(device: GPUDevice, refresh: () => void) {
   const sampler = device.createSampler({
     addressModeU: 'repeat',
     addressModeV: 'repeat',
@@ -190,6 +185,8 @@ export function blender(
       eye: Vector3,
       level: number,
       leaves: number,
+      trim: GPURenderPipeline,
+      site: GPURenderPipeline,
     ) {
       if (level < 2) return;
       for (const m of visible) {

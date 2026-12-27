@@ -1,3 +1,6 @@
+import { drawGround } from '../terrainDetail.ts';
+import { drawRanges } from '../city/ranges.ts';
+import { vehicle, vehiclePass } from './vehicle.ts';
 import {
   Mesh,
   Matrix4,
@@ -32,7 +35,7 @@ type Draw = {
   index?: GPUBuffer;
   format: GPUIndexFormat;
   count: number;
-  pipeline: GPURenderPipeline;
+  pipeline: { single: GPURenderPipeline; multi: GPURenderPipeline };
   cell: number;
   dispose: () => void;
 };
@@ -160,7 +163,7 @@ async function setup(
     arrayStride: 8,
     attributes: [{ shaderLocation: 0, offset: 0, format: 'sint16x4' }],
   };
-  function pipeline(entryPoint: string, fragment: string, buffers: GPUVertexBufferLayout[]) {
+  async function pipeline(entryPoint: string, fragment: string, buffers: GPUVertexBufferLayout[]) {
     const shadow = entryPoint === 'caster',
       sprite = entryPoint === 'bulb';
     const blend: GPUBlendState | undefined = sprite
@@ -169,24 +172,31 @@ async function setup(
           alpha: { srcFactor: 'one', dstFactor: 'one-minus-src-alpha' },
         }
       : undefined;
-    return device.createRenderPipelineAsync({
-      label: entryPoint,
-      layout: shadow ? 'auto' : entryPoint === 'survey' ? ground : main,
-      // Only the survey and water grids have consistent outward winding.
-      primitive: { cullMode: entryPoint === 'survey' || entryPoint === 'coast' ? 'back' : 'none' },
-      vertex: { module, entryPoint, buffers },
-      fragment: {
-        module,
-        entryPoint: fragment,
-        targets: shadow ? [] : [blend ? { format, blend } : { format }],
-      },
-      depthStencil: {
-        format: 'depth32float',
-        depthCompare: shadow ? 'less-equal' : 'greater-equal',
-        depthWriteEnabled: entryPoint !== 'sky' && !sprite,
-      },
-      multisample: { count: shadow ? 1 : 4 },
-    });
+    const create = (count: number) =>
+      device.createRenderPipelineAsync({
+        label: entryPoint,
+        layout: shadow ? 'auto' : entryPoint === 'survey' ? ground : main,
+        // Only the survey and water grids have consistent outward winding.
+        primitive: {
+          cullMode: entryPoint === 'survey' || entryPoint === 'coast' ? 'back' : 'none',
+        },
+        vertex: { module, entryPoint, buffers },
+        fragment: {
+          module,
+          entryPoint: fragment,
+          targets: shadow ? [] : [blend ? { format, blend } : { format }],
+        },
+        depthStencil: {
+          format: 'depth32float',
+          depthCompare: shadow ? 'less-equal' : 'greater-equal',
+          depthWriteEnabled: entryPoint !== 'sky' && !sprite,
+        },
+        multisample: { count },
+      });
+    const single = create(1);
+    const multi = shadow ? single : create(4);
+    const [direct, antialiased] = await Promise.all([single, multi]);
+    return { single: direct, multi: antialiased };
   }
   const packedModel: GPUVertexAttribute[] = [
     { shaderLocation: 0, offset: 0, format: 'float32x3' },
@@ -222,9 +232,9 @@ async function setup(
     ]),
     pipeline('landmarkVertex', 'shadeCity', [{ arrayStride: 16, attributes: packedModel }]),
   ]);
-  const detail = blender(device, refresh, trim, site);
+  const detail = blender(device, refresh);
   const shadowGroup = device.createBindGroup({
-    layout: caster.getBindGroupLayout(0),
+    layout: caster.single.getBindGroupLayout(0),
     entries: [{ binding: 0, resource: { buffer: uniform } }],
   });
   const compare = device.createSampler({ compare: 'less-equal' }),
@@ -239,18 +249,28 @@ async function setup(
     depth?.destroy();
     color = depth = undefined;
   }
-  function targets(shadowSize: number, cascades: number, materials: GPUTextureView) {
+  function targets(
+    shadowSize: number,
+    cascades: number,
+    materials: GPUTextureView,
+    samples: number,
+  ) {
     const size = [canvas.width, canvas.height];
-    if (!color || color.width !== canvas.width || color.height !== canvas.height) {
+    if (
+      !depth ||
+      depth.width !== canvas.width ||
+      depth.height !== canvas.height ||
+      depth.sampleCount !== samples
+    ) {
       releaseFrame();
       const target = (format: GPUTextureFormat) =>
         device.createTexture({
           size,
           format,
-          sampleCount: 4,
+          sampleCount: samples,
           usage: GPUTextureUsage.RENDER_ATTACHMENT,
         });
-      color = target(format);
+      if (samples > 1) color = target(format);
       depth = target('depth32float');
     }
     if (!shadow || shadow.width !== shadowSize * cascades || shadow.height !== shadowSize) {
@@ -335,16 +355,34 @@ async function setup(
     }
     return draw;
   }
-  function emit(pass: GPURenderPassEncoder, m: Mesh, cascade?: number) {
+  function emit(
+    pass: GPURenderPassEncoder,
+    m: Mesh,
+    bounds: Frustum,
+    sampling: 'single' | 'multi',
+    cascade?: number,
+  ) {
     const draw = upload(m);
-    pass.setPipeline(cascade !== undefined ? caster : draw.pipeline);
+    pass.setPipeline(cascade !== undefined ? caster.single : draw.pipeline[sampling]);
     if (m.material instanceof TerrainPatch) pass.setBindGroup(1, images.patch(m.material));
     for (let i = 0; i < draw.buffers.length; i++) pass.setVertexBuffer(i, draw.buffers[i]!);
     if (draw.index) {
       pass.setIndexBuffer(draw.index, draw.format);
-      pass.drawIndexed(draw.count, 1, 0, 0, cascade ?? 0);
-    } else pass.draw(draw.count, 1, 0, cascade ?? draw.cell);
+      if (m.material instanceof TerrainPatch && Number.isFinite(m.material.maxHeight))
+        drawGround(m.material.window, m.material.maxHeight, draw.count, bounds, (first, size) =>
+          pass.drawIndexed(size, 1, first),
+        );
+      else pass.drawIndexed(draw.count, 1, 0, 0, cascade ?? 0);
+    } else {
+      const ranges = m.geometry.userData.ranges as Float32Array | undefined;
+      if (ranges && data[64] === 1)
+        drawRanges(ranges, draw.count, bounds, (first, n) =>
+          pass.draw(n, 1, first, cascade ?? draw.cell),
+        );
+      else pass.draw(draw.count, 1, 0, cascade ?? draw.cell);
+    }
   }
+  let model: ReturnType<typeof vehiclePass> | undefined;
   const light = new OrthographicCamera(-175, 175, 175, -175, 1, 1200);
   const last = new Vector3(Infinity),
     lightMatrix = new Matrix4(),
@@ -364,10 +402,14 @@ async function setup(
       refresh();
     })
     .catch(() => console.warn('Lamp export unavailable'));
+  let inFlight = 0;
   let exposure = 1,
     previousTime = performance.now();
   return {
     ready,
+    // Some WebGPU implementations accept many frames before applying
+    // backpressure. Keep at most two queued behind the one being rendered.
+    busy: () => inFlight >= 3,
     capture: () => readFrame(device, ctx.getCurrentTexture()),
     releaseFrame,
     async finish() {
@@ -376,6 +418,7 @@ async function setup(
     },
     dispose() {
       for (const draw of cache.values()) draw.dispose();
+      model?.dispose();
       detail.dispose();
       images.dispose();
     },
@@ -389,7 +432,7 @@ async function setup(
       images.bytes() +
       detail.textures() +
       (shadow ? 4 * shadow.width * shadow.height : 0) +
-      32 * canvas.width * canvas.height,
+      (color ? 32 : 4) * canvas.width * canvas.height,
     draw(
       scene: Scene,
       camera: PerspectiveCamera,
@@ -402,12 +445,22 @@ async function setup(
     ) {
       const { sun, moon, phase, lamps, homes, theta, eventDate } = skyAt(utc);
       // Level 4 packs both cascades into one atlas and one timed render pass.
-      // Level 5 is the replay-only, single 4096² experiment.
-      const shadowSize = [1, 512, 1024, 2048, 2048, 4096][levels[4]!]!;
+      const shadowSize = [1, 512, 1024, 2048, 2048][levels[4]!]!;
       const cascades = levels[4] === 4 ? 2 : 1;
       const level = active ? levels[2]! : 0;
       const materials = detail.update(level, requestedMaterials.value);
-      const { color, depth, shadow, group } = targets(shadowSize, cascades, materials);
+      // On high-density displays the full-size canvas already contains
+      // multiple physical pixels per CSS pixel. Reserve the extra 4x
+      // multisampled attachments for photos, premium quality and 1x screens.
+      const dense = canvas.clientWidth > 0 && canvas.width >= canvas.clientWidth * 1.5;
+      const sampling =
+        freeze || (levels[0]! > 85 && (!dense || levels[2]! >= 3)) ? 'multi' : 'single';
+      const { color, depth, shadow, group } = targets(
+        shadowSize,
+        cascades,
+        materials,
+        sampling === 'multi' ? 4 : 1,
+      );
       const dir = sun.y > 0 ? sun : moon;
       const shadowOn = active && shadowSize > 1 && dir.y > 0 && (sun.y > 0 || phase > 0.08);
       const view = new Matrix4().copy(camera.matrixWorldInverse).setPosition(0, 0, 0);
@@ -508,6 +561,24 @@ async function setup(
       previousTime = now;
       if (nearby.count) device.queue.writeBuffer(lampBins, 0, lampGrid);
       mapState(data, canvas, exposure, active);
+      data[387] = (now / 1000) % 40;
+      const frame = vehicle.frame;
+      data.fill(0, -8);
+      if (frame) {
+        const { yaw } = frame;
+        const pitch = frame.pitch + frame.suspension[1]!;
+        data.set(
+          [
+            ...frame.position,
+            1,
+            Math.sin(yaw) * Math.cos(pitch),
+            Math.sin(pitch),
+            -Math.cos(yaw) * Math.cos(pitch),
+            frame.animation[2]!,
+          ],
+          data.length - 8,
+        );
+      }
       device.queue.writeBuffer(uniform, 0, data);
       const encoder = device.createCommandEncoder();
       const timing = measure && timer?.(measure, changed);
@@ -527,17 +598,31 @@ async function setup(
           const bounds = c === 0 ? sunFrustum : districtFrustum;
           p.setViewport(c * shadowSize, 0, shadowSize, shadowSize, 0, 1);
           p.setScissorRect(c * shadowSize, 0, shadowSize, shadowSize);
-          for (const m of casters) if (bounds.intersectsObject(m)) emit(p, m, c);
+          for (const m of casters) if (bounds.intersectsObject(m)) emit(p, m, bounds, 'single', c);
         }
         p.end();
       }
+      if (frame && vehicle.visual) {
+        model ??= vehiclePass(device, format, vehicle.visual, data.byteLength);
+        model.capture(encoder, uniform, data, frame, key, (probe, bounds) => {
+          probe.setBindGroup(0, group);
+          for (const m of casters) if (bounds.intersectsObject(m)) emit(probe, m, bounds, 'multi');
+          probe.setPipeline(sky.multi);
+          probe.draw(3);
+          if (nearby.count) {
+            probe.setPipeline(sprites.multi);
+            probe.draw(6, nearby.count);
+          }
+        });
+      }
+      const output = ctx.getCurrentTexture().createView();
       const pass = encoder.beginRenderPass({
         colorAttachments: [
           {
-            view: color.createView(),
-            resolveTarget: ctx.getCurrentTexture().createView(),
+            view: color?.createView() ?? output,
+            ...(color ? { resolveTarget: output } : {}),
             loadOp: 'clear',
-            storeOp: 'discard',
+            storeOp: color ? 'discard' : 'store',
           },
         ],
         depthStencilAttachment: {
@@ -550,19 +635,30 @@ async function setup(
         ...timing?.scene,
       });
       pass.setBindGroup(0, group);
-      for (const m of visible) emit(pass, m);
-      detail.draw(pass, visible, frustum, eye, level, levels[5]!);
+      for (const m of visible) emit(pass, m, frustum, sampling);
+      detail.draw(pass, visible, frustum, eye, level, levels[5]!, trim[sampling], site[sampling]);
       if (active) {
-        pass.setPipeline(sky);
+        pass.setPipeline(sky[sampling]);
         pass.draw(3);
       }
       if (nearby.count) {
-        pass.setPipeline(sprites);
+        pass.setPipeline(sprites[sampling]);
         pass.draw(6, nearby.count);
+      }
+      if (vehicle.frame && vehicle.visual && model) {
+        model.draw(pass, vehicle.frame, data, eye, sun, sampling);
+      } else if (model) {
+        model.dispose();
+        model = undefined;
       }
       pass.end();
       timing?.encode(encoder);
       device.queue.submit([encoder.finish()]);
+      inFlight++;
+      const completed = () => {
+        inFlight--;
+      };
+      void device.queue.onSubmittedWorkDone().then(completed, completed);
       if (timing) {
         const task = timing.collect();
         pending.add(task);

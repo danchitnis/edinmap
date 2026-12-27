@@ -11,6 +11,7 @@ struct Sample {
     previous: f32,
     expected: Option<f32>,
     step: Option<[f32; 3]>,
+    drive: Option<[f32; 2]>,
 }
 
 pub fn compare(city: &City, path: &str) -> Result<()> {
@@ -51,6 +52,33 @@ pub fn compare(city: &City, path: &str) -> Result<()> {
                 );
             }
             failures += 1;
+        }
+        if let Some(end) = s.drive {
+            use edinmap_travel::{car, Input, TravelMode};
+            let delta = Vec2::from_array(end) - p;
+            let yaw = delta.x.atan2(-delta.y);
+            let mut pose = car::landing(p, yaw, |q, last| city.floor(&tiles, q, last))
+                .ok_or_else(|| anyhow::anyhow!("{} cannot place car at {p}", s.label))?;
+            ensure!(pose.position.xz() == p, "{} start displaced", s.label);
+            let mut vehicle = car::Car::default();
+            let input = Input {
+                dt: 1. / 60.,
+                forward: 1.,
+                ..Default::default()
+            };
+            for _ in 0..360 {
+                let frame = vehicle.tick(pose, input, &|q, y| city.floor(&tiles, q, Some(y)));
+                ensure!(!frame.blocked, "{} blocked at {}", s.label, pose.position);
+                pose = frame.body;
+                if pose.position.xz().distance(p) >= delta.length() {
+                    break;
+                }
+            }
+            ensure!(
+                pose.position.xz().distance(end.into()) < 0.5,
+                "{} incomplete drive",
+                s.label
+            );
         }
         if let (Some([dx, dz, pace]), Some(y)) = (s.step, actual) {
             strides += 1;

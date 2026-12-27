@@ -177,7 +177,7 @@ fn bench(out: &mut Vec<u8>, v: &[Vertex]) {
     }
 }
 
-// Fit a hood and raised bezel to each twelve-sector, unlit signal lens.
+// Fit a hood and raised bezel to each twelve-sector signal lens.
 fn visor(out: &mut Vec<u8>, lens: &[Vertex]) {
     let centre = Vec3::from(lens[0].xyz);
     let u = (Vec3::from(lens[1].xyz) - centre).normalize();
@@ -293,7 +293,7 @@ pub(super) fn detail(data: &mut Vec<u8>, sections: Option<usize>, items: &mut Ve
                 );
             }
             i += 72;
-        } else if matches!(color, 0xad3731 | 0xc4862f | 0x25715f)
+        } else if matches!(color & 0xffffff, 0xad3731 | 0xc4862f | 0x25715f)
             && v.len() >= 36
             && v[..36]
                 .as_chunks::<3>()

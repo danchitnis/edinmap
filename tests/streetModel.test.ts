@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import { gzipSync } from 'node:zlib';
 import { createHash } from 'node:crypto';
 import {
+  attachStreets,
   loadSections,
   nearbySections,
   streetBlocked,
@@ -54,6 +55,29 @@ await test('only the supporting level blocks a walker and obstacles do not chang
   const corrupt = sample();
   corrupt.faces[0]![1] = 5;
   assert.throws(() => validateStreets(corrupt));
+});
+await test('fitted council bases replace legacy lamps and bins in geometry, collisions and lighting', () => {
+  const m = sample();
+  m.objects.push(
+    [3, 'street_lamp', 1, 1, 0, true, false, 50],
+    [4, 'waste_basket', 1, 1, 0, true, false, 50],
+  );
+  attachStreets({ streetModel: m }, 0, {
+    fixtures: {
+      0: [
+        [9138, 'street_lamp', 0.21, 1, 0, true, false, 50, 0.52],
+        [8, 'waste_basket', 1.64, 1, 0, true, false, 50, 0],
+      ],
+    },
+  });
+  validateStreets(m);
+  const { lamps, solids } = nativeStreets(m);
+  assert.deepEqual(lamps, [[0.21, 50.06 + 5.63, 1.52]]);
+  assert.equal(solids.length, 3);
+  assert.ok(!streetBlocked(m, 1, 1, 50));
+  assert.ok(streetBlocked(m, 0.21, 1, 50));
+  assert.ok(streetBlocked(m, 1.64, 1, 50));
+  assert.ok(streetMesh(m).positions.every(Number.isFinite));
 });
 await test('lamp exporters use the rendered height and estimated signals remain passable', () => {
   const m = sample();
@@ -284,4 +308,71 @@ await test('a painted lane only excludes benches where there is no raised paveme
   raised.streetPaint = [['carriageway', 'tar', 0, 0, [[0, 0, 20, 0, 20, 20, 0, 20]]]];
   raised.objects = [[4, 'bench', 1, 1, 0, true, false, 50]];
   assert.ok(nativeStreets(raised).solids.length > 0);
+});
+
+await test('lamps leave the footpath centre and the exported light sits on the diffuser', () => {
+  const m: StreetModel = {
+    version: 1,
+    vertices: [],
+    faces: [],
+    objects: [[1, 'street_lamp', 0, 0, 0, true, false, 50]],
+    streetPaint: [['walk', 'slab', 20, 0, [[0, -40, 0, 40]]]],
+  };
+  streetMesh(m); // Drawing first must not cache the original collision centre.
+  const { lamps, solids } = nativeStreets(m);
+  assert.ok(Math.abs(solids[0]![0]) > 0.75);
+  assert.equal(streetBlocked(m, 0, 0, 50), false);
+  const { positions, attributes } = streetMesh(m);
+  const sum = [0, 0, 0];
+  let count = 0;
+  for (let i = 0; i < positions.length / 3; i++)
+    if (attributes[i * 5 + 2] === -21) {
+      for (let k = 0; k < 3; k++) sum[k] = sum[k]! + positions[i * 3 + k]!;
+      count++;
+    }
+  assert.equal(count, 6);
+  for (let k = 0; k < 3; k++) assert.ok(Math.abs(sum[k]! / count - lamps[0]![k]!) < 1e-4);
+  assert.equal(m.objects[0]![2], 0);
+});
+
+await test('columns stop short of the kerb and both signal heads face approaching UK traffic', () => {
+  for (const dir of [-1, 1]) {
+    const m: StreetModel = {
+      version: 1,
+      vertices: [
+        [-3, 0, 0],
+        [3, 0, 0],
+        [-3, 0, 2],
+        [3, 0, 2],
+        [-3, 0, -3],
+        [3, 0, -3],
+      ],
+      faces: [
+        [2, 0, 1, 2],
+        [2, 2, 1, 3],
+        [1, 0, 1, 4],
+        [1, 4, 1, 5],
+      ],
+      objects: [
+        [1, 'street_lamp', 0, 1.5, 0, true, false, 0],
+        [2, 'traffic_signal', 0, 1, 0, false, false, 0],
+        [3, 'traffic_signal', 0, -5, 0, false, false, 0],
+      ],
+      streetPaint: [['road', 'tar', 40, 2, [[-80 * dir, -20, 80 * dir, -20]]]],
+    };
+    const { lamps, solids } = nativeStreets(m);
+    assert.ok(solids[0]![1] > 0.24 && solids[0]![1] < 0.4);
+    assert.ok(lamps[0]![2] < 0);
+    const { attributes, positions } = streetMesh(m);
+    for (const kind of [-22, -23, -24]) {
+      let count = 0;
+      for (let i = 0; i < positions.length / 3; i++)
+        if (attributes[i * 5 + 2] === kind) {
+          const faceX = -Math.sin(attributes[i * 5 + 3]!);
+          assert.ok(positions[3 * i + 2]! > 0 ? faceX > 0.95 : faceX < -0.95);
+          count++;
+        }
+      assert.equal(count, 72);
+    }
+  }
 });

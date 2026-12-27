@@ -62,7 +62,11 @@ export function webBlender(manifest: Record<string, string>) {
     add('fine', Buffer.concat(large));
   }
   if (
-    geometryDigest(manifest) !== 'e1abe7c69a0e83ac308063a542788b24740d96a00fb5582222203aabe0e8e90c'
+    // Both reviewed editions use identical footprints, terrain and street paint.
+    ![
+      'e1abe7c69a0e83ac308063a542788b24740d96a00fb5582222203aabe0e8e90c',
+      'a71de7b3023e74e22464f445928580de60770728bbe9a4e4a800d49f3d710369',
+    ].includes(geometryDigest(manifest))
   )
     return { files, inventory };
   const shells = reviewed(blenderRoot + '/facades.bin', hashes['facades.bin']);

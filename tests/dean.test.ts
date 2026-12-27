@@ -2,7 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
-import { decode, type Street } from '../cities/edinburgh/data.ts';
+import type { StreetGroup } from '#city/streetModel.ts';
+import { decode } from '../cities/edinburgh/data.ts';
 import { floorAt, obstacles } from '../cities/edinburgh/collision.ts';
 import { fittedHeight } from '../cities/edinburgh/grades.ts';
 import { crossings, regent } from '../cities/edinburgh/oldTown.ts';
@@ -32,8 +33,28 @@ async function cell(id: number) {
 
 await test('Street plans group surface rings and cycle paths by area across the city', () => {
   const kinds = new Set<string>();
+  const layers = compressed<{ layers: { name: string; source: string; file: string }[] }>('layers');
+  const layer = layers.layers.find(
+    (l) => l.name === 'Lighting columns' && l.source === 'City of Edinburgh Council',
+  )!;
+  const council = new Map(
+    compressed<[number, number, string, string, unknown, string][]>(layer.file.slice(0, -4)).map(
+      ([x, z, , , , id]) => [Number(id), [x, z] as const],
+    ),
+  );
+  const seen = new Set<number>();
   for (let i = 0; i < 60; i++) {
-    const block = compressed<Record<number, Street[]>>('streets-' + i);
+    const { fixtures, ...block } = compressed<StreetGroup>('streets-' + i);
+    assert.ok(fixtures);
+    for (const rows of Object.values(fixtures)) {
+      for (const [id, kind, x, z] of rows) {
+        if (kind !== 'street_lamp') continue;
+        const original = council.get(id);
+        assert.ok(original && !seen.has(id));
+        assert.ok(Math.hypot(x - original[0], z - original[1]) <= 2.501);
+        seen.add(id);
+      }
+    }
     for (const [key, rows] of Object.entries(block)) {
       const id = Number(key);
       assert.equal(Math.floor(id / 160) * 10 + Math.floor((id % 40) / 4), i);
@@ -55,6 +76,7 @@ await test('Street plans group surface rings and cycle paths by area across the 
       }
     }
   }
+  assert.ok(seen.size > 0.98 * council.size);
   assert.deepEqual(
     kinds,
     new Set(['carriageway', 'pavement', 'verge', 'bay', 'cycle_lane', 'cycle_track']),

@@ -38,7 +38,8 @@ export function streetFurniture(
       return segments;
     }),
   );
-  let lamps = 0,
+  let candidates = 0,
+    lamps = 0,
     bollards = 0;
   if (mileCells.includes(id))
     for (const [a, b, c, d, width] of paths) {
@@ -92,7 +93,9 @@ export function streetFurniture(
           )
         )
           continue;
-        const lamp = (lamps + bollards) % 3 !== 2;
+        const lamp = candidates++ % 3 !== 2;
+        // The fitted edition already includes every council column on the Mile.
+        if (lamp && tile.streetModel?.columns) continue;
         obstacles.push([px, pz, 4.6]);
         batch.tower(x, y - 0.22, z, 0.16, 0.11, 0.9, 0x303934, 8);
         batch.tower(x, y + 0.63, z, 0.13, 0.13, 0.07, 0xa38b54, 8);

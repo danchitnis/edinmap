@@ -1,6 +1,7 @@
 // Only the bundle action installs a stage into the local desktop launcher.
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, mkdirSync, writeFileSync } from 'node:fs';
+import { gunzipSync } from 'node:zlib';
 import { join } from 'node:path';
 import { cityPython, desktopPack, installedStage, webStage } from './paths.ts';
 import { createHash } from 'node:crypto';
@@ -79,17 +80,37 @@ switch (mode) {
     pipeline('street_stream', raw, web);
     pipeline('street_detail', web);
     pipeline('align_stops', web);
+    pipeline('align_fixtures', web);
+    run(process.execPath, 'tools/fixture-edges.ts', web);
     break;
   }
   case 'pack':
     if (existsSync(pack)) throw Error('Use a fresh desktop destination.');
     run(process.execPath, 'tools/pack.ts', pack, '--relief=data/edinburgh/prepared/relief');
+    // The base survey's lamp export predates the street sections.
+    run('tools/cargo.sh', 'build', '--release', '--offline', '--locked');
+    viewer('--export-lights', join(web, 'public', 'lamps.bin'));
+    writeFileSync(
+      join(web, 'lamps.sha256'),
+      createHash('sha256')
+        .update(readFileSync(join(web, 'public', 'lamps.bin')))
+        .digest('hex'),
+    );
     break;
   case 'check':
     matching();
     run('tools/cargo.sh', 'build', '--release', '--offline', '--locked');
     run(process.execPath, 'tools/verify.ts', pack);
     viewer('--verify');
+    mkdirSync(work, { recursive: true });
+    const heads = join(work, 'heads.gz');
+    viewer('--export-lights', heads);
+    if (
+      !gunzipSync(readFileSync(heads)).equals(
+        gunzipSync(readFileSync(join(web, 'public', 'lamps.bin'))),
+      )
+    )
+      throw Error('Web lamp positions or masks differ from this street pack. Re-export lamps.bin.');
     run(process.execPath, 'tools/street-audit.ts');
     routes();
     run(process.execPath, 'tools/check-heights.ts', pack);

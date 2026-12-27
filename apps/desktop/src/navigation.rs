@@ -9,6 +9,8 @@ use std::time::Instant;
 
 pub enum Landing {
     Standard(bool),
+    Car { yaw: f32 },
+    Demo(String),
     Link(crate::share::View),
 }
 pub struct Navigation {
@@ -34,6 +36,7 @@ pub struct Navigation {
     pub ctrl: bool,
     pub press: Option<(Vec2, bool)>,
     moved: bool,
+    panned: bool,
     click: Option<(Instant, Vec2)>,
 }
 impl Navigation {
@@ -61,6 +64,7 @@ impl Navigation {
             ctrl: false,
             press: None,
             moved: false,
+            panned: false,
             click: None,
         }
     }
@@ -121,6 +125,7 @@ impl Game {
     // A pan translates a horizontal plane. Changing its height as tiles
     // stream in would move the camera even after the user stopped dragging.
     fn pan_to(&mut self, p: Vec2) {
+        self.nav.panned = true;
         self.nav.landing = None;
         self.notice.clear();
         let (min, max) = self.city.bounds();
@@ -132,6 +137,7 @@ impl Game {
         // Explicit jumps (search, clicks and returning from travel) acquire
         // their own reference height once, independent of later tile loads.
         self.pan_to(p);
+        self.nav.panned = false;
         self.nav.orbit.focus.y = self.ground(self.target());
     }
     pub fn home(&mut self) {
@@ -259,7 +265,64 @@ impl Game {
             }
         }
     }
+    pub fn demo(&mut self, id: &str) {
+        self.leave_car();
+        self.keys.clear();
+        self.nav.dismiss();
+        self.nav.active = true;
+        let pose = edinmap_travel::demo(id).unwrap();
+        self.select(pose.position.xz());
+        self.nav.landing = Some(Landing::Demo(id.to_owned()));
+        self.try_landing();
+    }
+    pub fn drive(&mut self) {
+        if !self.nav.active {
+            self.nav.orbit.yaw = self.camera.bearing();
+            self.back_to_map();
+        } else if self.nav.panned {
+            // Resolve the visible centre after a level pan across a hill.
+            if let Some(p) = self.pick_at(self.size() * 0.5) {
+                self.select(p);
+            }
+        }
+        self.keys.clear();
+        self.drag = false;
+        self.nav.dismiss();
+        self.nav.landing = Some(Landing::Car {
+            yaw: self.nav.orbit.yaw,
+        });
+        self.try_landing();
+    }
+    fn land_car(&mut self, focus: Vec2, yaw: f32) {
+        let Some(pose) = edinmap_travel::car::landing(focus, yaw, |p, last| {
+            self.city.floor(&self.tiles, p, last)
+        }) else {
+            self.notice = "No room for the car here. Select a nearby street.".into();
+            return;
+        };
+        self.camera = Camera {
+            pos: pose.position,
+            fly: false,
+            yaw: pose.yaw,
+            pitch: pose.pitch,
+            look_offset: 0.,
+        };
+        self.car = Some(Default::default());
+        self.nav.travel_fov = 1.06;
+        self.nav.shared_eye = None;
+        self.nav.active = false;
+        self.notice.clear();
+        #[cfg(target_os = "macos")]
+        match crate::engine::Engine::start() {
+            Ok(engine) => self.engine = Some(engine),
+            Err(e) => self.notice = format!("Audio unavailable: {e}"),
+        }
+    }
     pub fn back_to_map(&mut self) {
+        if self.car.is_some() {
+            self.nav.orbit.yaw = self.camera.yaw;
+        }
+        self.leave_car();
         self.keys.clear();
         self.drag = false;
         self.nav.dismiss();
@@ -269,6 +332,9 @@ impl Game {
         self.select(self.camera.pos.xz());
     }
     pub fn travel(&mut self, fly: bool) {
+        if self.car.is_some() {
+            self.back_to_map();
+        }
         self.keys.clear();
         self.drag = false;
         self.nav.dismiss();
@@ -304,6 +370,32 @@ impl Game {
             return;
         }
         let fly = match self.nav.landing.take() {
+            Some(Landing::Car { yaw }) => return self.land_car(p, yaw),
+            Some(Landing::Demo(id)) => {
+                let pose = edinmap_travel::demo(&id).unwrap();
+                if id == "car" {
+                    return self.land_car(p, pose.yaw);
+                }
+                let mut pos = pose.position;
+                if id != "drone" {
+                    let Some(h) = self.city.floor(&self.tiles, p, Some(pos.y)) else {
+                        self.notice = "Demo surface unavailable".into();
+                        return;
+                    };
+                    pos.y = h;
+                }
+                self.camera = Camera {
+                    pos,
+                    fly: id == "drone",
+                    yaw: pose.yaw,
+                    pitch: pose.pitch,
+                    look_offset: 0.,
+                };
+                self.nav.travel_fov = 1.06;
+                self.nav.shared_eye = None;
+                self.nav.active = false;
+                return;
+            }
             Some(Landing::Link(v)) => return self.land_shared(v),
             Some(Landing::Standard(fly)) => fly,
             None => return,

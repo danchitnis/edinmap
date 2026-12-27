@@ -37,13 +37,19 @@ pub fn run(city: &City, mode: &str, mut args: impl Iterator<Item = String>) -> R
     if unshadowed {
         settings.levels[2] = 0;
     }
-    let utc = daylight::Clock::default().utc;
+    let utc = if label.as_deref() == Some("Alnwickhill path") {
+        1797883200.
+    } else {
+        daylight::Clock::default().utc
+    };
     println!(
         "Clock {utc} UTC seconds · {profile_name} · {:?}",
         settings.levels
     );
     let (size, radius, detail) = if low {
         ([1534, 988], 500., 80. * 0.65)
+    } else if profile && std::env::var_os("EDINMAP_PROFILE_4K").is_some() {
+        ([3840, 2400], settings.range, settings.detail)
     } else {
         ([1280, 800], settings.range, settings.detail)
     };
@@ -73,6 +79,15 @@ pub fn run(city: &City, mode: &str, mut args: impl Iterator<Item = String>) -> R
     // Fixed review poses. Do not add these to saved views or the batch of
     // survey cameras. Heights come from the existing half-metre terrain.
     let review = match label.as_deref() {
+        Some("Alnwickhill path") => Some(([4371.8, 134.7, 3740.05], -1.75, -0.18)),
+        Some("Car North Bridge") => Some(([3370.9275, 67.89, -1429.5247], -0.253822, 0.)),
+        Some("Car Liberton") => Some(([4866.5, 106., 3017.], 2.82, 0.)),
+        Some("Car downhill") => Some(([3280.596, 35.178, -2125.237], -0.575, 0.)),
+        Some("Car chase" | "Car driver") => {
+            let start = edinmap_travel::demo("car").unwrap();
+            Some((start.position.to_array(), start.yaw, start.pitch))
+        }
+        Some("Castle map") => Some(([2650., 134., -1005.], 0.1, 0.)),
         Some("Elder map") => Some(([3255., 0., -1825.], 0., 0.)),
         Some("Gordon map") => Some(([4685., 0., 1538.], 0., 0.)),
         Some("Liberton map") => Some(([4635.5, 0., 2344.5], 0., 0.)),
@@ -172,13 +187,19 @@ pub fn run(city: &City, mode: &str, mut args: impl Iterator<Item = String>) -> R
         if review.is_some() && view.label.ends_with(" map") {
             let orbit = atlas::Orbit {
                 focus: cam.pos,
-                distance: 170.,
-                tilt: if view.label == "Pylon map" {
+                distance: if view.label == "Castle map" {
+                    360.
+                } else {
+                    170.
+                },
+                tilt: if view.label == "Castle map" {
+                    1.02
+                } else if view.label == "Pylon map" {
                     0.88
                 } else {
                     0.36
                 },
-                yaw: 0.,
+                yaw: view.yaw,
                 flat: false,
             };
             renderer.map = [1., 1., cam.pos.y, 1.];
@@ -276,6 +297,67 @@ pub fn run(city: &City, mode: &str, mut args: impl Iterator<Item = String>) -> R
                 }
             }
             return Ok(());
+        }
+        if matches!(
+            view.label.as_str(),
+            "Car chase" | "Car driver" | "Car downhill" | "Car Liberton" | "Car North Bridge"
+        ) {
+            let mut car = edinmap_travel::car::Car::default();
+            let cabin = matches!(view.label.as_str(), "Car driver" | "Car Liberton");
+            if cabin {
+                car.change_view();
+            }
+            let start = edinmap_travel::car::landing(cam.pos.xz(), cam.yaw, |p, last| {
+                city.floor(&loaded, p, last)
+            })
+            .context("Car start is obstructed")?;
+            anyhow::ensure!(
+                start.position.xz() == cam.pos.xz() && start.yaw == cam.yaw,
+                "Car moved off the selected map pose"
+            );
+            let floor = |p, y| city.floor(&loaded, p, Some(y));
+            let f = car.tick(
+                start,
+                Input {
+                    dt: 0.016,
+                    ..Default::default()
+                },
+                &floor,
+            );
+            anyhow::ensure!(!f.blocked, "Car does not fit at the start");
+            cam.pos = f.eye.position;
+            cam.pitch = f.eye.pitch;
+            cam.yaw = f.eye.yaw;
+            cam.fly = true;
+            renderer.vehicle_frame = Some(f);
+            renderer.travel_fov = f.fov_degrees.to_radians();
+            let mut pose = f.body;
+            for _ in 0..120 {
+                let next = car.tick(
+                    pose,
+                    Input {
+                        dt: 1. / 60.,
+                        forward: 1.,
+                        ..Default::default()
+                    },
+                    &floor,
+                );
+                anyhow::ensure!(!next.blocked, "Demo drive blocked at {:?}", pose.position);
+                pose = next.body;
+            }
+            let travelled = pose.position.xz() - start.position.xz();
+            anyhow::ensure!(
+                travelled
+                    .normalize()
+                    .dot(edinmap_travel::direction(start.yaw))
+                    > 0.999,
+                "Car left its initial bearing"
+            );
+            println!(
+                "Start grade {:.2}%, after 2 seconds {:?}",
+                f.grade * 100.,
+                pose.position
+            );
         }
         let mut samples = Vec::new();
         let mut distant = 0;

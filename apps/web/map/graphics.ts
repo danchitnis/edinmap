@@ -6,6 +6,7 @@ export const detailRadius = { value: 310 };
 export const requestedMaterials = { value: 2 };
 export const profiles = {
   Performance: [70, 190, 1, 1, 1, 1, 1, 1, 0],
+  Balanced: [82, 235, 2, 1, 1, 2, 1, 2, 1],
   Ultra: [100, 310, 2, 2, 2, 2, 2, 2, 2],
   Cinematic: [100, 500, 3, 3, 3, 3, 3, 3, 3],
   High: [100, 750, 3, 3, 4, 3, 3, 3, 3],
@@ -102,10 +103,12 @@ export function graphics(refresh: () => void) {
   // Keep the user's slow-frame preference when a preset temporarily locks quality.
   let preferredPolicy = policy.value;
   const fixedPreset = () => profile.value === 'Cinematic' || profile.value === 'High';
-  let chosen = profiles.Ultra.slice(),
+  const initial =
+    navigator.maxTouchPoints > 0 && matchMedia('(pointer: coarse)').matches ? 'Balanced' : 'Ultra';
+  let chosen = profiles[initial].slice(),
     active = chosen.slice(),
     selected: Stage | undefined;
-  profile.value = 'Ultra';
+  profile.value = initial;
   try {
     const saved = JSON.parse(localStorage.getItem(key) ?? 'null') as {
       profile: string;

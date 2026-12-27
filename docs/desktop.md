@@ -57,11 +57,12 @@ Both apps open paused at Edinburgh solar noon on 21 June 2026 (13:15 BST). Selec
 | Profile | Full detail radius | Walk / drone façades | Maximum scale | Lighting |
 | --- | ---: | ---: | ---: | --- |
 | Performance | 650 m | 160 m | 70% | Sky reflections and cached district and city shadows |
+| Balanced | 925 m | 310 m | 82% | Blender landmarks and foliage with lighter reflections and shadows |
 | Ultra | 1,250 m | 500 m | 100% | Level 2 reflections and indirect light |
 | Cinematic | 1,900 m | 900 m | 100% | Fixed high sampling |
 | Custom | Adjustable | Adjustable | Adjustable | Individual sliders from 0 to 3 |
 
-Ultra and Performance use the chosen adaptive policy while moving. **Automatic** adjusts effects and resolution together. **Resolution first** preserves effects until scale reaches its minimum. **Effects first** reduces effect quality first. Cinematic selects **Fixed quality**, which disables adaptation. Moving a slider preserves the policy, including when the profile becomes Custom. Restoring all preset values restores its name. With reflections enabled, adaptive rendering keeps the sky on glass and fades screen-space reflections and distant façade detail as load changes.
+Ultra, Balanced and Performance use the chosen adaptive policy while moving. **Automatic** adjusts effects and resolution together. **Resolution first** preserves effects until scale reaches its minimum. **Effects first** reduces effect quality first. Cinematic selects **Fixed quality**, which disables adaptation. Moving a slider preserves the policy, including when the profile becomes Custom. Restoring all preset values restores its name. With reflections enabled, adaptive rendering keeps the sky on glass and fades screen-space reflections and distant façade detail as load changes.
 
 For repeatable comparisons, pause the Edinburgh clock and keep the camera still. At rest the renderer restores the selected scale and effect levels after 350 ms. An arrow shows a temporary override, and an ellipsis beside **Detail m** indicates tile loading. That slider changes the radius of full-detail tiles. It can leave a nearby street unchanged when new tiles are behind buildings. Above a map distance of 6.5 km the full-detail radius is 400 m. **Façades m** controls the distance for individual façades during walking and flight. **Stars**, **Lamps** and **Glow** take effect after dark.
 
@@ -69,7 +70,7 @@ Run `build/desktop/target/release/edinmap build/desktop/edinburgh --check-graphi
 
 Settings live under `~/Library/Application Support/Edinmap/`. View distance covers 2–30 km, with at most 48 full detail cells. Quality does not change collisions, paths or elevation.
 
-On macOS, `tools/local-app.sh` bundles a matching `build/desktop/edinburgh.lit.gz`. On a cache miss, a ray-tracing capable Metal device can generate it from the existing HZN1 terrain and buildings and KIT1 lamp locations. A matching cache from another Mac works as well. The viewer checks the city revision and horizon digest. Without a matching field it reports “Local lights only” and uses lamps from loaded tiles.
+On macOS, `tools/local-app.sh` caches lighting by the SHA-256 of `city.json`, including every native tile hash. On a cache miss, a ray-tracing capable Metal device can generate it from the existing HZN1 terrain and buildings and the exported street and KIT1 lamp locations. A matching cache from another Mac works as well. The viewer checks the city revision and horizon digest. Without a matching field it reports “Local lights only” and uses lamps from loaded tiles.
 
 The field stores sky occlusion, a directional estimate for diffuse bounce and unobstructed lamp contributions on a 3.125 m grid. The viewer loads it and the surveyed lamp heads before the first draw. Static rays exclude individual trees and street furniture. Four cached shadow maps follow the sun or moon, with detailed foliage in the inner views. **Haze** adjusts atmospheric scattering and **Glow** controls the spread of bright lights. Both range from 0 to 3. Distant windows use average occupancy as individual panes become smaller than a pixel.
 
@@ -77,18 +78,18 @@ The field stores sky occlusion, a directional estimate for diffuse bounce and un
 
 For a native lighting check, run `build/desktop/target/release/edinmap build/desktop/edinburgh --lighting-views build/checks/skyline/sample 12`. Set `EDINMAP_HORIZON_ONLY=1` with a separate output directory to repeat a night view after a time change without any detailed tiles. Set `EDINMAP_NO_SHADOWS=1` for matching December noon controls.
 
-The web graphics button is the monitor icon in the top-right toolbar. The browser uses smaller local light and detail budgets. Regenerate the web lamp asset from a verified KIT1 pack after a pack change. Keep generated binaries out of Git. The expected compressed digest lives in `cities/edinburgh/pipeline/lamps.json`. Check the fixture count and update it when adopting a changed district pack.
+The web graphics button is the monitor icon in the top-right toolbar. The browser uses smaller local light and detail budgets. Street staging exports lamp heads automatically. For release builds, regenerate the web lamp asset from the verified native pack after changing lamp geometry. Keep generated binaries out of Git. The expected compressed digest lives in `cities/edinburgh/pipeline/lamps.json`. Check the fixture count and update it when adopting a changed district pack.
 
 ```sh
 tools/cargo.sh build --locked --release
 build/desktop/target/release/edinmap build/desktop/edinburgh --export-lights public/lamps.bin
 ```
 
-For repeatable native captures set `EDINMAP_TIME` to Unix UTC seconds, for example `1782043200` for 21 June 2026 at 13:00 BST, and `EDINMAP_PROFILE` to performance, ultra or cinematic. Use `EDINMAP_FULLSCREEN=1` or `EDINMAP_NO_STATS=1` for the window benchmark. The inspection-only views `Ross Fountain` and `Wooded path` work with `--snapshot` without changing the 42 saved cameras. The standalone `swift tools/metal-light-check.swift build/desktop/edinburgh Holyrood build/checks/rays.ppm` experiment traces the loaded building triangles in nine cells. It excludes terrain, instanced models and the full material pass.
+For repeatable native captures set `EDINMAP_TIME` to Unix UTC seconds, for example `1782043200` for 21 June 2026 at 13:00 BST, and `EDINMAP_PROFILE` to performance, balanced, ultra or cinematic. Use `EDINMAP_FULLSCREEN=1` or `EDINMAP_NO_STATS=1` for the window benchmark. The inspection-only views `Ross Fountain` and `Wooded path` work with `--snapshot` without changing the 42 saved cameras. The standalone `swift tools/metal-light-check.swift build/desktop/edinburgh Holyrood build/checks/rays.ppm` experiment traces the loaded building triangles in nine cells. It excludes terrain, instanced models and the full material pass.
 
 ### Blender detail
 
-Ultra and Cinematic use the [shared Blender materials and landmarks](blender-materials.md). The installer embeds both files before signing. Performance keeps procedural surfaces. To review the near detail, use `--snapshot` with `Meadow Walk`, `EFI`, `McEwan Hall`, `Old College` or `Surgeons Hall`. The Royal Mile passage linings follow the existing collision openings.
+Balanced, Ultra and Cinematic use the [shared Blender materials and landmarks](blender-materials.md). The installer embeds both files before signing. Performance keeps procedural surfaces. To review the near detail, use `--snapshot` with `Meadow Walk`, `EFI`, `McEwan Hall`, `Old College` or `Surgeons Hall`. The Royal Mile passage linings follow the existing collision openings.
 
 ### Check visibility and performance offline
 
@@ -109,7 +110,7 @@ npm run ci:offline -- browser tests/mile.spec.ts --headed
 
 The map check opens a native window, exercises pan, Home, terrain layers, measurement, search display and travel transitions, and captures twenty-one PPM files with the controls in a new directory. A saved walking view such as Holyrood adds three more captures showing the map, walking view and settings. It checks that looking around during flight preserves the travel heading, opens the walking camera, clicks the 2× lens and shutter, writes a clean PNG inside the check directory, and retakes and exits. It verifies that mouse and keyboard pans keep the camera level across tile loads. Compare `district.ppm`, `block.ppm` and `close.ppm` at 680, 280 and 100 m with a 230 m travel cutoff. Windows should be visible in all three views. Keep the window untouched during the check. Verify physical trackpad feel separately.
 
-Each snapshot runs the scene through the same egui texture presentation as the window, without the controls. At native scale, the check fails if any output channel differs from the scene by more than two 8-bit levels. The batch writes numbered PPM files in manifest view order to a fresh directory. The profiler changes yaw over 20 warmup and 120 timed frames per view and waits for GPU completion. By default all profiles use 1280 × 800 for this comparison. The legacy low-resolution simulation uses 1534 × 988, corresponding to 65% of a 2360 × 1520 window. Loaded-frame timings exclude tile loading, window presentation and the interactive UI. Use the separate window benchmark for interactive checks.
+Each snapshot runs the scene through the same egui texture presentation as the window, without the controls. At native scale, the check fails if any output channel differs from the scene by more than two 8-bit levels. The batch writes numbered PPM files in manifest view order to a fresh directory. For the Castle map use `--profile "Castle map" 2`. Set `EDINMAP_PROFILE_4K=1` for 3840 × 2400. See [frame costs](frame-times.md). The profiler changes yaw over 20 warmup and 120 timed frames per view and waits for GPU completion. By default all profiles use 1280 × 800 for this comparison. The legacy low-resolution simulation uses 1534 × 988, corresponding to 65% of a 2360 × 1520 window. Loaded-frame timings exclude tile loading, window presentation and the interactive UI. Use the separate window benchmark for interactive checks.
 
 ## Build city data
 

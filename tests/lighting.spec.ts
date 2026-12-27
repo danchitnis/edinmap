@@ -1,9 +1,13 @@
 import { test, expect, newPage } from './offline/browser.ts';
 import { decodeView, encodeView } from '../shared/view-link.ts';
-import { city } from '#city/index.ts';
+import { city, streetGroupCount } from '#city/index.ts';
 import fixtures from './view-links.json' with { type: 'json' };
 import { createCanvas, loadImage } from '@napi-rs/canvas';
 import { gunzipSync } from 'node:zlib';
+import { readFileSync } from 'node:fs';
+import type { StreetGroup } from '#city/streetModel.ts';
+import { cityWeb } from '../tools/paths.ts';
+import { join } from 'node:path';
 
 // Sample the city itself, away from the timestamp and controls.
 async function brightness(image: Buffer) {
@@ -27,7 +31,16 @@ test('Edinburgh clock, lighting, saved sliders and live frame costs', async ({ p
   await page.goto('/');
   const lamps = await asset;
   expect(lamps.ok()).toBe(true);
-  expect(gunzipSync(await lamps.body()).length).toBe(54504 * 24);
+  // One 24-byte light per council column, with no secondary district lights.
+  const columns = new Set<number>();
+  for (let i = 0; i < streetGroupCount; i++) {
+    const data = gunzipSync(readFileSync(join(cityWeb, 'streets-' + i + '.dat')));
+    const group = JSON.parse(data.toString()) as StreetGroup;
+    for (const rows of Object.values(group.fixtures!))
+      for (const [id, kind] of rows) if (kind === 'street_lamp') columns.add(id);
+  }
+  expect(columns.size).toBeGreaterThan(57000);
+  expect(gunzipSync(await lamps.body()).length).toBe(columns.size * 24);
   await expect(page.locator('#status')).toBeHidden();
   const toggle = page.getByRole('button', { name: 'Time settings' });
   const clock = page.locator('#clock-panel');
@@ -115,6 +128,7 @@ test('No timer queries and touch-sized clock controls', async ({ browser }, info
   });
   await page.goto('/');
   await expect(page.locator('#status')).toBeHidden();
+  await expect(page.getByLabel('Profile', { exact: true })).toHaveValue('Balanced');
   const toggle = page.locator('#clock-toggle');
   await toggle.tap();
   const slider = page.getByLabel('Time of day');

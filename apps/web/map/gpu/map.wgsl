@@ -7,7 +7,7 @@ struct Opening { centerAxis:vec4f, extentCell:vec4f }
 // shadow level, local event date. night: homes, sidereal angle, lamp count,
 // distance cutoff. Each lamp uses two vectors (position/weight and mask).
 // layer: slope, satellite, aerial blend, exposure.
-// viewport: drawing-buffer dimensions and city cell span.
+// viewport: drawing-buffer dimensions city cell span and signal clock.
 struct Scene {
  projection:mat4x4f, ray:mat4x4f, shadow:mat4x4f,
  eye:vec4f, solar:vec4f, lunar:vec4f, sun:vec4f, map:vec4f,
@@ -15,7 +15,7 @@ struct Scene {
  lamps:array<vec4f,64>,
  bounds:vec4f, land:vec4f, cutout:vec4f, streets:vec4f,
  mosaic:vec4f, satellite:vec4f, transform:array<vec4f,3>,
- layer:vec4f, viewport:vec4f, padding:vec4f, openings:array<Opening,OPENINGS>
+ layer:vec4f, viewport:vec4f, padding:vec4f, openings:array<Opening,OPENINGS>, vehicle:vec4f, travel:vec4f
 }
 @group(0) @binding(0) var<uniform> scene:Scene;
 @group(0) @binding(1) var depth:texture_depth_2d;
@@ -66,7 +66,10 @@ fn output(p:vec3f,c:vec3f,uv:vec2f,kind:i32)->Output {
 @vertex fn local(@location(0) p:vec3f,@location(1) info:vec3f,@location(2) uv:vec2f)->Output {
  let anchor=select(info.x,p.y,p.y<info.x-19.9);
  let point=p+vec3f(0,(anchor-scene.map.y)*(scene.map.x-1.),0);
- return output(point,unpack4x8unorm(u32(info.y)).bgr,uv,i32(ceil(info.z)));
+ let kind=i32(ceil(info.z));
+ var v=output(signalPoint(point,kind,uv,scene.viewport.w),unpack4x8unorm(u32(info.y)).bgr,uv,kind);
+ if kind<= -22 && kind>= -24 {v.uv.y=min(uv.y,1.);}
+ return v;
 }
 @vertex fn skyline(@location(0) p:vec4i,@builtin(instance_index) cell:u32)->Output {
  return packedCity(p,cell);
@@ -171,6 +174,7 @@ fn paving(world:vec3f,base:vec3f,footprint:vec2f)->vec3f {
  let pixel=fwidth(v.uv);
  let grain=fwidth(v.world.xz);
  let span=fwidth(v.world);
+ if v.kind<= -21 && v.kind>= -24 {return vec4f(fixtureColour(v,scene.viewport.w),1.);}
  let heightPixel=span.y;
  let d=length(v.relative);
  let amount=strength(d);
@@ -193,7 +197,7 @@ fn paving(world:vec3f,base:vec3f,footprint:vec2f)->vec3f {
  if leaf && (canopy(v.world) || foliage>=1. || leafNoise(v.world*5.)<foliage){discard;}
  if v.kind>0 {
   let fade=smoothstep(.25,.9,max(pixel.x,pixel.y));
-  c=mix(dressedWall(v,n,view,pixel,amount,fade),c,fade);
+  if fade<1. || scene.solar.w>0. {c=mix(dressedWall(v,n,view,pixel,amount,fade),c,fade);}
  }
  if v.kind == -3 {c=paving(v.world,c,grain);}
  if v.kind == -11 {window(noise(floor(v.world.xz)));}
@@ -289,14 +293,15 @@ fn lightSurface(v:Output,normal:vec3f,view:vec3f,base:vec3f,leaf:bool)->vec4f {
     let dir=delta/max(.01,r);
     let sector=i32(floor(atan2(-delta.z,-delta.x)*2.546479));
     let visible=lampVisibility(scene.lamps[i*2+1],sector,length(delta.xz));
-    let power=visible*lamp.w*scene.solar.w*(1.-smoothstep(8.,15.,r))*46./(2.+r*r);
-    lit+=vec3f(1.,.64,.33)*power*brdf(n,view,dir,albedo,rough,metal,f32(leaf));
+    let power=visible*lamp.w*scene.solar.w*streetPool(r,dir.y);
+    lit+=power*brdf(n,view,dir,albedo,rough,metal,f32(leaf));
    }
   }
  }
  let fog=mix(vec3f(.073,.105,.18),vec3f(.75,.81,.84),day());
  if scene.map.w==0. {return vec4f(c*lighting(n),1.);}
  if scene.solar.w>0. && v.kind != -20 {lit+=albedo*wash(v.world,n);}
+ lit+=albedo*vehicleLight(v.world,n);
  let color=display((lit+room*vec3f(1.16,.58,.19))*scene.layer.w);
  if scene.map.z==0. {return vec4f(color,1.);}
  return vec4f(mix(color,fog,smoothstep(.15,1.,d/scene.eye.w)),1.);
@@ -349,11 +354,13 @@ fn wash(p:vec3f,n:vec3f)->vec3f {
 struct Sprite { @builtin(position) pos:vec4f, @location(0) uv:vec2f }
 @vertex fn bulb(@builtin(vertex_index) i:u32,@builtin(instance_index) j:u32)->Sprite{
  let q=array<vec2f,6>(vec2f(-1,-1),vec2f(1,-1),vec2f(1,1),vec2f(-1,-1),vec2f(1,1),vec2f(-1,1))[i];
- let p=scene.projection*vec4f(scene.lamps[j*2u].xyz-scene.eye.xyz,1.);
- let diameter=clamp(880.*length(scene.projection[1].xy)/max(.1,p.w),3.,120.);
+ let delta=scene.lamps[j*2u].xyz-scene.eye.xyz;
+ let p=scene.projection*vec4f(delta-normalize(delta)*.22,1.);
+ let focus=length(vec3f(scene.projection[0].y,scene.projection[1].y,scene.projection[2].y));
+ let diameter=clamp(.86*scene.viewport.y*focus/max(.1,p.w),8.,130.)*scene.lamps[j*2u].w;
  return Sprite(vec4f(p.xy+q*p.w*diameter/scene.viewport.xy,p.zw),q);
 }
 @fragment fn glow(s:Sprite)->@location(0) vec4f{
  let t=dot(s.uv,s.uv);
- return vec4f(1.,.82,.52,scene.solar.w*(.8*exp(-50.*t)+.2*exp(-4.*t)));
+ return vec4f(1.,.91,.72,scene.solar.w*(.92*exp(-35.*t)+.18*exp(-4.*t)));
 }

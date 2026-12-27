@@ -7,6 +7,7 @@ import {
   RedFormat,
   Material,
 } from 'three';
+import { gridIndices } from './terrainDetail.ts';
 import { gradePatch, type Grades } from '#city/grades.ts';
 export * from './terrainState.ts';
 import { bounds, rasterWindow, type Raster } from '#city/grid.ts';
@@ -14,15 +15,11 @@ import { bounds, rasterWindow, type Raster } from '#city/grid.ts';
 // Shared unit grid. Duplicate each edge downwards to seal different levels of detail.
 function grid(segments: number) {
   const positions: number[] = [];
-  const indices: number[] = [];
+  const indices = gridIndices(segments);
   const n = segments + 1;
   for (let j = 0; j < n; j++) {
     for (let i = 0; i < n; i++) {
       positions.push(i / segments, 0, j / segments);
-      if (i && j) {
-        const a = j * n + i;
-        indices.push(a - n - 1, a - 1, a - n, a - 1, a, a - n);
-      }
     }
   }
   for (const edge of [
@@ -46,10 +43,15 @@ function grid(segments: number) {
 
 const full = grid(312);
 const preview = grid(156);
+const distant = grid(78);
+const horizon = grid(39);
 
 // Many tiles share a grid. Height resources and their survey windows belong
 // to the individual tile, independent of the selected grid resolution.
 export class TerrainPatch extends Material {
+  // Set only for true-scale ground. The raised survey also samples the
+  // underlying terrain and cannot use these bounds.
+  maxHeight = Infinity;
   readonly heights: { value: DataTexture };
   readonly ground: { value: DataTexture };
   readonly window: Float32Array;
@@ -89,6 +91,7 @@ export function surface({ patch, samples }: Raster) {
     low = Math.min(low, h);
     high = Math.max(high, h);
   }
+  let ceiling = high;
   return {
     mesh,
     texture,
@@ -104,6 +107,8 @@ export function surface({ patch, samples }: Raster) {
       revision = grades.revision;
       corrected?.dispose();
       display = gradePatch({ patch, samples }, grades.cells);
+      ceiling = high;
+      if (display !== samples) for (const h of display) ceiling = Math.max(ceiling, h);
       corrected =
         display === samples
           ? undefined
@@ -111,8 +116,10 @@ export function surface({ patch, samples }: Raster) {
       if (corrected) corrected.needsUpdate = true;
       heights.value = corrected ?? texture;
     },
-    setDetail(fine: boolean) {
-      mesh.geometry = fine ? full : preview;
+    setDetail(segments: number, cull = false) {
+      material.maxHeight = cull && segments >= 156 ? Math.max(0, ceiling) : Infinity;
+      mesh.geometry =
+        segments === 312 ? full : segments === 156 ? preview : segments === 78 ? distant : horizon;
     },
     dispose() {
       mesh.removeFromParent();

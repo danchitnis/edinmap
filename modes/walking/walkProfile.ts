@@ -1,51 +1,20 @@
+import { travelRuntime } from '../runtime.ts';
+const runtime = travelRuntime(() => undefined);
 type Floor = (x: number, z: number, previous: number) => number | undefined;
 type Position = { x: number; y: number; z: number };
 
-const spacing = 0.5;
-const radius = 10; // 5 m each way, matching the native survey spacing.
-export const maxStep = 0.54;
-
-// Follow the current level independently on each side of the walker. A
-// missing sample or a drop off a bridge ends the visible line on that side.
 export function walkProfile(at: Position, dx: number, dz: number, floor: Floor) {
-  const points = [{ distance: 0, rise: 0 }];
-  for (const sign of [-1, 1]) {
-    let y = at.y;
-    for (let i = 1; i <= radius; i++) {
-      const distance = i * spacing * sign;
-      const h = floor(at.x + dx * distance, at.z + dz * distance, y);
-      if (h === undefined || !Number.isFinite(h) || Math.abs(h - y) > maxStep) break;
-      y = h;
-      const point = { distance, rise: y - at.y };
-      if (sign < 0) points.unshift(point);
-      else points.push(point);
-    }
+  const values = runtime.survey(at.x, at.y, at.z, dx, dz, floor);
+  const points: { distance: number; rise: number }[] = [];
+  for (let i = 0; i < 21; i++) {
+    const height = values[i]!;
+    if (Number.isFinite(height)) points.push({ distance: (i - 10) * 0.5, rise: height - at.y });
   }
-  // The median of longer slopes through the central four metres rejects
-  // isolated noisy heights. At a wall, use the available side only.
-  const local = points.filter((p) => Math.abs(p.distance) <= 2);
-  const slopes: number[] = [];
-  for (const a of local)
-    for (const b of local) {
-      const run = b.distance - a.distance;
-      if (run >= 1.5) slopes.push((b.rise - a.rise) / run);
-    }
-  slopes.sort((a, b) => a - b);
-  const mid = Math.floor(slopes.length / 2);
-  const grade = slopes.length ? (slopes[mid]! + slopes[slopes.length - 1 - mid]!) / 2 : undefined;
-  return { points, grade };
+  return { points, grade: Number.isFinite(values[21]) ? values[21] : undefined };
 }
-
-// The slider sets the level-ground pace. A gentle descent gives up to
-// 15% extra speed. Steep descents require shorter steps as well.
 export function paceFactor(grade: number | undefined) {
-  if (grade === undefined) return 1;
-  if (grade >= 0) return Math.max(0.32, Math.exp(-3.5 * grade));
-  const descent = -grade;
-  if (descent <= 0.075) return 1 + 0.15 * (1 - (1 - descent / 0.075) ** 2);
-  return Math.max(0.4, 1.15 * Math.exp(-18 * (descent - 0.075) ** 2));
+  return runtime.pace(grade ?? 0);
 }
-
 export function profileOverlay() {
   const panel = document.querySelector<HTMLElement>('#walk-profile')!;
   const gradient = panel.querySelector<HTMLElement>('#walk-gradient')!;

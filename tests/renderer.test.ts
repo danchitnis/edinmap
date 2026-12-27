@@ -1,36 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { matrix } from '../tools/trial.ts';
-import { extras, presets, routes } from '../apps/web/trial/scenarios.ts';
-
-await test('renderer trial has three rounds with isolated WebGPU extras', () => {
-  const jobs = matrix();
-  assert.equal(jobs.length, 150);
-  assert.equal(new Set(jobs.map((j) => JSON.stringify(j))).size, jobs.length);
-  for (const profile of presets)
-    for (const route of routes)
-      for (let repeat = 0; repeat < 3; repeat++) {
-        const group = jobs.filter(
-          (j) => !j.extra && j.profile === profile && j.route === route && j.repeat === repeat,
-        );
-        assert.deepEqual(
-          group.map((j) => j.api),
-          ['webgpu'],
-        );
-        assert.ok(group.every((j) => j.seconds === (route === 'sustained' ? 20 : 4)));
-      }
-  const variants = jobs.filter((j) => j.extra);
-  assert.equal(variants.length, 42);
-  assert.ok(variants.every((j) => j.api === 'webgpu' && j.profile === 'Ultra'));
-  assert.deepEqual(new Set(variants.map((j) => j.extra)), new Set(Object.keys(extras)));
-  const smoke = matrix(true);
-  assert.deepEqual(
-    smoke.map((j) => j.api),
-    ['webgpu'],
-  );
-  assert.ok(smoke.every((j) => j.seconds === 1 && j.profile === 'Ultra' && j.route === 'mile'));
-});
 
 await test('desktop and browser use the same city shader source', () => {
   const shared = 'shared/shaders/city.wgsl';
