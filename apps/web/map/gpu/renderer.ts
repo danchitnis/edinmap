@@ -382,6 +382,7 @@ async function setup(
       else pass.draw(draw.count, 1, 0, cascade ?? draw.cell);
     }
   }
+  let modelSource: typeof vehicle.visual;
   let model: ReturnType<typeof vehiclePass> | undefined;
   const light = new OrthographicCamera(-175, 175, 175, -175, 1, 1200);
   const last = new Vector3(Infinity),
@@ -564,13 +565,13 @@ async function setup(
       data[387] = (now / 1000) % 40;
       const frame = vehicle.frame;
       data.fill(0, -8);
-      if (frame) {
+      if (frame && !vehicle.visual?.cycling) {
         const { yaw } = frame;
         const pitch = frame.pitch + frame.suspension[1]!;
         data.set(
           [
             ...frame.position,
-            1,
+            vehicle.visual?.motorbike ? 2 : 1,
             Math.sin(yaw) * Math.cos(pitch),
             Math.sin(pitch),
             -Math.cos(yaw) * Math.cos(pitch),
@@ -603,8 +604,13 @@ async function setup(
         p.end();
       }
       if (frame && vehicle.visual) {
+        if (modelSource !== vehicle.visual) {
+          model?.dispose();
+          model = undefined;
+          modelSource = vehicle.visual;
+        }
         model ??= vehiclePass(device, format, vehicle.visual, data.byteLength);
-        model.capture(encoder, uniform, data, frame, key, (probe, bounds) => {
+        model.capture?.(encoder, uniform, data, frame, key, (probe, bounds) => {
           probe.setBindGroup(0, group);
           for (const m of casters) if (bounds.intersectsObject(m)) emit(probe, m, bounds, 'multi');
           probe.setPipeline(sky.multi);

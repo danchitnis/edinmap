@@ -79,6 +79,26 @@ await test('fitted council bases replace legacy lamps and bins in geometry, coll
   assert.ok(streetBlocked(m, 1.64, 1, 50));
   assert.ok(streetMesh(m).positions.every(Number.isFinite));
 });
+await test('a facade bracket has an illuminated head, no ground geometry and no collision', () => {
+  const m = sample();
+  m.objects = [];
+  m.faces = [];
+  attachStreets({ streetModel: m }, 0, {
+    fixtures: { 0: [[221, 'street_lamp', 1, 0, 0, false, false, 50, 1.05, 'wall']] },
+  });
+  const { lamps, solids } = nativeStreets(m);
+  assert.deepEqual(lamps, [[1, 55.63, 1.05]]);
+  assert.equal(solids.length, 0);
+  assert.ok(!streetBlocked(m, 1, 0, 50));
+  const positions = streetMesh(m).positions;
+  assert.ok(positions.length > 0);
+  assert.ok(positions.every((n, i) => i % 3 !== 1 || n > 54));
+  assert.throws(() =>
+    attachStreets({ streetModel: sample() }, 0, {
+      fixtures: { 0: [[221, 'street_lamp', 1, 0, 0, true, false, 50, 1.05, 'wall']] },
+    }),
+  );
+});
 await test('lamp exporters use the rendered height and estimated signals remain passable', () => {
   const m = sample();
   m.objects.push(
@@ -335,7 +355,7 @@ await test('lamps leave the footpath centre and the exported light sits on the d
   assert.equal(m.objects[0]![2], 0);
 });
 
-await test('columns stop short of the kerb and both signal heads face approaching UK traffic', () => {
+await test('columns use the back of the pavement and both signal heads face approaching UK traffic', () => {
   for (const dir of [-1, 1]) {
     const m: StreetModel = {
       version: 1,
@@ -361,8 +381,10 @@ await test('columns stop short of the kerb and both signal heads face approachin
       streetPaint: [['road', 'tar', 40, 2, [[-80 * dir, -20, 80 * dir, -20]]]],
     };
     const { lamps, solids } = nativeStreets(m);
-    assert.ok(solids[0]![1] > 0.24 && solids[0]![1] < 0.4);
-    assert.ok(lamps[0]![2] < 0);
+    assert.ok(solids[0]![1] > 1.68 && solids[0]![1] < 1.85);
+    assert.ok(lamps[0]![2] < solids[0]![1]);
+    assert.equal(streetBlocked(m, 0, 0.3, 0), false);
+    assert.equal(streetBlocked(m, 0, 1.75, 0), true);
     const { attributes, positions } = streetMesh(m);
     for (const kind of [-22, -23, -24]) {
       let count = 0;
@@ -375,4 +397,17 @@ await test('columns stop short of the kerb and both signal heads face approachin
       assert.equal(count, 72);
     }
   }
+});
+
+await test('a rounded hump seam can support a wheel without masking a real surface', () => {
+  const road = sample();
+  road.faces = [[1, 0, 1, 2]];
+  assert.ok(streetHeight(road, 1, 1.0002)! > 50);
+  assert.equal(streetHeight(road, 1, 1.002), undefined);
+  const other = sample();
+  other.faces = [
+    [1, 0, 1, 2],
+    [2, 1, 4, 3],
+  ];
+  assert.ok(streetHeight(other, 1.5, 0.5002)! < 50.04);
 });

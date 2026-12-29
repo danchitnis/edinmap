@@ -1,13 +1,15 @@
-use super::{w, DeviceExt, COLOR, DEPTH};
+use super::{w, DeviceExt, Model, COLOR, DEPTH};
 use edinmap_travel::Frame;
 use glam::{Mat4, Vec3};
 #[derive(serde::Deserialize)]
 struct Mesh {
     vertices: Vec<f32>,
     indices: Vec<u32>,
+    #[serde(default)]
     cabin: [u32; 2],
 }
 pub(super) struct Vehicle {
+    pub(super) model: Model,
     pipeline: w::RenderPipeline,
     group: w::BindGroup,
     params: w::Buffer,
@@ -15,13 +17,20 @@ pub(super) struct Vehicle {
     indices: w::Buffer,
     count: u32,
     cabin: [u32; 2],
-    probe: Probe,
+    probe: Option<Probe>,
 }
 impl Vehicle {
-    pub(super) fn new(device: &w::Device) -> Self {
+    pub(super) fn new(device: &w::Device, model: Model) -> Self {
         let module = device.create_shader_module(w::ShaderModuleDescriptor {
             label: Some("Travel model"),
-            source: w::ShaderSource::Wgsl(edinmap_travel::car::SHADER.into()),
+            source: w::ShaderSource::Wgsl(
+                match model {
+                    Model::Cycling => include_str!("../../../../shared/shaders/cycling.wgsl"),
+                    Model::Motorbike => include_str!("../../../../shared/shaders/motorbike.wgsl"),
+                    Model::Car => edinmap_travel::car::SHADER,
+                }
+                .into(),
+            ),
         });
         let pipeline = device.create_render_pipeline(&w::RenderPipelineDescriptor {
             label: Some("Travel model"),
@@ -64,16 +73,14 @@ impl Vehicle {
             usage: w::BufferUsages::UNIFORM | w::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
-        let probe = Probe::new(device);
+        let probe = (model != Model::Cycling).then(|| Probe::new(device));
         let sampler = device.create_sampler(&w::SamplerDescriptor {
             min_filter: w::FilterMode::Linear,
             mag_filter: w::FilterMode::Linear,
             ..Default::default()
         });
-        let group = device.create_bind_group(&w::BindGroupDescriptor {
-            label: None,
-            layout: &pipeline.get_bind_group_layout(0),
-            entries: &[
+        let entries = if let Some(probe) = &probe {
+            vec![
                 w::BindGroupEntry {
                     binding: 0,
                     resource: params.as_entire_binding(),
@@ -90,9 +97,24 @@ impl Vehicle {
                     binding: 2,
                     resource: w::BindingResource::Sampler(&sampler),
                 },
-            ],
+            ]
+        } else {
+            vec![w::BindGroupEntry {
+                binding: 0,
+                resource: params.as_entire_binding(),
+            }]
+        };
+        let group = device.create_bind_group(&w::BindGroupDescriptor {
+            label: None,
+            layout: &pipeline.get_bind_group_layout(0),
+            entries: &entries,
         });
-        let mesh: Mesh = serde_json::from_str(edinmap_travel::car::MESH).expect("Blender export");
+        let mesh: Mesh = serde_json::from_str(match model {
+            Model::Cycling => include_str!("../../../../shared/models/cycling/cyclist.json"),
+            Model::Motorbike => include_str!("../../../../shared/models/motorbike/motorbike.json"),
+            Model::Car => edinmap_travel::car::MESH,
+        })
+        .expect("Blender export");
         let upload = |contents: &[u8], usage| {
             device.create_buffer_init(&w::util::BufferInitDescriptor {
                 label: None,
@@ -101,6 +123,7 @@ impl Vehicle {
             })
         };
         Self {
+            model,
             pipeline,
             probe,
             params,
@@ -142,7 +165,7 @@ impl Vehicle {
         pass.set_vertex_buffer(0, self.vertices.slice(..));
         pass.set_index_buffer(self.indices.slice(..), w::IndexFormat::Uint32);
         pass.draw(0..6, 1..2);
-        if frame.animation[3] > 0.5 {
+        if self.model != Model::Car || frame.animation[3] > 0.5 {
             pass.draw_indexed(0..self.count, 0, 0..1);
         } else {
             pass.draw_indexed(0..self.cabin[0], 0, 0..1);
@@ -230,14 +253,14 @@ impl super::Renderer {
         mut values: [[f32; 4]; super::UNIFORMS],
         encoder: &mut w::CommandEncoder,
     ) {
-        let probe = &mut self
-            .vehicle
-            .get_or_insert_with(|| Vehicle::new(&self.device))
-            .probe;
+        let Some(probe) = self.vehicle.as_mut().and_then(|v| v.probe.as_mut()) else {
+            return;
+        };
         let eye = frame.body.position + Vec3::Y * 1.09;
         let full = eye.distance_squared(probe.last) > 25.
-            || probe.count != self.meshes.len()
             || (probe.daylight - self.sky.sun.y).abs() > 0.035;
+        // A streamed tile may be kilometres away. Refresh in the usual
+        // two-face batches on arrival instead of redrawing all six at once.
         // Complete all six faces when stopping. The direction only affects
         // the rear camera. Signals change on whole seconds, and a bounded
         // refresh picks up replacements even if the cell count stays constant.
@@ -248,6 +271,7 @@ impl super::Renderer {
             values[247][0].floor(),
         ];
         if full
+            || probe.count != self.meshes.len()
             || probe.last != eye
             || pose != probe.pose
             || probe.quality != self.quality

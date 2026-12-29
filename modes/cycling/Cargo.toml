@@ -1,0 +1,10 @@
+[package]
+name = "edinmap-cycling"
+version = "0.1.0"
+edition = "2021"
+
+[lib]
+path = "lib.rs"
+
+[dependencies]
+edinmap-travel-api = { path = "../api" }

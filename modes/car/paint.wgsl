@@ -35,7 +35,7 @@ fn sprung(v:vec3f)->vec3f {
         let corners=array<vec2f,6>(vec2(-1.,-1.),vec2(-1.,1.),vec2(1.,1.),
                                        vec2(-1.,-1.),vec2(1.,1.),vec2(1.,-1.));
         let uv=corners[i];
-        let local=vec4f(rotate(vec2f(uv.x*1.28,0.055),car.suspension.w),uv.y*2.50,0.);
+        let local=vec4f(rotate(vec2f(uv.x*1.12,0.022),car.suspension.w),uv.y*2.18,0.);
         let world=car.position.xyz+(car.orientation*local).xyz;
         return Output(car.projection*vec4f(world,1.),vec4f(-1.),vec3f(uv,0.),vec3f(0.),local.xyz);
     }
@@ -129,7 +129,7 @@ fn screen(p:vec2f)->vec3f {
     let p=in.local;
     if part<0. {
         let r=abs(p.xy);
-        let opacity=.78*(1.-smoothstep(.57,1.,length(max(r-.62,vec2f(0.)))+.62));
+        let opacity=.68*(1.-smoothstep(.38,1.,length(max(r-.38,vec2f(0.)))+.38));
         if opacity<.01 {discard;}
         return vec4f(.009,.012,.021,opacity);
     }

@@ -160,15 +160,20 @@ impl Shadows {
         }
     }
 }
+// Use the same padded cell bounds for drawing and cache invalidation.
+fn tile_overlaps(matrix: Mat4, centre: Vec2, span: f32) -> bool {
+    let half = span * 0.5 + 85.;
+    overlaps(
+        matrix,
+        Vec3::new(centre.x, 175., centre.y),
+        Vec3::new(half, 430., half),
+    )
+}
 impl Renderer {
     pub(super) fn invalidate_shadow(&mut self, id: i32) {
         if let Some(p) = self.centres.get(&id) {
             for layer in &mut self.shadows.layers[..2] {
-                if overlaps(
-                    layer.projection,
-                    Vec3::new(p.x, 175., p.y),
-                    Vec3::new(self.span, 440., self.span),
-                ) {
+                if tile_overlaps(layer.projection, *p, self.span) {
                     layer.cached = None;
                 }
             }
@@ -269,24 +274,37 @@ impl Renderer {
             pass.set_bind_group(0, &layer.group, &[]);
             for (&id, mesh) in &self.meshes {
                 if id < -1
-                    || self.centres.get(&id).is_some_and(|p| {
-                        let half = self.span * 0.5 + 85.;
-                        !overlaps(
-                            matrix,
-                            Vec3::new(p.x, 175., p.y),
-                            Vec3::new(half, 430., half),
-                        )
-                    })
+                    || self
+                        .centres
+                        .get(&id)
+                        .is_some_and(|p| !tile_overlaps(matrix, *p, self.span))
                 {
                     continue;
                 }
                 pass.set_vertex_buffer(0, mesh.vertices.slice(..));
                 pass.set_bind_group(1, &mesh.shadow_mask, &[]);
                 pass.set_vertex_buffer(1, self.models.identity.slice(..));
-                pass.draw(0..mesh.original, 0..1);
+                // Cull against the light, including off-camera casters. Only
+                // streamed tiles have bounded batches for the original mesh.
+                let casts = |p, half| overlaps(matrix, p, half);
+                if id < 0 {
+                    pass.draw(0..mesh.original, 0..1);
+                } else {
+                    for (i, base) in [0, mesh.solid].into_iter().enumerate() {
+                        super::terrain::visible_where(&mesh.city_runs[i], casts, |r| {
+                            pass.draw(base + r.start..base + r.end, 0..1);
+                        });
+                    }
+                }
                 if let Some((index, count)) = &mesh.indices {
                     pass.set_index_buffer(index.slice(..), w::IndexFormat::Uint32);
-                    pass.draw_indexed(0..*count, 0, 0..1);
+                    if mesh.patches.is_empty() {
+                        pass.draw_indexed(0..*count, 0, 0..1);
+                    } else {
+                        super::terrain::visible_where(&mesh.patches, casts, |r| {
+                            pass.draw_indexed(r, 0, 0..1);
+                        });
+                    }
                 }
                 if landmarks {
                     self.landmarks
@@ -297,9 +315,12 @@ impl Renderer {
                         &mut pass,
                         items,
                         Vec2::new(centre.x, centre.z),
-                        values[5][3],
-                        false,
-                        false,
+                        instances::Detail {
+                            distance: values[5][3],
+                            leaves: false,
+                            profiles: false,
+                        },
+                        casts,
                     );
                 }
             }

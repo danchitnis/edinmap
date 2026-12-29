@@ -70,19 +70,17 @@ impl City {
 pub struct Patch {
     pub centre: Vec2,
     pub width: f32,
-    pub pixels: Vec<u8>,
-}
-pub fn raster(city: &City, centre: Vec2) -> Result<Patch> {
-    raster_at(city, centre, SPAN)
+    pub pixels: wgpu::Buffer,
 }
 #[cfg(target_os = "macos")]
-pub fn raster_at(city: &City, centre: Vec2, span_m: f32) -> Result<Patch> {
+pub fn raster_at(device: &wgpu::Device, city: &City, centre: Vec2, span_m: f32) -> Result<Patch> {
     use core_graphics::{
         base::kCGImageAlphaPremultipliedLast,
         color_space::CGColorSpace,
         context::{CGContext, CGLineCap, CGLineJoin},
         geometry::{CGPoint, CGRect, CGSize},
     };
+    use wgpu::util::DeviceExt;
     let n = SIDE as usize;
     let centre = paint_centre(centre, span_m);
     let mut ctx = CGContext::create_bitmap_context(
@@ -158,11 +156,17 @@ pub fn raster_at(city: &City, centre: Vec2, span_m: f32) -> Result<Patch> {
     Ok(Patch {
         centre,
         width: span_m,
-        pixels: ctx.data().to_vec(),
+        // Copy straight from Core Graphics to staging on the worker. A
+        // second 64 MiB CPU copy on the render thread stalls fast rides.
+        pixels: device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+            label: Some("Street paint upload"),
+            contents: ctx.data(),
+            usage: wgpu::BufferUsages::COPY_SRC,
+        }),
     })
 }
 #[cfg(not(target_os = "macos"))]
-pub fn raster_at(_: &City, _: Vec2, _: f32) -> Result<Patch> {
+pub fn raster_at(_: &wgpu::Device, _: &City, _: Vec2, _: f32) -> Result<Patch> {
     anyhow::bail!("No street raster adapter")
 }
 
@@ -180,12 +184,12 @@ impl Worker {
     pub fn pending(&self) -> bool {
         self.pending
     }
-    pub fn new(city: Arc<City>) -> Self {
+    pub fn new(city: Arc<City>, device: wgpu::Device) -> Self {
         let (request, recv) = mpsc::channel();
         let (send, result) = mpsc::channel();
         std::thread::spawn(move || {
             while let Ok((p, width)) = recv.recv() {
-                if send.send(raster_at(&city, p, width)).is_err() {
+                if send.send(raster_at(&device, &city, p, width)).is_err() {
                     break;
                 }
             }
@@ -220,6 +224,64 @@ impl Worker {
             }
         }
         patch.transpose()
+    }
+}
+
+// Recover the geometry from the existing paintStreets operations. Pavements
+// are even-odd fills. Footpaths and steps share a casing, but only stairs
+// have a dashed tread pass on the same line.
+impl City {
+    pub fn cycling_surfaces(
+        &self,
+        id: i32,
+        route: &mut edinmap_travel::cycling::Route,
+    ) -> Result<()> {
+        let ops = decode(
+            self.plan
+                .get(id as usize)
+                .context("Missing street detail")?,
+        )?;
+        let stairs: Vec<_> = ops
+            .iter()
+            .filter(|op| op.0 == 0x6f685d)
+            .map(|op| &op.4)
+            .collect();
+        let point = |v: &[f64; 2]| Vec2::new(v[0] as f32, v[1] as f32);
+        for Op(color, width, _, _, rings) in &ops {
+            if *width == 0. && matches!(*color, 0x50555a | 0x777a79 | 0xb6ad9e | 0x88786a) {
+                let area = rings
+                    .iter()
+                    .map(|r| r.as_chunks::<2>().0.iter().map(point).collect())
+                    .collect();
+                if *color == 0x50555a {
+                    route.carriageway(area);
+                } else {
+                    route.pavement(area);
+                }
+                continue;
+            }
+            let width = match *color {
+                0x373a3d => width - 0.12,
+                0x776f62 if !stairs.contains(&rings) => width - 0.16,
+                0xa24f3d | 0xa95845 => *width,
+                _ => continue,
+            };
+            for ring in rings {
+                for segment in ring.as_chunks::<2>().0.windows(2) {
+                    let line = edinmap_travel::StreetSegment {
+                        a: point(&segment[0]),
+                        b: point(&segment[1]),
+                        width: width as f32,
+                    };
+                    if *color == 0x373a3d {
+                        route.street(line);
+                    } else {
+                        route.pathway(line);
+                    }
+                }
+            }
+        }
+        Ok(())
     }
 }
 

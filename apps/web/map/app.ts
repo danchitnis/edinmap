@@ -33,7 +33,7 @@ function element<T extends Element = HTMLElement>(selector: string) {
 }
 
 export function start() {
-  const canvas = element<HTMLCanvasElement>('canvas');
+  const canvas = element<HTMLCanvasElement>('#world');
   const dialog = element<HTMLDialogElement>('dialog');
   element('#about').onclick = () => dialog.showModal();
   element('#close').onclick = () => dialog.close();
@@ -316,6 +316,7 @@ export function start() {
     canvas,
     city,
     ground: stream.ground,
+    pickGround,
     drivePoint() {
       // After panning over a hill the horizontal pan plane may no longer
       // meet the terrain under the centre ring. Respect explicit map links.
@@ -326,13 +327,14 @@ export function start() {
     },
     resize,
     refresh,
-    prepare() {
+    prepare(routeEditor = false) {
       sharedPivot = undefined;
       dismiss();
       atHome = false;
       stopFlight();
       cancelTap();
       showPanel(false);
+      if (routeEditor && controls.maxPolarAngle !== 0) togglePerspective();
       buildings.setAttribute('aria-pressed', 'true');
     },
     restore() {
@@ -432,6 +434,8 @@ export function start() {
     compass.style.transform = 'rotate(' + angle + 'rad)';
     if (measuring && !phone)
       ruler.update(camera, stream.groundCell, stream.ground, ready, city.street, city.revision);
+    walk.bike.draw();
+    walk.minimap();
     library?.draw(camera, controls.target, stream.ground, inWalk);
     if (!inWalk)
       streetsLayer?.update(camera, controls.target, moving, stream.ground, library?.hits);
@@ -609,7 +613,7 @@ export function start() {
       return;
     }
     if (factor < 1 && controls.getDistance() <= 24.1 && !measuring && controls.maxPolarAngle > 0) {
-      walk.enter();
+      walk.selectTravel('walk');
       return;
     }
     const target = controls.target.clone();
@@ -649,6 +653,10 @@ export function start() {
     )
       return;
     if (walk.phone.active() || !sharePanel.hidden) return;
+    if (walk.bike.editing() && event.key === 'Escape') {
+      walk.leave(true);
+      return;
+    }
     if (event.code === 'KeyP' && !event.repeat) {
       dismiss();
       element('#survey-tool').click();
@@ -678,7 +686,8 @@ export function start() {
     perspective.setAttribute('aria-label', perspective.title);
     controls.maxPolarAngle = flat ? 0 : maxTilt;
   }
-  perspective.onclick = () => {
+  perspective.onclick = togglePerspective;
+  function togglePerspective() {
     stopFlight();
     atHome = false;
     const flat = controls.maxPolarAngle !== 0;
@@ -691,7 +700,7 @@ export function start() {
       .add(controls.target);
     controls.update();
     refresh();
-  };
+  }
   const buildings = element('#buildings');
   element('#measure-source').addEventListener('change', () => {
     if (ruler.surfaceMode !== 'terrain' && layer !== 'dsm') buildings.click();
@@ -790,6 +799,8 @@ export function start() {
     return;
   }
   const cancelTap = gestures(canvas, controls, {
+    editing: walk.bike.editing,
+    edit: (x, y, remove) => walk.bike.click(x, y, remove, pickGround(x, y)),
     begin() {
       atHome = false;
       stopFlight();
@@ -814,7 +825,7 @@ export function start() {
         !measuring &&
         controls.maxPolarAngle > 0
       ) {
-        walk.enter();
+        walk.selectTravel('walk');
         return;
       }
       const distance = controls.getDistance();
@@ -953,7 +964,7 @@ export function start() {
       .setFromSphericalCoords(v.distance, v.flat ? 0.000001 : Math.max(0.000001, tilt), -v.bearing)
       .add(controls.target);
     controls.update();
-    if (v.mode !== 'map') walk.enter(v.mode === 'drone', v);
+    if (v.mode !== 'map') walk.selectTravel(v.mode, { view: v });
     refresh();
   }
   window.addEventListener('hashchange', () => {
@@ -978,7 +989,7 @@ export function start() {
       main.toggleAttribute('data-gamepad', connected);
       walk.gamepad(pad, previous, connected);
       if (walking.value || previous.east || pad.east) return;
-      if (pad.west && !previous.west) walk.drive();
+      if (pad.west && !previous.west) walk.selectTravel('car');
       else if (pad.north && !previous.north) walk.demo('drone');
       else if (pad.south && !previous.south) walk.demo('walk');
       else if (pad.x || pad.y || pad.pitch || pad.turn || pad.triggers) {

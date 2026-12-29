@@ -124,7 +124,9 @@ export function prepareCastle(tile: Tile, c: Castle) {
         }
     }
   }
+  const street = tile.grade?.street;
   tile.grade = { x, z, cols, rows, step, nodes };
+  if (street) tile.grade.street = street;
   tile.castle = c;
   tile.d = tile.d.filter(([u, v]) => !(u > 27449 && u < 27590 && v > -9870 && v < -9840));
   // Some wall ends turn across a threshold, even though their midpoints

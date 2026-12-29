@@ -39,6 +39,36 @@ await test('The grade fades to the original ground and keeps the terrain samples
   assert.equal(gradePatch({ patch: { ...patch, layer: 'dsm' }, samples }, map), samples);
 });
 
+await test('a small engineered grade preserves repaired street samples elsewhere in the tile', () => {
+  const patch = patchAt('dtm', 0, 0, 5)!;
+  const { x, z } = bounds(patch);
+  const { left, right, top, bottom, u, v } = rasterWindow(patch);
+  const pixels = new Float32Array((right - left) * (bottom - top)).fill(10);
+  const grade = {
+    x: x + 5,
+    z: z + 5,
+    cols: 2,
+    rows: 2,
+    step: 0.5,
+    nodes: new Int32Array(4).fill((800 << 7) + 100),
+    street: {
+      x,
+      z,
+      width: 1250,
+      samples: new Map([
+        [0, 9],
+        [12510, 7],
+      ]),
+    },
+  };
+  const result = gradePatch({ patch, samples: pixels }, new Map([[0, grade]]));
+  const index = v * (right - left) + u;
+  assert.equal(result[index], 9);
+  assert.equal(result[index + 1], 10);
+  assert.equal(result[index + 10 * (right - left) + 10], 8);
+  assert.equal(pixels[index], 10);
+});
+
 async function load(id: number) {
   return decode(new Response(readFileSync('public/city/v1/' + id + '.bin')), id);
 }
@@ -84,7 +114,10 @@ await test('Neighbouring estate grids share every border and leave the castle al
     areas: { streets: string[] }[];
   };
   assert.ok(areas.some((a) => a.streets.includes('Lochiel Avenue')));
-  assert.ok(!(await load(424)).grade);
+  // The castle has isolated pavement corrections, but no estate grid.
+  const castle = (await load(424)).grade!;
+  assert.equal(castle.nodes.length, 0);
+  assert.ok(castle.street && castle.street.samples.size > 0);
   const grids = new Map<number, Int32Array>();
   for (const id of cells) grids.set(id, (await load(id)).grade!.nodes);
   for (const [id, g] of grids) {

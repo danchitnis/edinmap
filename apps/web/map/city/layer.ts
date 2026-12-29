@@ -351,6 +351,11 @@ export function cityLayer(scene: Scene, refresh: () => void, notice: HTMLElement
   }
   return {
     update,
+    streetsAt(x: number, z: number) {
+      const id = tileAt(x, z);
+      const streets = loaded.get(id)?.data.s;
+      return streets && { id, streets };
+    },
     floor,
     street,
     // The travel controller reads this immediately after a failed contact.

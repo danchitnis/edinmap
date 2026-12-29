@@ -1,5 +1,5 @@
 //! Split the ground index buffer into consecutive patches. The original
-//! vertices, grid diagonals and shadow pass stay intact.
+//! vertices and grid diagonals stay intact.
 use super::*;
 
 pub(super) struct Patch {
@@ -78,12 +78,20 @@ pub(super) fn visible(
     patches: &[Patch],
     frustum: &Frustum,
     eye: Vec3,
+    draw: impl FnMut(std::ops::Range<u32>),
+) {
+    visible_where(patches, |p, half| frustum.visible(p - eye, half), draw)
+}
+
+pub(super) fn visible_where(
+    patches: &[Patch],
+    visible: impl Fn(Vec3, Vec3) -> bool,
     mut draw: impl FnMut(std::ops::Range<u32>),
 ) {
     let mut first = 0;
     let mut end = 0;
     for patch in patches {
-        if !frustum.visible(patch.centre - eye, patch.half) {
+        if !visible(patch.centre, patch.half) {
             if first < end {
                 draw(first..end);
             }
@@ -115,6 +123,23 @@ mod tests {
         let mut runs = vec![];
         visible(&triangles(&points), &view, Vec3::ZERO, |r| runs.push(r));
         assert_eq!(runs, [0..1152, 2304..2307]);
+    }
+    #[test]
+    fn shadow_batches_merge_adjacent_visible_runs_without_bridging_gaps() {
+        let patches: Vec<_> = (0..7)
+            .map(|i| Patch {
+                centre: Vec3::X * i as f32,
+                half: Vec3::ONE,
+                end: (i + 1) * 3,
+            })
+            .collect();
+        let mut runs = vec![];
+        visible_where(
+            &patches,
+            |p, _| matches!(p.x as u32, 1 | 2 | 5),
+            |range| runs.push(range),
+        );
+        assert_eq!(runs, [3..9, 15..18]);
     }
     #[test]
     fn patches_cover_the_same_grid_including_partial_edges() {

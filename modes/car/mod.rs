@@ -37,31 +37,7 @@ pub fn landing(
     yaw: f32,
     sample: impl Fn(Vec2, Option<f32>) -> Option<f32>,
 ) -> Option<Pose> {
-    let fit = |p: Vec2| {
-        let y = sample(p, None)?;
-        let (height, grade) = FOOTPRINT.contact(Vec3::new(p.x, y, p.y), yaw, &|q, last| {
-            sample(q, Some(last))
-        })?;
-        if (height - y).abs() > FOOTPRINT.step {
-            return None;
-        }
-        Some(Pose {
-            position: Vec3::new(p.x, height, p.y),
-            yaw,
-            pitch: grade.atan(),
-        })
-    };
-    // Try the exact centre first, then rings with about one metre between samples.
-    for radius in 0..=12 {
-        let count = (6 * radius).max(1);
-        for i in 0..count {
-            let angle = std::f32::consts::TAU * i as f32 / count as f32;
-            if let Some(pose) = fit(focus + Vec2::from_angle(angle) * radius as f32) {
-                return Some(pose);
-            }
-        }
-    }
-    None
+    crate::place(&FOOTPRINT, focus, yaw, sample)
 }
 #[cfg(not(target_arch = "wasm32"))]
 pub const MESH: &str = include_str!("forth.json");

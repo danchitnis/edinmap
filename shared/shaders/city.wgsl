@@ -540,7 +540,8 @@ fn sprayPoint(point:vec3f,uv:vec2f,a:vec4f,b:vec4f,broad:bool)->vec3f {
 // The viewer supplies the centre of the axles, forward vector and brake intensity.
 fn vehicleLight(world: vec3f, n: vec3f) -> vec3f {
  let lamp=scene.vehicle;
- let power=lamp.w*scene.solar.w;
+ let motorcycle=lamp.w==2.;
+ let power=min(lamp.w,1.)*scene.solar.w;
  if power<=0. {return vec3f(0.);}
  let delta=world-lamp.xyz;
  if dot(delta,delta)>3600. {return vec3f(0.);}
@@ -550,17 +551,21 @@ fn vehicleLight(world: vec3f, n: vec3f) -> vec3f {
  let z=dot(delta,forward);
  let y=dot(delta,up);
  let x=dot(delta,right);
+ if motorcycle && z<-.8 {
+    let tail=length(vec3f(x,y-.94,z+1.02));
+    return vec3f(.74,.013,.008)*power*(.25+scene.travel.w*1.7)*(1.-smoothstep(.4,2.4,tail));
+ }
  if z < -1.4 {
     let tail=length(vec3f(abs(x)-.58,y-.72,z+2.1));
     return vec3f(.74,.013,.008)*power*(.28+scene.travel.w*1.9)*smoothstep(1.4,2.8,-z)*(1.-smoothstep(.3,3.6,tail));
  }
- let d=z-2.06;
+ let d=z-select(2.06,.84,motorcycle);
  if d<=0. {return vec3f(0.);}
  let cutoff=1.-smoothstep(-.02,.012,(y-.60)/(d+.12));
  let vertical=smoothstep(-.42,-.14,(y-.60)/(d+.12))*cutoff;
  let width=.32+.29*d;
  let lobes=vec2f(x-.6-.049*d,x+.6+.093*d)/width;
- let cones=dot(exp(-lobes*lobes*1.85),vec2f(1.));
+ let cones=select(dot(exp(-lobes*lobes*1.85),vec2f(1.)),exp(-1.6*x*x/(width*width)),motorcycle);
  let facing=.52+.48*abs(dot(n,forward));
  let attenuation=3.8/(1.+d*d*.006)*(1.-smoothstep(35.,56.,d));
  return vec3f(.94,.978,1.)*(power*vertical*cones*attenuation*facing);

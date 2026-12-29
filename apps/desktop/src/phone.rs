@@ -80,7 +80,7 @@ impl Phone {
 }
 impl Game {
     pub fn open_phone(&mut self) {
-        if self.car.is_some()
+        if self.driving.is_some()
             || self.camera.fly
             || self.nav.active
             || self.menu

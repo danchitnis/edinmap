@@ -13,16 +13,26 @@ if (!out.endsWith('.zip') || lstatSync(out, { throwIfNoEntry: false }))
   throw Error('Pass a new .zip path');
 const scenes = Object.entries(sources).map(([name, digest]) => {
   const file = join(blenderRoot, name);
-  if (!/^[a-z]+\.blend$/.test(name) || !lstatSync(file).isFile())
+  if (!/^[A-Za-z]+\.blend$/.test(name) || !lstatSync(file).isFile())
     throw Error('Unexpected scene ' + name);
   const bytes = readFileSync(file);
   if (createHash('sha256').update(bytes).digest('hex') !== digest)
     throw Error('Unreviewed Blender scene ' + name);
   const scene = zstdDecompressSync(bytes);
+  // Shorter paths can leave a previous directory in the unused field bytes.
+  const renderPath = '//' + name.replace(/\.blend$/, '.png\0');
+  const offset = scene.indexOf(renderPath);
+  const tail = offset + Buffer.byteLength(renderPath);
   if (
     scene.toString('ascii', 0, 7) !== 'BLENDER' ||
     scene.includes('/Users/') ||
-    scene.includes('/home/')
+    scene.includes('/home/') ||
+    scene.includes('/var/folders/') ||
+    scene.includes('/private/') ||
+    scene.includes('/tmp/') ||
+    scene.includes('//\0ers/') ||
+    offset < 0 ||
+    scene.subarray(tail, tail + 64).some((b) => b !== 0 && b !== 32)
   )
     throw Error('Check scene format and local paths in ' + name);
   return file;

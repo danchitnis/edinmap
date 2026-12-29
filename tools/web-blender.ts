@@ -62,10 +62,13 @@ export function webBlender(manifest: Record<string, string>) {
     add('fine', Buffer.concat(large));
   }
   if (
-    // Both reviewed editions use identical footprints, terrain and street paint.
+    // These reviewed editions use identical building footprints and landmark sites.
     ![
       'e1abe7c69a0e83ac308063a542788b24740d96a00fb5582222203aabe0e8e90c',
       'a71de7b3023e74e22464f445928580de60770728bbe9a4e4a800d49f3d710369',
+      '1e6e937efe96da257c82a21ad2dda2359d27707787d3548275be8103b606b532',
+      'e594c1fb7263f0d8bc22283d84e28c1bc72d6e8d30fe0cc59bde42141a1183f0',
+      'edbf2bc9a43d539a6d11ebf37bb8d5d82a110740684df1570dfd080eae8a35b3',
     ].includes(geometryDigest(manifest))
   )
     return { files, inventory };

@@ -2,14 +2,16 @@
 // selected tile and its neighbours have collision data.
 use crate::{
     atlas::{Layer, Orbit},
-    nearby, Camera, City, Game, Key,
+    interface::TravelChoice,
+    nearby, Camera, City, Game, Key, Model,
 };
 use glam::{Vec2, Vec3, Vec3Swizzles};
 use std::time::Instant;
 
 pub enum Landing {
     Standard(bool),
-    Car { yaw: f32 },
+    Cycling,
+    Driving { yaw: f32, model: Model },
     Demo(String),
     Link(crate::share::View),
 }
@@ -159,7 +161,57 @@ impl Game {
         self.nav.orbit.zoom(p, size, factor, anchor);
         self.pan_to(self.target());
     }
+    fn place_bike_pin(&mut self, p: Vec2, moving: bool) {
+        let route = &mut self.bike.ride.route;
+        if !route.freehand {
+            for dx in [-20., 0., 20.] {
+                for dz in [-20., 0., 20.] {
+                    if let Some(id) = self.city.grid.tile(p + Vec2::new(dx, dz)) {
+                        if !self.bike.cells.contains(&id)
+                            && self.city.cycling_surfaces(id, route).is_ok()
+                        {
+                            self.bike.cells.insert(id);
+                        }
+                    }
+                }
+            }
+        }
+        let ok = if moving {
+            route.drag_to(p)
+        } else {
+            route.add(p)
+        };
+        self.notice = if ok {
+            String::new()
+        } else if route.freehand {
+            "Keep neighbouring points at least 1 m apart".into()
+        } else {
+            "Move farther from the next point or turn off snapping".into()
+        };
+    }
     pub fn press_map(&mut self, rotate: bool) {
+        if self.bike.editing && !rotate && !self.nav.ctrl {
+            let orbit = self.nav.orbit;
+            let hit = self
+                .bike
+                .ride
+                .route
+                .pins()
+                .enumerate()
+                .filter_map(|(i, p)| {
+                    let y =
+                        orbit.focus.y + (self.ground(p) - orbit.focus.y) * self.nav.exaggeration();
+                    let q = orbit.project(Vec3::new(p.x, y, p.y), self.size())?;
+                    let offset = q - self.pointer;
+                    (offset.length() <= 14. * self.ctx.pixels_per_point()).then_some((i, offset))
+                })
+                .min_by(|a, b| a.1.length_squared().total_cmp(&b.1.length_squared()));
+            if let Some((i, delta)) = hit {
+                self.bike.ride.route.begin_drag(i);
+                self.bike.pin_offset = delta;
+            }
+        }
+        self.bike.removing = self.bike.shift;
         self.nav.press = Some((self.pointer, rotate || self.nav.ctrl));
         self.nav.moved = false;
     }
@@ -173,6 +225,14 @@ impl Game {
         let old = if self.nav.moved { self.pointer } else { start };
         self.nav.click = None;
         self.nav.moved = true;
+        if self.bike.ride.route.dragged().is_some() {
+            if self.bike.editing && !self.bike.removing {
+                if let Some(p) = self.pick_at(next + self.bike.pin_offset) {
+                    self.place_bike_pin(p, true);
+                }
+            }
+            return;
+        }
         let size = self.size();
         let orbit = &mut self.nav.orbit;
         if rotate {
@@ -230,12 +290,28 @@ impl Game {
         None
     }
     pub fn release_map(&mut self) {
+        if let Some(i) = self.bike.ride.route.dragged() {
+            self.nav.press = None;
+            self.bike.ride.route.end_drag(self.bike.editing);
+            if self.bike.editing && self.bike.removing && !self.nav.moved {
+                self.bike.ride.route.remove(i);
+                self.notice.clear();
+            }
+            return;
+        }
         if !matches!(self.nav.press.take(), Some((_, false))) || self.nav.moved {
+            return;
+        }
+        if self.bike.editing && self.bike.removing {
             return;
         }
         let Some(p) = self.pick_at(self.pointer) else {
             return;
         };
+        if self.bike.editing {
+            self.place_bike_pin(p, false);
+            return;
+        }
         if self.nav.measuring {
             let pts = &mut self.nav.points;
             if pts.len() == 2 {
@@ -266,7 +342,7 @@ impl Game {
         }
     }
     pub fn demo(&mut self, id: &str) {
-        self.leave_car();
+        self.leave_vehicle();
         self.keys.clear();
         self.nav.dismiss();
         self.nav.active = true;
@@ -275,12 +351,52 @@ impl Game {
         self.nav.landing = Some(Landing::Demo(id.to_owned()));
         self.try_landing();
     }
-    pub fn drive(&mut self) {
+    /// The route editor and a confirmed ride are both the Bike selection.
+    pub fn travel_choice(&self) -> Option<TravelChoice> {
+        use TravelChoice::*;
+        if self.bike.editing || self.bike.riding {
+            Some(Bike)
+        } else if self.nav.active {
+            None
+        } else if self.driving.is_some() {
+            Some(if self.renderer.model == Model::Motorbike {
+                Motorbike
+            } else {
+                Car
+            })
+        } else {
+            Some(if self.camera.fly { Drone } else { Walk })
+        }
+    }
+
+    pub fn select_travel(&mut self, next: TravelChoice) {
+        if self.travel_choice() == Some(next) {
+            if self.bike.editing {
+                self.bike.ride.route.end_drag(false);
+                self.bike.editing = false;
+            } else {
+                self.back_to_map();
+            }
+            return;
+        }
+        self.start_travel(next);
+    }
+
+    /// Resolve the live position once, before changing renderer, input or
+    /// trainer state. The chase camera can be looking at a different street.
+    pub fn start_travel(&mut self, next: TravelChoice) {
+        use TravelChoice::*;
+        if self.bike.editing {
+            self.bike.ride.route.end_drag(false);
+            self.bike.editing = false;
+        }
         if !self.nav.active {
+            if next == Bike {
+                self.nav.orbit.distance = self.nav.orbit.distance.min(180.);
+            }
             self.nav.orbit.yaw = self.camera.bearing();
             self.back_to_map();
         } else if self.nav.panned {
-            // Resolve the visible centre after a level pan across a hill.
             if let Some(p) = self.pick_at(self.size() * 0.5) {
                 self.select(p);
             }
@@ -288,16 +404,37 @@ impl Game {
         self.keys.clear();
         self.drag = false;
         self.nav.dismiss();
-        self.nav.landing = Some(Landing::Car {
-            yaw: self.nav.orbit.yaw,
+        self.notice.clear();
+        self.nav.landing = Some(match next {
+            Bike => {
+                self.nav.orbit.flat = true;
+                self.bike.editing = true;
+                return;
+            }
+            Drone | Walk => Landing::Standard(next == Drone),
+            Car | Motorbike => Landing::Driving {
+                model: if next == Car {
+                    Model::Car
+                } else {
+                    Model::Motorbike
+                },
+                yaw: self.nav.orbit.yaw,
+            },
         });
         self.try_landing();
     }
-    fn land_car(&mut self, focus: Vec2, yaw: f32) {
-        let Some(pose) = edinmap_travel::car::landing(focus, yaw, |p, last| {
-            self.city.floor(&self.tiles, p, last)
-        }) else {
-            self.notice = "No room for the car here. Select a nearby street.".into();
+    fn land_vehicle(&mut self, focus: Vec2, yaw: f32, model: Model) {
+        let sample = |p, last| self.city.floor(&self.tiles, p, last);
+        let (pose, id) = match model {
+            Model::Car => (edinmap_travel::car::landing(focus, yaw, sample), "car"),
+            Model::Motorbike => (
+                edinmap_travel::motorbike::landing(focus, yaw, sample),
+                "motorbike",
+            ),
+            Model::Cycling => unreachable!(),
+        };
+        let Some(pose) = pose else {
+            self.notice = format!("No room for the {id} here. Select a nearby street.");
             return;
         };
         self.camera = Camera {
@@ -307,22 +444,24 @@ impl Game {
             pitch: pose.pitch,
             look_offset: 0.,
         };
-        self.car = Some(Default::default());
+        self.driving = edinmap_travel::enter(id);
+        self.renderer.model = model;
+        self.gamepad = Default::default();
         self.nav.travel_fov = 1.06;
         self.nav.shared_eye = None;
         self.nav.active = false;
         self.notice.clear();
         #[cfg(target_os = "macos")]
-        match crate::engine::Engine::start() {
+        match crate::engine::Engine::start(model == Model::Motorbike) {
             Ok(engine) => self.engine = Some(engine),
             Err(e) => self.notice = format!("Audio unavailable: {e}"),
         }
     }
     pub fn back_to_map(&mut self) {
-        if self.car.is_some() {
+        if self.driving.is_some() || self.bike.riding {
             self.nav.orbit.yaw = self.camera.yaw;
         }
-        self.leave_car();
+        self.leave_vehicle();
         self.keys.clear();
         self.drag = false;
         self.nav.dismiss();
@@ -330,27 +469,6 @@ impl Game {
         self.nav.shared_eye = None;
         self.nav.travel_fov = 1.06;
         self.select(self.camera.pos.xz());
-    }
-    pub fn travel(&mut self, fly: bool) {
-        if self.car.is_some() {
-            self.back_to_map();
-        }
-        self.keys.clear();
-        self.drag = false;
-        self.nav.dismiss();
-        if !self.nav.active {
-            if self.camera.fly != fly {
-                self.toggle()
-            }
-            return;
-        }
-        // After a level pan on a hill, the terrain under the centre ring
-        // can be in front of or behind the virtual pan plane.
-        if let Some(p) = self.pick_at(self.size() * 0.5) {
-            self.select(p);
-        }
-        self.nav.landing = Some(Landing::Standard(fly));
-        self.try_landing();
     }
     fn try_landing(&mut self) {
         if self.nav.landing.is_none() {
@@ -370,11 +488,40 @@ impl Game {
             return;
         }
         let fly = match self.nav.landing.take() {
-            Some(Landing::Car { yaw }) => return self.land_car(p, yaw),
+            Some(Landing::Cycling) => {
+                let Some(y) = self.city.floor(&self.tiles, p, None) else {
+                    self.bike.editing = true;
+                    self.notice = "Choose a starting point with road clearance".into();
+                    return;
+                };
+                self.camera = Camera {
+                    pos: Vec3::new(p.x, y, p.y),
+                    fly: false,
+                    yaw: 0.,
+                    pitch: 0.,
+                    look_offset: 0.,
+                };
+                self.nav.active = false;
+                self.bike.ride.confirm();
+                self.bike.ride.demo_rpm = 80.;
+                self.bike.riding = true;
+                self.bike.blocked = false;
+                self.renderer.model = Model::Cycling;
+                return;
+            }
+            Some(Landing::Driving { yaw, model }) => return self.land_vehicle(p, yaw, model),
             Some(Landing::Demo(id)) => {
                 let pose = edinmap_travel::demo(&id).unwrap();
-                if id == "car" {
-                    return self.land_car(p, pose.yaw);
+                if id == "car" || id == "motorbike" {
+                    return self.land_vehicle(
+                        p,
+                        pose.yaw,
+                        if id == "car" {
+                            Model::Car
+                        } else {
+                            Model::Motorbike
+                        },
+                    );
                 }
                 let mut pos = pose.position;
                 if id != "drone" {

@@ -561,9 +561,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "edinmap-cycling"
+version = "0.1.0"
+dependencies = [
+ "edinmap-travel-api",
+]
+
+[[package]]
 name = "edinmap-travel"
 version = "0.1.0"
 dependencies = [
+ "edinmap-cycling",
  "edinmap-travel-api",
  "glam",
  "serde_json",

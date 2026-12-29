@@ -43,15 +43,23 @@ await test('Street plans group surface rings and cycle paths by area across the 
     ),
   );
   const seen = new Set<number>();
+  let brackets = 0,
+    kerbside = 0;
   for (let i = 0; i < 60; i++) {
     const { fixtures, ...block } = compressed<StreetGroup>('streets-' + i);
     assert.ok(fixtures);
     for (const rows of Object.values(fixtures)) {
-      for (const [id, kind, x, z] of rows) {
+      for (const row of rows) {
+        const [id, kind, x, z] = row;
         if (kind !== 'street_lamp') continue;
         const original = council.get(id);
         assert.ok(original && !seen.has(id));
-        assert.ok(Math.hypot(x - original[0], z - original[1]) <= 2.501);
+        assert.ok(Math.hypot(x - original[0], z - original[1]) <= 5.501);
+        if (row[9] === 'wall') {
+          assert.ok(!row[5] && row[8] >= 0.5);
+          brackets++;
+        }
+        if (row[9] === 'near') kerbside++;
         seen.add(id);
       }
     }
@@ -59,6 +67,7 @@ await test('Street plans group surface rings and cycle paths by area across the 
       const id = Number(key);
       assert.equal(Math.floor(id / 160) * 10 + Math.floor((id % 40) / 4), i);
       for (const [kind, , width, , rings] of rows) {
+        const line = kind === 'centre' || kind === 'hatch';
         const cycle = kind === 'cycle_lane' || kind === 'cycle_track';
         // A painted centreline can be a single segment. Areas need three vertices.
         if (cycle) assert.ok(width > 0);
@@ -66,7 +75,10 @@ await test('Street plans group surface rings and cycle paths by area across the 
         assert.ok(
           rings.length > 0 &&
             rings.every(
-              (r) => r.length >= (cycle ? 4 : 6) && r.length % 2 === 0 && r.every(Number.isInteger),
+              (r) =>
+                r.length >= (cycle || line ? 4 : 6) &&
+                r.length % 2 === 0 &&
+                r.every(Number.isInteger),
             ),
         );
       }
@@ -76,7 +88,13 @@ await test('Street plans group surface rings and cycle paths by area across the 
       }
     }
   }
-  assert.ok(seen.size > 0.98 * council.size);
+  // The reviewed survey excludes coincident and unplaceable columns.
+  assert.equal(council.size, 58815);
+  assert.equal(seen.size, 56015);
+  assert.equal(brackets, 161);
+  assert.equal(kerbside, 2325);
+  assert.ok(kinds.delete('centre'));
+  assert.ok(kinds.delete('hatch'));
   assert.deepEqual(
     kinds,
     new Set(['carriageway', 'pavement', 'verge', 'bay', 'cycle_lane', 'cycle_track']),

@@ -15,7 +15,7 @@ import shapely as sh
 from street_model import AREAS, COLOURS, add_area, cache, corner, stage, tiles
 
 
-def terrain(x, y):
+def terrain_pixels(x, y):
     # A cross-tile apron makes the DTM interpolation identical on a shared edge.
     pixels = np.full((1550, 1550), -9999, dtype=np.float32)
     for i, name in enumerate(tiles):
@@ -29,6 +29,12 @@ def terrain(x, y):
             pixels[v : v + h, u : u + w] = src.read(
                 1, window=rasterio.windows.Window(u - dx, v - dz, w, h)
             )
+
+    return pixels
+
+
+def terrain(x, y):
+    pixels = terrain_pixels(x, y)
 
     def sample(a, b):
         u, v = (a - x) * 2 + 149.5, (y - b) * 2 + 149.5
@@ -51,10 +57,7 @@ def terrain(x, y):
 
 
 def partition():
-    jobs = [
-        {"rows": [], "features": [], "nodes": [], "ways": []}
-        for _ in range(960)
-    ]
+    jobs = [{"rows": [], "features": [], "nodes": [], "ways": []} for _ in range(960)]
 
     def owners(box, margin=0):
         a, b, c, d = box

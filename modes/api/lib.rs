@@ -38,7 +38,8 @@ pub struct Frame {
     /// Forward gears start at one. Reverse is -1. Zero means neutral or unused.
     pub gear: i8,
     pub rpm: f32,
-    /// Sprung height relative to ground, pitch offset, roll and road bank.
+    /// Car: sprung height relative to ground, pitch offset, roll and road bank.
+    /// Motorbike: shoulder shift (m), dive, chassis bank and head bank (rad).
     pub suspension: [f32; 4],
     /// Wheel heights relative to the longitudinal road plane, FL, FR, RL, RR.
     pub wheels: [f32; 4],
@@ -125,12 +126,24 @@ pub fn sample(
     radius: i32,
     floor: impl Fn(glam::DVec2, f64) -> Option<f64>,
 ) -> TerrainProfile {
+    distance_profile(pos.y, radius, |offset, last| {
+        floor(pos.xz() + dir * offset, last)
+    })
+}
+
+/// Sample at half-metre intervals along a host-defined path. Positive offsets
+/// are ahead, negative offsets behind. Stop each side at missing terrain.
+pub fn distance_profile(
+    height: f64,
+    radius: i32,
+    floor: impl Fn(f64, f64) -> Option<f64>,
+) -> TerrainProfile {
     let mut heights = [None; 21];
-    heights[10] = Some(pos.y);
+    heights[10] = Some(height);
     for sign in [-1, 1] {
-        let mut last = pos.y;
+        let mut last = height;
         for i in 1..=radius.min(10) {
-            let Some(y) = floor(pos.xz() + dir * (sign * i) as f64 * 0.5, last) else {
+            let Some(y) = floor((sign * i) as f64 * 0.5, last) else {
                 break;
             };
             if !y.is_finite() || (y - last).abs() > 0.54 {
@@ -152,4 +165,13 @@ pub fn sample(
     let n = slopes.len();
     let grade = (n > 0).then(|| (slopes[n / 2] + slopes[(n - 1) / 2]) * 0.5);
     TerrainProfile { heights, grade }
+}
+
+/// Centreline in map metres. Hosts supply geometry around edited points.
+/// Modes can cache the segments independently of the viewer's tile lifetime.
+#[derive(Clone, Copy, Debug)]
+pub struct StreetSegment {
+    pub a: Vec2,
+    pub b: Vec2,
+    pub width: f32,
 }

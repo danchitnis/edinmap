@@ -28,6 +28,7 @@ export type Tile = BaseTile & {
   retaining?: Edge[];
   metalWalk?: Edge[];
   g?: number[][]; // Sparse grade runs on disk
+  streetGround?: [number, number][]; // Local 50 cm sample index and replacement metres
   grade?: Grade; // Local corrections to the displayed ground
 };
 export const { span, tileAt, origin } = city.grid;
@@ -54,6 +55,24 @@ export async function decode(response: Response, id?: number) {
     if (id === 384 && tile.b[1]?.[0] === 78089638 && tile.b[1][5] === 'scott' && !tile.grade)
       tile.grade = scottGrade(tile.b[1][1] / 10);
     prepareOldTown(tile, id);
+    if (tile.streetGround) {
+      const grid: Grade = (tile.grade ??= { ...origin(id), nodes: new Int32Array(0) });
+      const width = span * 2;
+      if (
+        tile.streetGround.some(
+          ([k, y]) =>
+            !Number.isInteger(k) ||
+            k < 0 ||
+            k >= width * width ||
+            !Number.isFinite(y) ||
+            y < -100 ||
+            y > 555,
+        )
+      )
+        throw Error('Invalid street ground correction');
+      grid.street = { ...origin(id), width, samples: new Map(tile.streetGround) };
+      delete tile.streetGround;
+    }
     if (id === 227) prepareShore(tile.d);
     // Omit the generic strips sampled from the tops of cables and towers.
     if (id < city.grid.cols * 3 && id % city.grid.cols < 7)

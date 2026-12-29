@@ -31,7 +31,8 @@ for (const touch of [false, true]) {
       await page.mouse.wheel(0, -100);
     }
     await expect(phone).toBeVisible();
-    await expect(page.locator('main canvas')).toHaveCount(0);
+    await expect(page.locator('main #world')).toHaveCount(0);
+    await expect(page.locator('#minimap')).toBeHidden();
     const lens = phone.locator('canvas');
     await expect(lens).toBeVisible();
     const slider = phone.locator('#lens-zoom');
@@ -122,7 +123,8 @@ for (const touch of [false, true]) {
     await expect(phone.locator('#photo')).toBeHidden();
     await page.keyboard.press('Escape');
     await expect(phone).toBeHidden();
-    await expect(page.locator('main canvas')).toBeVisible();
+    await expect(page.locator('main #world')).toBeVisible();
+    await expect(page.locator('#minimap')).toBeVisible();
     if (!touch) {
       await page.keyboard.press('c');
       await expect(slider).toHaveValue('1');

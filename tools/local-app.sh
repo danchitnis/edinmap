@@ -6,7 +6,22 @@ base=build/desktop
 current="$base/Edinmap.app"
 city="$base/edinburgh"
 edition=
-if [ -n "${1:-}" ]; then
+package=
+if [ "${1:-}" = --release ]; then
+  city="$base/release/edinburgh"
+  package="$base/release/Edinmap-macOS-$(uname -m).zip"
+  if [ -n "${CITY_STREET_STAGE:-}" ] || [ -L "$city" ] || [ -e "$city/calendar.dat" ] || [ -e public/city/v1/calendar.dat ]; then
+    echo 'Use a standalone release pack without local timetables.' >&2
+    exit 1
+  fi
+  if [ -e "$package" ] || [ -L "$package" ]; then
+    echo "Move the previous archive before rebuilding $package" >&2
+    exit 1
+  fi
+  node tools/verify.ts "$city"
+  # Avoid embedding the local checkout and dependency paths in panic messages.
+  export RUSTFLAGS="${RUSTFLAGS:-} --remap-path-prefix=$PWD=."
+elif [ -n "${1:-}" ]; then
   case "$1" in *[!a-zA-Z0-9_-]*) echo 'Expected a stage name' >&2; exit 1 ;; esac
   city="build/staging/desktop/$1"
   edition=$1
@@ -70,6 +85,7 @@ cat > "$app/Contents/Info.plist" <<'PLIST'
   <key>CFBundleIconFile</key><string>Edinmap.icns</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleVersion</key><string>2</string>
+  <key>NSBluetoothAlwaysUsageDescription</key><string>Connect to your KICKR CORE to read cycling data and control resistance during rides.</string>
   <key>NSHighResolutionCapable</key><true/>
 </dict></plist>
 PLIST
@@ -99,6 +115,16 @@ sh apps/desktop/lighting/landmarks.sh "$exe" "$app/Contents/Resources/floodlight
 codesign --force --sign - "$app"
 codesign --verify --strict "$app"
 "$exe" --verify
+# Archive the signed release in isolation. Keep the installed preview intact.
+if [ -n "$package" ]; then
+  ditto -c -k --norsrc --noextattr --keepParent "$app" "$stage/release.zip"
+  unzip -tq "$stage/release.zip"
+  mv "$stage/release.zip" "$package"
+  rm -r "$app"
+  rmdir "$stage"
+  shasum -a 256 "$package"
+  exit 0
+fi
 # Keep retired applications outside every build and preview search path.
 archive=
 if [ -d "$current" ]; then

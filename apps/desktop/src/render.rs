@@ -8,6 +8,12 @@ mod terrain;
 mod timings;
 mod transport;
 mod vehicle;
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Model {
+    Car,
+    Motorbike,
+    Cycling,
+}
 const SKY_ID: i32 = -3;
 const UNIFORMS: usize = 40 + 2 * 96 + 13 + 3;
 mod instances;
@@ -184,6 +190,7 @@ pub(crate) struct Uploader {
     shadow_layout: w::BindGroupLayout,
     street_detail: bool,
     sections: Option<usize>,
+    model_extents: std::sync::Arc<[Vec3]>,
     local_only: bool,
     sampler: w::Sampler,
 }
@@ -320,7 +327,7 @@ impl Uploader {
             mesh.lamps = crate::lamps::collect(t, &items[..original_items]);
         }
         mesh.bytes += items.len() * 32;
-        mesh.instances = instances::Instances::new(&self.device, items);
+        mesh.instances = instances::Instances::new(&self.device, items, &self.model_extents);
         mesh
     }
 }
@@ -343,6 +350,7 @@ pub struct Renderer {
     solid_pipeline: w::RenderPipeline,
     distant_pipeline: w::RenderPipeline,
     vehicle: Option<vehicle::Vehicle>,
+    pub model: Model,
     pub vehicle_frame: Option<edinmap_travel::Frame>,
     horizon: Vec<DistantMesh>,
     horizon_bytes: usize,
@@ -361,6 +369,7 @@ pub struct Renderer {
     pub effects: [f32; 4],
     shadows: shadows::Shadows,
     transport: transport::Transport,
+    pending_paint: Option<streets::Patch>,
     paint: w::Texture,
     street_detail: bool,
     material_bytes: usize,
@@ -673,6 +682,7 @@ impl Renderer {
         let info = adapter.get_info();
         let mut r = Self {
             vehicle: None,
+            model: Model::Car,
             vehicle_frame: None,
             landmarks: landmarks::Library::new(&device, city),
             models: instances::Library::new(&device, &city.models, street_detail, &sections),
@@ -712,6 +722,7 @@ impl Renderer {
             atmosphere: [2, 2],
             effects: [2., 2., 2., 2.],
             paint_group,
+            pending_paint: None,
             paint_area: [0.; 4],
             sampler,
             meshes: BTreeMap::new(),
@@ -783,6 +794,7 @@ impl Renderer {
             shadow_layout: self.shadows.near.get_bind_group_layout(1),
             street_detail: self.street_detail,
             sections: self.models.sections,
+            model_extents: self.models.extents.clone(),
             local_only: self.transport.area[2] == 0.,
             sampler: self.sampler.clone(),
         }
@@ -816,23 +828,7 @@ impl Renderer {
             .retain(|&id, _| id < 0 || tiles.contains_key(&id));
     }
     pub fn paint(&mut self, patch: streets::Patch) {
-        let n = streets::SIDE;
-        let region = self.paint.as_image_copy();
-        self.queue.write_texture(
-            region,
-            &patch.pixels,
-            w::TexelCopyBufferLayout {
-                offset: 0,
-                bytes_per_row: Some(n * 4),
-                rows_per_image: None,
-            },
-            w::Extent3d {
-                width: n,
-                height: n,
-                depth_or_array_layers: 1,
-            },
-        );
-        self.paint_area = [patch.centre.x, patch.centre.y, patch.width, 0.];
+        self.pending_paint = Some(patch);
     }
     pub fn memory(&self, frame: &Frame) -> usize {
         (streets::SIDE * streets::SIDE * 4) as usize
@@ -856,8 +852,32 @@ impl Renderer {
         detail: f32,
         encoder: &mut w::CommandEncoder,
     ) -> usize {
+        // Keep the new texture and its world coordinates in the same
+        // submission, even if a surface resize interrupted the last draw.
+        if let Some(patch) = self.pending_paint.take() {
+            encoder.copy_buffer_to_texture(
+                w::TexelCopyBufferInfo {
+                    buffer: &patch.pixels,
+                    layout: w::TexelCopyBufferLayout {
+                        offset: 0,
+                        bytes_per_row: Some(streets::SIDE * 4),
+                        rows_per_image: None,
+                    },
+                },
+                self.paint.as_image_copy(),
+                self.paint.size(),
+            );
+            self.paint_area = [patch.centre.x, patch.centre.y, patch.width, 0.];
+        }
         // Reversed floating-point depth keeps centimetre-scale trim distinct
         // across the view range. Translate before projection in the shader.
+        let mut view = Mat4::look_to_rh(Vec3::ZERO, dir, Vec3::Y);
+        if self.model == Model::Motorbike && self.map[0] == 0. {
+            if let Some(ride) = self.vehicle_frame.filter(|f| f.animation[3] > 0.5) {
+                // The view matrix is the inverse of the banked rider camera.
+                view = Mat4::from_rotation_z(ride.suspension[3]) * view;
+            }
+        }
         let matrix = Mat4::perspective_rh(
             if self.map[0] > 0. {
                 crate::atlas::FOV
@@ -871,7 +891,7 @@ impl Renderer {
             // below it when its altitude exceeds that radius.
             range.hypot(eye.y) * 1.12,
             0.14,
-        ) * Mat4::look_to_rh(Vec3::ZERO, dir, Vec3::Y);
+        ) * view;
         let mut values = [[0f32; 4]; UNIFORMS];
         values[27] = self.map;
         values[28] = self.map_area;
@@ -896,8 +916,16 @@ impl Renderer {
             .elapsed()
             .as_secs_f64()
             % 40.) as f32;
-        if let Some(f) = self.vehicle_frame {
-            values[245] = f.body.position.extend(1.).into();
+        if let Some(f) = self.vehicle_frame.filter(|_| self.model != Model::Cycling) {
+            values[245] = f
+                .body
+                .position
+                .extend(if self.model == Model::Motorbike {
+                    2.
+                } else {
+                    1.
+                })
+                .into();
             let axis = Mat4::from_rotation_y(-f.body.yaw)
                 * Mat4::from_rotation_x(f.body.pitch + f.suspension[1]);
             values[246] = (-axis.z_axis.truncate()).extend(f.animation[2]).into();
@@ -980,7 +1008,12 @@ impl Renderer {
         values[38][3] = self.exposure;
         self.update_shadow(shadow_centre, &mut values, encoder);
         if let Some(f) = self.vehicle_frame {
-            self.capture_streets(f, values, encoder);
+            if self.vehicle.as_ref().is_none_or(|v| v.model != self.model) {
+                self.vehicle = Some(vehicle::Vehicle::new(&self.device, self.model));
+            }
+            if self.model != Model::Cycling {
+                self.capture_streets(f, values, encoder);
+            }
         } else {
             self.vehicle = None;
         }
@@ -1096,9 +1129,14 @@ impl Renderer {
                         &mut pass,
                         instances,
                         Vec2::new(shadow_centre.x, shadow_centre.z),
-                        detail,
-                        self.quality[3] > 1. && self.quality[0] > 1. && self.map[0] < 2.,
-                        self.quality[3] > 1. && self.map[0] < 2.,
+                        instances::Detail {
+                            distance: detail,
+                            leaves: self.quality[3] > 1.
+                                && self.quality[0] > 1.
+                                && self.map[0] < 2.,
+                            profiles: self.quality[3] > 1. && self.map[0] < 2.,
+                        },
+                        |p, half| self.map[1] != 1. || frustum.visible(p - eye, half),
                     );
                     pass.set_pipeline(&self.pipeline);
                 }
@@ -1125,8 +1163,10 @@ impl Renderer {
         if self.map[0] < 2. && sky.lamps > 0. && self.quality[2] > 0. {
             self.transport.draw(&mut pass, eye, &frustum);
         }
-        if let (Some(f), Some(vehicle)) = (self.vehicle_frame, &self.vehicle) {
-            vehicle.draw(&self.queue, &mut pass, f, matrix, eye, sky.sun);
+        if !post {
+            if let (Some(f), Some(vehicle)) = (self.vehicle_frame, &self.vehicle) {
+                vehicle.draw(&self.queue, &mut pass, f, matrix, eye, sky.sun);
+            }
         }
         drop(pass);
         if post {
@@ -1198,6 +1238,33 @@ impl Renderer {
             resolve.set_pipeline(&self.post);
             resolve.set_bind_group(0, &group, &[]);
             resolve.draw(0..3, 0..1);
+            drop(resolve);
+            // The contact shadow is a transparent quad. Keep it and the
+            // moving body out of screen-space ray and bounce samples.
+            // Retain city depth so buildings still occlude the vehicle.
+            if let (Some(f), Some(vehicle)) = (self.vehicle_frame, &self.vehicle) {
+                let mut pass = encoder.begin_render_pass(&w::RenderPassDescriptor {
+                    label: Some("Vehicle over resolved street"),
+                    color_attachments: &[Some(w::RenderPassColorAttachment {
+                        view: &frame.view,
+                        resolve_target: None,
+                        ops: w::Operations {
+                            load: w::LoadOp::Load,
+                            store: w::StoreOp::Store,
+                        },
+                    })],
+                    depth_stencil_attachment: Some(w::RenderPassDepthStencilAttachment {
+                        view: &frame.depth,
+                        depth_ops: Some(w::Operations {
+                            load: w::LoadOp::Load,
+                            store: w::StoreOp::Discard,
+                        }),
+                        stencil_ops: None,
+                    }),
+                    ..Default::default()
+                });
+                vehicle.draw(&self.queue, &mut pass, f, matrix, eye, sky.sun);
+            }
         }
         drawn
     }

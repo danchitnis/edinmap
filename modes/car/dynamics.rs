@@ -71,19 +71,30 @@ impl Dynamics {
         let rear_v = v - HALF_BASE * self.yaw_rate;
         let slip_f = (u * sin - front_v * cos).atan2((u * cos + front_v * sin).abs().max(3.));
         let slip_r = (-rear_v).atan2(u.abs().max(3.));
-        // Rear-wheel drive, 66% front brake bias. Steering rotates both
-        // components of the front contact force into the vehicle frame.
-        let f = axle(front_load, side * 0.54, brake * 0.66, 82000. * slip_f);
+        // Brake pressure follows dynamic wheel load. A fixed rear demand can
+        // saturate the unloaded axle, leaving no grip to damp a small yaw.
+        // Reserve lateral authority even on a crest or in a turn.
+        let pressure = (brake / normal.max(1.)).clamp(-0.98, 0.98);
+        let contact = |load: f32, transfer: f32, drive: f32, corner: f32| {
+            if !input.braking {
+                return axle(load, transfer, drive, corner);
+            }
+            let left = (load * 0.5 + transfer).clamp(0., load);
+            let wheel =
+                |weight: f32| tyre(weight, pressure * weight, corner * weight / load.max(1.));
+            wheel(left) + wheel(load - left)
+        };
+        let f = contact(front_load, side * 0.54, 0., 82000. * slip_f);
         let front = Vec2::new(f.x * cos - f.y * sin, f.x * sin + f.y * cos);
-        let rear = axle(
+        let rear = contact(
             normal - front_load,
             side * 0.46,
-            input.drive + brake * 0.34,
+            input.drive,
             92000. * slip_r,
         );
         let blend = ((u.abs() - 2.) / 4.).clamp(0., 1.);
         let rolling_yaw = u * input.steer.tan() / FOOTPRINT.wheelbase;
-        let ax = (rear.x + brake * 0.66 + blend * (front.x - brake * 0.66) + aero.x) / MASS;
+        let ax = (rear.x + f.x + blend * (front.x - f.x) + aero.x) / MASS;
         let ay = (front.y + rear.y + aero.y) / MASS;
         let yaw = self.yaw_rate + (HALF_BASE * (front.y - rear.y) + 0.12 * aero.y) * dt / INERTIA;
         let lateral = v + (ay - u * self.yaw_rate) * dt;
@@ -178,6 +189,38 @@ impl Suspension {
 mod tests {
     use super::*;
 
+    #[test]
+    fn emergency_braking_damps_small_disturbances() {
+        for side in [-1., 1.] {
+            let mut body = Dynamics {
+                lateral: side * 0.025,
+                yaw_rate: side * 0.003,
+                ..Default::default()
+            };
+            let mut speed = 35.;
+            let mut heading = 0.;
+            for _ in 0..480 {
+                speed = body.advance(
+                    1. / 120.,
+                    speed,
+                    Forces {
+                        drive: 0.,
+                        braking: true,
+                        steer: 0.,
+                        pitch: 0.,
+                        vertical_accel: 0.,
+                        wind: Vec2::ZERO,
+                    },
+                );
+                heading += body.yaw_rate / 120.;
+                assert!(
+                    heading.abs() < 0.01,
+                    "heading changed by {heading} at {speed} m/s"
+                );
+            }
+            assert_eq!(speed, 0.);
+        }
+    }
     #[test]
     fn combined_forces_stay_in_the_grip_circle() {
         for load in [0., 100., 3500., 7000.] {

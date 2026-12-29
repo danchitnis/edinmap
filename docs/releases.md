@@ -2,9 +2,13 @@
 
 Each GitHub Release pairs an existing Git tag with the web database and one complete offline city pack. The maintainer runs each step manually. The release scripts can create a local Git tag. You control all pushes, uploads and publication. Cloudflare deployment is separate.
 
+## Build the viewers locally
+
+With matching release inputs in `public/` and `build/desktop/release/edinburgh`, unset `CITY_STREET_STAGE` and run `npm run build` for the web site in `build/web`. On a Mac, `npm run build:desktop -- --release` verifies the release pack and writes a locally signed ZIP for the current architecture in `build/desktop/release/`. Move any previous ZIP aside before rebuilding. The archive is for local testing and has no Developer ID signature or notarization. These commands leave the installed preview in place and do not create tags or publish anything.
+
 ## Prepare locally
 
-Use a full clone on macOS with a clean working tree on `main`. Install Node 24 or 26 and the dependencies with `npm ci`. Have the [web data and previews](city.md#rebuild-the-assets), [full desktop pack](desktop.md) in `build/desktop/edinburgh` and the repo-local Cargo dependency cache ready. Run `tools/cargo.sh build --locked --release` once if the cache needs populating. Restore the [reviewed rendering files](blender-materials.md) in `data/edinburgh/blender/`. The Mac archive includes `materials.bin` and `landmarks.bin`. The web archive also includes `facades.bin`. Preparation requires the six reviewed editable scenes for a separate artist download. Packaging builds the verifier offline and checks the existing city data. Rebuild changed data before packaging.
+Use a full clone on macOS with a clean working tree on `main`. Install Node 24 or 26 and the dependencies with `npm ci`. Have the [web data and previews](city.md#rebuild-the-assets), [full desktop pack](desktop.md) in `build/desktop/edinburgh` and the repo-local Cargo dependency cache ready. Run `tools/cargo.sh build --locked --release` once if the cache needs populating. Restore the [reviewed rendering files](blender-materials.md) in `data/edinburgh/blender/`. The Mac archive includes `materials.bin` and `landmarks.bin`. The web archive also includes `facades.bin`. Preparation requires the nine reviewed editable scenes for a separate artist download. Packaging builds the verifier offline and checks the existing city data. Rebuild changed data before packaging.
 
 ```sh
 npm run release:prepare
@@ -26,7 +30,7 @@ This local check verifies the commit and tag recorded in `source.txt`, filenames
 
 | File | Purpose |
 | --- | --- |
-| `blender-sources.zip` | Optional download of six editable Blender projects and credits. Neither viewer requires it. |
+| `blender-sources.zip` | Optional download of nine editable Blender projects and credits. Neither viewer requires it. |
 | `web-v1.tar` | Web cells, meshes, streets, previews, metadata and web credits |
 | `edinburgh-v1.tar.aaa`, then `.aab` etc. as needed | One complete city, split into 1,900 MiB parts for [GitHub's per-file limit](https://docs.github.com/en/repositories/releasing-projects-on-github/about-releases) |
 | `city.json`, `database-files.txt` | Native index and web city file inventory |

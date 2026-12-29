@@ -1,14 +1,23 @@
 # Edinmap travel modes
 
-Start with a demo in Edinburgh. Each folder contains the Rust controller and a `demo.json` starting pose. In the Mac app open Settings → Travel demos. For the web viewer start the [local map](../README.md) and add the query below to its URL.
+The five travel buttons stay available on the map, in the route editor and during travel. Choose another mode to switch at your current location. Select the active mode again to return to the map.
+
+Choose [Cycling](cycling/) on the map rail to draw a fixed bike route, then ride in Demo or connect a KICKR CORE. Cycling has a standalone Rust crate and uses the route you confirm.
+
+The travel map fades into the scenery at its edges. It follows the direction you face on foot and the vehicle heading when riding, driving or flying, even when you look around in a drone. The arrow sits below centre to show more of the road ahead. Cyan follows the current street or the confirmed cycling route. The folded-map button above the mode selector switches the overlay on and off across all five modes. Route editing uses the full map.
+
+Both viewers read the same [street centrelines](../cities/edinburgh/minimap.json) and [display settings](../shared/interface.json). The web viewer loads the street data on first use and the desktop viewer embeds it. To refresh the centrelines, run `python cities/edinburgh/pipeline/minimap.py` from the repository root in the city pipeline environment with the cached Scotland extract matching `public/city/v1/sources.json`. Street data © OpenStreetMap contributors, [ODbL 1.0](https://www.openstreetmap.org/copyright).
+
+For the other modes, start with a demo in Edinburgh. Each mode has a Rust controller. The car and motorbike demos use the same starting pose. In the Mac app open Settings → Travel demos. For the web viewer start the [local map](../README.md) and add the query below to its URL.
 
 | Folder | Web query | Start | Try it |
 | --- | --- | --- | --- |
 | [Walking](walking/) | `?demo=walk` | South Bridge | Walk with WASD, run with Shift and check the gradient. C opens the phone. |
 | [Drone](drone/) | `?demo=drone` | Above Old Town | Fly with WASD, change altitude with Q/E and turn with the arrow keys. Drag to look around and press F to face forward. |
 | [Car](car/) | `?demo=car` | Broughton Street | Accelerate with W, reverse with S, steer with A/D and brake with Space. V switches cameras. The gearbox shifts automatically. Tap [ or ] to shift down or up. |
+| [Motorbike](motorbike/) | `?demo=motorbike` | Broughton Street | Accelerate with W, steer with A/D and brake with Space. V switches between chase and cockpit. |
 
-Chrome also accepts [gamepad controls](../controllers/README.md) for the map and all three demos. Press M to return to the map. The map rail starts travel at the selected location. The car button and gamepad drive shortcut use the map bearing. Only the explicit car demo starts on Broughton Street. An initial click, key or pad gesture may be needed for browser audio.
+Chrome accepts [gamepad controls](../controllers/README.md) for the map and all four demos. The Mac app supports gamepads for the car and motorbike. Press M to return to the map. The motorbike button, car button and gamepad drive shortcut use the map bearing. An initial click, key or pad gesture may be needed for browser audio.
 
 ## Build once for each target
 
@@ -42,7 +51,7 @@ Coordinates are local metres with X east, Y up and Z south. Yaw is clockwise fro
 1. Add `modes/<id>/mod.rs` and `demo.json`. Use the API crate and keep imports of app and Edinburgh code out of the controller. A future separate crate can use a path dependency on `edinmap-travel-api`.
 2. Implement `tick` and optionally `change_view` or `shift`. Use the previous floor height when probing a bridge. Return a frame with the accepted body pose, camera, speed and other outputs. [Walking](walking/mod.rs) shows sliding around obstacles. [Driving](car/mod.rs) shows a persistent controller.
 3. Register the mode in `lib.rs`, the WebAssembly entry table in `wasm.rs` and the matching names in `runtime.ts`. The browser consumes a borrowed frame valid until the next tick. Keep the layout in sync on each side of this boundary.
-4. Add artwork and a label to `shared/icons.json` and `shared/interface.json`. Connect the entry, exit and demo to the [web controller](../apps/web/map/travel.ts) and the [desktop navigation](../apps/desktop/src/navigation.rs), event loop and controls. New visual or audio capabilities need adapters in each viewer. Modes are compiled into the apps.
+4. Add artwork to `shared/icons.json` and one entry to the `travel` list in [the shared interface](../shared/interface.json). Both viewers use its order, icons, names and labels. Extend `TravelChoice` in both viewers and route selection through [`selectTravel`](../apps/web/map/travel.ts) and [`select_travel`](../apps/desktop/src/navigation.rs). These functions handle switching at the current location and returning to the map. Keep mode-specific visuals, sound and input in their adapters.
 5. Add Rust tests beside the mode. Extend [the native trace](examples/trace.rs) and [browser replay](../tools/travel-check.ts), then check the actual Edinburgh demo in both viewers. Switch away with a key held and check for stale input, camera state and sounds.
 
 ## Verify
@@ -51,7 +60,7 @@ Coordinates are local metres with X east, Y up and Z south. Yaw is clockwise fro
 npm run test:fixtures
 node tools/travel-check.ts
 tools/cargo.sh test --manifest-path ../../modes/Cargo.toml --workspace --locked --release
-PUBLIC_CITY_PILOT=1 npm run test:e2e -- tests/travel.spec.ts tests/interface.spec.ts tests/phone.spec.ts tests/walkProfile.spec.ts tests/share.spec.ts
+PUBLIC_CITY_PILOT=1 npm run test:e2e -- tests/travel.spec.ts tests/cycling.spec.ts tests/interface.spec.ts tests/phone.spec.ts tests/walkProfile.spec.ts tests/share.spec.ts
 ```
 
-The trace compares body and eye coordinates, heading, speed, slope, gear, RPM and engine controls every second for two seconds on foot and in flight and seven seconds in the car. Each numeric field must differ by less than 0.01 in its own units. The city replay in `tools/ci-offline.sh` separately checks real surface samples.
+The trace compares body and eye coordinates, heading, speed, slope, gear, RPM and engine controls every second for two seconds on foot and in flight and seven seconds in each powered vehicle. Each numeric field must differ by less than 0.01 in its own units. The city replay in `tools/ci-offline.sh` separately checks real surface samples.

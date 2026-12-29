@@ -24,6 +24,23 @@ import {
   releaseTag,
 } from '../tools/release-plan.ts';
 
+import scenes from '../cities/edinburgh/pipeline/blender-sources.json' with { type: 'json' };
+
+await test('the separate Blender archive includes all reviewed city and travel scenes', () => {
+  assert.deepEqual(Object.keys(scenes).sort(), [
+    'Cyclist.blend',
+    'Forth.blend',
+    'Motorbike.blend',
+    'facades.blend',
+    'foliage.blend',
+    'joinery.blend',
+    'landmarks.blend',
+    'mineral.blend',
+    'sections.blend',
+  ]);
+  for (const digest of Object.values(scenes)) assert.match(digest, /^[a-f0-9]{64}$/);
+});
+
 await test('stable releases start with the package version and increment numerically', () => {
   const tags = ['v1.9.9', 'v1.10.1', 'v2.0.0-beta', 'data-v5'];
   assert.equal(nextTag([], '0.1.0'), 'v0.1.0');

@@ -2,6 +2,8 @@ import type { MapControls } from 'three/addons/controls/MapControls.js';
 
 type Position = { x: number; y: number };
 type Actions = {
+  editing?: () => boolean;
+  edit?: (x: number, y: number, remove: boolean) => void;
   begin: () => void;
   tap: (x: number, y: number) => void;
   zoom: (x: number, y: number, factor: number) => void;
@@ -47,7 +49,7 @@ export function gestures(canvas: HTMLCanvasElement, controls: MapControls, actio
         !e.isPrimary ||
         e.button !== 0 ||
         e.ctrlKey ||
-        e.shiftKey ||
+        (e.shiftKey && !actions.editing?.()) ||
         e.metaKey
       ) {
         cancel();
@@ -97,6 +99,12 @@ export function gestures(canvas: HTMLCanvasElement, controls: MapControls, actio
     const { clientX: x, clientY: y } = e;
     if (Math.hypot(x - down.clientX, y - down.clientY) > 5) {
       cancel();
+      return;
+    }
+    if (actions.editing?.()) {
+      const remove = down.shiftKey;
+      cancel();
+      actions.edit?.(x, y, remove);
       return;
     }
     down = undefined;

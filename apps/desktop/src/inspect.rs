@@ -79,6 +79,11 @@ pub fn run(city: &City, mode: &str, mut args: impl Iterator<Item = String>) -> R
     // Fixed review poses. Do not add these to saved views or the batch of
     // survey cameras. Heights come from the existing half-metre terrain.
     let review = match label.as_deref() {
+        // Council lamp sites 44131 (bracket) and 38779 (walled pavement).
+        Some("William Street bracket") => Some(([1940.464, 63.494, -1126.134], -1.4324, 0.38)),
+        Some("India Place column") => Some(([2229.48, 28.164, -1957.272], -1.2972, 0.045)),
+        Some("Alnwickhill markings") => Some(([4333., 135.8, 3831.9], -1.747, -0.135)),
+        Some("Alnwickhill hump") => Some(([4308.5, 136.5, 3835.7], -1.747, -0.255)),
         Some("Alnwickhill path") => Some(([4371.8, 134.7, 3740.05], -1.75, -0.18)),
         Some("Car North Bridge") => Some(([3370.9275, 67.89, -1429.5247], -0.253822, 0.)),
         Some("Car Liberton") => Some(([4866.5, 106., 3017.], 2.82, 0.)),
@@ -206,13 +211,23 @@ pub fn run(city: &City, mode: &str, mut args: impl Iterator<Item = String>) -> R
             if streets::available(city) {
                 let width =
                     streets::map_span(orbit.distance, size[0] as f32 / size[1] as f32, orbit.tilt);
-                renderer.paint(streets::raster_at(city, cam.pos.xz(), width)?);
+                renderer.paint(streets::raster_at(
+                    &renderer.device,
+                    city,
+                    cam.pos.xz(),
+                    width,
+                )?);
             }
             cam.pos = orbit.eye();
             cam.pitch = orbit.tilt - std::f32::consts::FRAC_PI_2;
             cam.fly = true;
         } else if !cold && streets::available(city) {
-            renderer.paint(streets::raster(city, cam.pos.xz())?);
+            renderer.paint(streets::raster_at(
+                &renderer.device,
+                city,
+                cam.pos.xz(),
+                streets::SPAN,
+            )?);
         }
         if survey {
             let out = file.as_ref().unwrap();

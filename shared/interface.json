@@ -37,10 +37,26 @@
     { "id": "in", "icon": "plus", "label": "Zoom in" },
     { "id": "out", "icon": "minus", "label": "Zoom out" },
     { "id": "home", "icon": "home", "label": "Home · Show the full map" },
-    { "id": "perspective", "icon": "perspective", "label": "Switch perspective" },
-    { "id": "walk", "icon": "walk", "label": "Walk at street level" },
-    { "id": "drone", "icon": "drone", "label": "Explore by drone" },
-    { "id": "car", "icon": "car", "label": "Drive from here" }
+    { "id": "perspective", "icon": "perspective", "label": "Switch perspective" }
+  ],
+  "minimap": {
+    "width": 240,
+    "height": 158,
+    "markerY": 112,
+    "fadeStart": 0.6,
+    "tintAlpha": 22,
+    "cellSize": 256,
+    "walk": 82,
+    "bike": 120,
+    "drive": 175,
+    "drone": 260
+  },
+  "travel": [
+    { "id": "drone", "name": "Drone", "icon": "drone", "label": "Explore by drone" },
+    { "id": "car", "name": "Car", "icon": "car", "label": "Drive from here" },
+    { "id": "motorbike", "name": "Motorbike", "icon": "motorbike", "label": "Ride a motorbike" },
+    { "id": "bike", "name": "Cycling", "icon": "bike", "label": "Plan a bike ride" },
+    { "id": "walk", "name": "Walking", "icon": "walk", "label": "Walk at street level" }
   ],
   "dock": [
     { "id": "layers", "icon": "layers", "label": "Layers" },

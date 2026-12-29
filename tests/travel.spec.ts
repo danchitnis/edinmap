@@ -29,6 +29,64 @@ async function readMap(page: Page) {
   return decodeView(city, hash)!;
 }
 
+test('Switch directly between all five travel modes at one street location', async ({ page }) => {
+  await page.goto('/' + encodeView(city, { ...street, distance: 140 }));
+  await expect(page.locator('#status')).toBeHidden();
+  const modes = ['motorbike', 'bike', 'walk', 'car', 'drone'];
+  const selected = page.locator('#travel-modes [aria-pressed="true"]');
+  // Each stride visits every starting mode. Together they cover every ordered pair.
+  let index = 0;
+  await page.locator('#motorbike').click();
+  for (let stride = 1; stride < modes.length; stride++) {
+    for (let i = 0; i < modes.length; i++) {
+      const current = modes[index]!;
+      await expect(selected).toHaveAttribute('id', current);
+      await expect(page.locator('#travel-modes button[aria-pressed]:visible')).toHaveCount(5);
+      if (current === 'bike') {
+        await expect(page.locator('#cycling .editor')).toBeVisible();
+        await expect(page.locator('#perspective')).toHaveText('3D');
+      } else {
+        await expect(page.locator('#cycling')).toBeHidden();
+        await expect(page.locator('#minimap')).toBeVisible();
+        await expect(page.locator('#walk-hint')).toContainText(/WASD|steer|fly/i);
+      }
+      index = (index + stride) % modes.length;
+      await page.locator('#' + modes[index]).click();
+    }
+  }
+  await expect(selected).toHaveAttribute('id', 'motorbike');
+  await expect(page.locator('#car-view')).toHaveText('Cockpit');
+  await page.locator('#motorbike').click();
+  await expect(selected).toHaveCount(0);
+  const after = await readMap(page);
+  expect(after.x).toBeCloseTo(street.x, 2);
+  expect(after.z).toBeCloseTo(street.z, 2);
+  expect(after.bearing).toBeCloseTo(street.bearing, 3);
+});
+
+test('The travel map starts visible and keeps its toggle across modes', async ({ page }) => {
+  await page.goto('/' + encodeView(city, street));
+  await expect(page.locator('#status')).toBeHidden();
+  const toggle = page.locator('#minimap-toggle');
+  const overlay = page.locator('#minimap');
+  await expect(toggle).toBeHidden();
+  await page.locator('#walk').click();
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+  await expect(overlay).toBeVisible();
+  await expect(overlay).toHaveAttribute('aria-label', 'Broughton Street · NW 327°');
+  await toggle.click();
+  await expect(overlay).toBeHidden();
+  await page.locator('#motorbike').click();
+  await expect(page.locator('#motorbike')).toHaveAttribute('aria-pressed', 'true');
+  await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+  await expect(overlay).toBeHidden();
+  await toggle.click();
+  await expect(overlay).toBeVisible();
+  await page.keyboard.press('m');
+  await expect(overlay).toBeHidden();
+  await expect(toggle).toBeHidden();
+});
+
 test('Car starts at the map target and travels along its bearing', async ({ page }) => {
   await page.goto('/' + encodeView(city, street));
   await expect(page.locator('#status')).toBeHidden();
@@ -92,6 +150,7 @@ for (const [id, selector] of [
   ['walk', '#walk-profile'],
   ['drone', '#flight-panel'],
   ['car', '#car-speed'],
+  ['motorbike', '#car-speed'],
 ] as const) {
   test('Edinburgh demo ' + id, async ({ page }) => {
     await page.goto('/?demo=' + id);
@@ -100,6 +159,110 @@ for (const [id, selector] of [
     await expect(page.locator('#walk-hint')).toContainText(/WASD|steer/);
   });
 }
+
+test('Motorbike cockpit steers left with the keyboard and returns to the map on its new bearing', async ({
+  page,
+}, info) => {
+  await page.goto('/' + encodeView(city, street));
+  await expect(page.locator('#status')).toBeHidden();
+  await page.locator('#motorbike').click();
+  await page.keyboard.press('v');
+  await expect(page.locator('#car-view')).toHaveText('Chase');
+  await page.keyboard.down('ArrowUp');
+  await expect(page.locator('#car-speed')).toHaveText(/^[1-9]\d mph/);
+  await page.keyboard.up('ArrowUp');
+  await page.keyboard.down('a');
+  await page.evaluate(async () => {
+    const start = performance.now();
+    do {
+      await new Promise(requestAnimationFrame);
+    } while (performance.now() - start < 160);
+  });
+  await page.screenshot({ path: info.outputPath('left-turn.png') });
+  await page.keyboard.up('a');
+  await page.keyboard.press('m');
+  const after = await readMap(page);
+  expect(after.bearing).toBeLessThan(street.bearing - 0.005);
+});
+
+test('Motorbike starts at the map target, switches views and responds to a controller', async ({
+  page,
+}, info) => {
+  await page.addInitScript(() => {
+    const pad = {
+      id: 'Test gamepad',
+      index: 0,
+      connected: true,
+      mapping: 'standard',
+      axes: [0, 0, 0, 0],
+      buttons: Array.from({ length: 17 }, () => ({ value: 0, pressed: false })),
+    };
+    Object.defineProperty(navigator, 'getGamepads', { value: () => [pad] });
+  });
+  const press = (index: number, value: number) =>
+    page.evaluate(
+      async ([i, v]) => {
+        Object.assign(navigator.getGamepads()[0]!.buttons[i!]!, { value: v, pressed: v! > 0.5 });
+        await new Promise(requestAnimationFrame);
+        await new Promise(requestAnimationFrame);
+      },
+      [index, value],
+    );
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('console', (msg) => {
+    if (/shader|validation error/i.test(msg.text()) && msg.type() === 'error')
+      errors.push(msg.text());
+  });
+  await page.goto('/' + encodeView(city, street));
+  await expect(page.locator('#status')).toBeHidden();
+  expect(
+    await page
+      .locator('nav :is(#drone,#car,#motorbike,#bike,#walk)')
+      .evaluateAll((nodes) => nodes.map((n) => n.id)),
+  ).toEqual(['drone', 'car', 'motorbike', 'bike', 'walk']);
+  await page.locator('#motorbike').click();
+  const speed = page.locator('#car-speed'),
+    view = page.locator('#car-view');
+  await expect(speed).toHaveText(/^0 mph .*G1 .*-.*Brake/);
+  await expect(view).toHaveText('Cockpit');
+  await page.screenshot({ path: info.outputPath('chase.png') });
+  const look = (value: number) =>
+    page.evaluate(async (value) => {
+      const axes = navigator.getGamepads()[0]!.axes;
+      Object.assign(axes, { 2: value });
+      await new Promise(requestAnimationFrame);
+      await new Promise(requestAnimationFrame);
+    }, value);
+  await look(0.43);
+  await page.screenshot({ path: info.outputPath('quarter.png') });
+  await look(0);
+  await page.keyboard.press('v');
+  await expect(view).toHaveText('Chase');
+  await page.screenshot({ path: info.outputPath('cockpit.png') });
+  await press(3, 1);
+  await expect(view).toHaveText('Cockpit');
+  await press(7, 0.74);
+  await expect(speed).toHaveText(/^[1-9]\d mph/);
+  await expect(view).toHaveText('Cockpit');
+  await press(3, 0);
+  await press(5, 1);
+  await expect(speed).toContainText('G2');
+  await press(5, 0);
+  await press(7, 0);
+  await press(0, 1);
+  await expect(speed).toHaveText(/^0 mph .*Brake/);
+  await press(0, 0);
+  await page.locator('#car').click();
+  await expect(view).toHaveText('Driver');
+  await expect(speed).toContainText('D1');
+  await page.screenshot({ path: info.outputPath('car-day.png') });
+  await page.locator('#motorbike').click();
+  await expect(view).toHaveText('Cockpit');
+  await press(1, 1);
+  await expect(speed).toBeHidden();
+  expect(errors).toEqual([]);
+});
 
 test('Driving wind controls update and reset without moving a parked car', async ({ page }) => {
   await page.goto('/?demo=car');
@@ -241,6 +404,31 @@ test('Chrome gamepad hotplug, analogue driving, held buttons, drone and walking'
   await expect(page.locator('#walk-hint')).toContainText('WASD');
   await page.keyboard.press('m');
   await expect(page.locator('main')).not.toHaveAttribute('data-gamepad', '');
+});
+
+test('Drive past the former tree bases on Howden Hall Drive', async ({ page }, info) => {
+  const approach = {
+    ...street,
+    x: 4560.5,
+    y: 126,
+    z: 3910.12,
+    bearing: -2.17,
+    heading: -2.17,
+    distance: 140,
+  };
+  await page.goto('/' + encodeView(city, approach));
+  await expect(page.locator('#status')).toBeHidden();
+  await page.locator('#car').click();
+  await expect(page.locator('#car-speed')).toContainText('Brake');
+  await expect(page.locator('#minimap')).toHaveAttribute('aria-label', /Howden Hall Drive/);
+  await page.screenshot({ path: info.outputPath('howden.png') });
+  await page.keyboard.down('w');
+  await expect(page.locator('#car-speed')).toHaveText(/^[3-9]\d mph/);
+  await page.keyboard.up('w');
+  await page.keyboard.press('m');
+  const after = await readMap(page);
+  expect(after.x).toBeLessThan(4545);
+  expect(after.z).toBeGreaterThan(3920);
 });
 
 // Southbound at Alnwickhill Drive. The front axle used to hit an invisible

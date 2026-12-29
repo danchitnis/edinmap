@@ -1,6 +1,7 @@
 mod hud;
 use crate::interface::UI;
 mod icons;
+mod minimap;
 use crate::{atlas::Layer, Game};
 use egui::{
     pos2, vec2, Align2, Area, Color32, Context, FontId, Frame, Pos2, Rect, RichText, Stroke,
@@ -26,7 +27,85 @@ impl Game {
         self.stick = Vec2::ZERO;
         hud::edges(ctx);
         let map = self.nav.active;
+        let current = self.travel_choice();
+        // Draw one mode per frame. Creating the next dashboard before its
+        // first simulation tick would cache the width of an empty area.
+        let mut requested = None;
         let inset = UI.inset;
+        if !self.bike.riding && self.bike.ride.trainer.warning {
+            area("bike-warning", Align2::CENTER_BOTTOM, 0., 76.).show(ctx, |ui| {
+                if ui
+                    .button("Load unconfirmed · Check trainer · Dismiss")
+                    .clicked()
+                {
+                    self.bike.ride.trainer.warning = false;
+                }
+            });
+        }
+        if self.bike.editing && map {
+            self.bike
+                .ride
+                .route
+                .shade(|p, last| self.city.floor(&self.tiles, p, last));
+            let confirm = area("bike-edit", Align2::LEFT_TOP, 16., 82.)
+                .show(ctx, |ui| {
+                    panel()
+                        .show(ui, |ui| {
+                            self.visibility_control(ui);
+                            self.bike.editor(ui)
+                        })
+                        .inner
+                })
+                .inner;
+            if confirm {
+                self.nav.dismiss();
+                self.bike.editing = false;
+                let start = self.bike.ride.route.pins().next().unwrap();
+                self.select(start);
+                self.nav.landing = Some(crate::navigation::Landing::Cycling);
+            }
+        }
+        if !map && self.show_minimap {
+            minimap::draw(self, ctx);
+        }
+        if self.bike.riding {
+            let grade = self.renderer.vehicle_frame.map_or(0., |f| f.grade);
+            area("bike-hud", Align2::LEFT_TOP, 16., 82.).show(ctx, |ui| {
+                panel().inner_margin(12.).show(ui, |ui| {
+                    let screen = ctx.screen_rect();
+                    let side = self.bike.setup_open && screen.width() >= 680.;
+                    let height = (screen.height() - 180.).max(200.);
+                    // Reset both bounds each frame so the panel can grow and shrink.
+                    ui.set_width(if side { 568. } else { 254. });
+                    ui.set_max_height(height);
+                    ui.horizontal_top(|ui| {
+                        ui.vertical(|ui| {
+                            ui.set_width(254.);
+                            self.visibility_control(ui);
+                            self.bike.drivetrain(ui);
+                            egui::ScrollArea::vertical()
+                                .id_salt("ride-controls")
+                                .max_height(height - 90.)
+                                .show(ui, |ui| {
+                                    self.bike.dashboard(ui, grade, hud::bike_profile);
+                                    if !side && self.bike.setup_open {
+                                        self.bike.settings(ui);
+                                    }
+                                });
+                        });
+                        if side {
+                            ui.vertical(|ui| {
+                                ui.set_width(294.);
+                                egui::ScrollArea::vertical()
+                                    .id_salt("gear-config")
+                                    .max_height(height)
+                                    .show(ui, |ui| self.bike.settings(ui));
+                            });
+                        }
+                    });
+                })
+            });
+        }
         if map {
             self.annotate(ctx)
         }
@@ -48,18 +127,10 @@ impl Game {
                                 ctx.memory_mut(|mem| mem.request_focus("find".into()))
                             }
                         }
-                    } else {
-                        ui.label(
-                            RichText::new(if self.car.is_some() {
-                                "Car"
-                            } else if self.camera.fly {
-                                "Drone"
-                            } else {
-                                "Walking"
-                            })
-                            .strong()
-                            .color(ACCENT),
-                        );
+                    } else if let Some(mode) =
+                        UI.travel.iter().find(|item| Some(item.id) == current)
+                    {
+                        ui.label(RichText::new(&mode.name).strong().color(ACCENT));
                         ui.add_space(8.);
                     }
                 });
@@ -74,7 +145,9 @@ impl Game {
                                 (Text("P"), self.survey.open)
                             }
                             "clock-toggle" => (Glyph(&item.icon), self.clock.open),
-                            "share" if self.car.is_none() => (Glyph(&item.icon), self.share.open),
+                            "share" if self.driving.is_none() && !self.bike.riding => {
+                                (Glyph(&item.icon), self.share.open)
+                            }
                             "about" => (Glyph(&item.icon), self.nav.info),
                             "fullscreen" => (Glyph(&item.icon), self.window.fullscreen().is_some()),
                             "settings" => (Glyph(&item.icon), self.menu),
@@ -113,28 +186,17 @@ impl Game {
             hud::controls().show(ui, |ui| {
                 ui.spacing_mut().item_spacing.y = UI.gap;
                 for item in &UI.rail {
-                    let (icon, selected) = match item.id.as_str() {
-                        "compass" if self.car.is_none() => (
-                            North(if map {
-                                self.nav.orbit.yaw
-                            } else {
-                                self.camera.bearing()
-                            }),
-                            false,
-                        ),
-                        "in" | "out" | "home" if map => (Glyph(&item.icon), false),
-                        "perspective" if map => {
-                            (Text(if self.nav.orbit.flat { "3D" } else { "2D" }), false)
-                        }
-                        "walk" => (
-                            Glyph(&item.icon),
-                            !map && !self.camera.fly && self.car.is_none(),
-                        ),
-                        "car" => (Glyph(&item.icon), self.car.is_some()),
-                        "drone" => (Glyph(&item.icon), !map && self.camera.fly),
+                    let icon = match item.id.as_str() {
+                        "compass" if self.driving.is_none() && !self.bike.riding => North(if map {
+                            self.nav.orbit.yaw
+                        } else {
+                            self.camera.bearing()
+                        }),
+                        "in" | "out" | "home" if map => Glyph(&item.icon),
+                        "perspective" if map => Text(if self.nav.orbit.flat { "3D" } else { "2D" }),
                         _ => continue,
                     };
-                    if button(ui, icon, &item.label, selected) {
+                    if button(ui, icon, &item.label, false) {
                         match item.id.as_str() {
                             "compass" if map => self.nav.orbit.yaw = 0.,
                             "compass" if self.camera.fly => {
@@ -145,11 +207,29 @@ impl Game {
                             "out" => self.zoom(self.size() * 0.5, 1. / UI.zoom),
                             "home" => self.home(),
                             "perspective" => self.nav.orbit.flat = !self.nav.orbit.flat,
-                            "car" | "walk" | "drone" if selected => self.back_to_map(),
-                            "car" => self.drive(),
-                            "walk" | "drone" => self.travel(item.id == "drone"),
                             _ => unreachable!(),
                         }
+                    }
+                }
+                if !map {
+                    let title = if self.show_minimap {
+                        "Hide travel map"
+                    } else {
+                        "Show travel map"
+                    };
+                    if button(ui, Glyph("minimap"), title, self.show_minimap) {
+                        self.show_minimap = !self.show_minimap;
+                    }
+                }
+                for item in &UI.travel {
+                    let selected = current == Some(item.id);
+                    let label = if selected {
+                        "Return to map"
+                    } else {
+                        &item.label
+                    };
+                    if button(ui, Glyph(&item.icon), label, selected) {
+                        requested = Some(item.id);
                     }
                 }
             });
@@ -167,9 +247,11 @@ impl Game {
                     }
                 });
             });
-            if let Some(car) = self.car.as_mut() {
+            if let Some(ride) = self.driving.as_mut() {
+                let moto = self.renderer.model == crate::Model::Motorbike;
                 area("driver", Align2::LEFT_TOP, 16., 82.).show(ctx, |ui| {
                     hud::controls().show(ui, |ui| {
+                        ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
                         if let Some(f) = self.renderer.vehicle_frame {
                             ui.strong(format!(
                                 "{:.0} mph · {} · {:+.1}%{}",
@@ -177,7 +259,7 @@ impl Game {
                                 if f.gear < 0 {
                                     "R".to_string()
                                 } else {
-                                    format!("D{}", f.gear)
+                                    format!("{}{}", if moto { "G" } else { "D" }, f.gear)
                                 },
                                 f.grade * 100.,
                                 if f.animation[2] > 0. { " · Brake" } else { "" }
@@ -188,17 +270,19 @@ impl Game {
                             if ui
                                 .button(if f.animation[3] > 0. {
                                     "Chase · V"
+                                } else if moto {
+                                    "Cockpit · V"
                                 } else {
                                     "Driver · V"
                                 })
                                 .clicked()
                             {
-                                edinmap_travel::TravelMode::change_view(car);
+                                ride.change_view();
                             }
                         }
                     });
                 });
-            } else if !self.camera.fly {
+            } else if !self.camera.fly && !self.bike.riding {
                 let (x, y) = if ctx.screen_rect().width() < 440. {
                     (-16., -90.)
                 } else {
@@ -212,13 +296,15 @@ impl Game {
                     });
                 });
             }
-            self.travel_hud(ctx);
+            if !self.bike.riding {
+                self.travel_hud(ctx);
+            }
         }
         if self.nav.info {
             let mut browse = false;
             egui::Window::new("Map information and controls").frame(panel().inner_margin(16.)).open(&mut self.nav.info).collapsible(false).resizable(false).default_width(350.).show(ctx,|ui|{
                 ui.label("Drag to pan. Right-drag or Control-drag to rotate and tilt. Pinch or scroll to zoom. Use the arrow keys to pan and + or − to zoom.");
-                ui.label("Click to centre a location, double-click to zoom, or search by name. Select Walk or Drone to explore from the centre. Press M or Escape to return.");
+                ui.label("Click to centre a location, double-click to zoom, or search by name. Select Walk or Drone to explore from the centre. Select Bike to trace a route. Drag a point to move it, or Shift-click to remove it. Turn off snapping for free placement. Press M or Escape to return.");
                 ui.label("Walk with WASD or arrows. C opens the camera. Drag to aim, pinch or scroll to zoom and press Space to take a photo.");
                 ui.label("Drone · WASD travels, Q/E changes altitude. Left/right arrows steer, drag to look around and F faces forward.");
                 ui.label("Home fits the full map. R restores the opening view. F3 shows performance.");
@@ -253,6 +339,9 @@ impl Game {
                 );
             });
         });
+        if let Some(mode) = requested {
+            self.select_travel(mode);
+        }
     }
     fn search_ui(&mut self, ctx: &Context) {
         area("search", Align2::LEFT_TOP, 16., 76.).show(ctx, |ui| {
@@ -522,8 +611,8 @@ impl Game {
         }
     }
     fn travel_hud(&mut self, ctx: &Context) {
-        if !self.camera.fly {
-            let pad = if ctx.screen_rect().width() < 720. {
+        if !self.camera.fly && !self.gamepad.connected {
+            let pad = if self.driving.is_some() || ctx.screen_rect().width() < 720. {
                 area("walk-pad", Align2::LEFT_BOTTOM, 14., -34.)
             } else {
                 area("walk-pad", Align2::CENTER_BOTTOM, 0., -UI.dock_bottom)
@@ -551,16 +640,30 @@ impl Game {
                     14.,
                     ACCENT,
                 );
-                response.on_hover_text("Drag to walk");
+                response.on_hover_text(if self.driving.is_some() {
+                    "Drag to drive"
+                } else {
+                    "Drag to walk"
+                });
             });
         }
 
-        if self.car.is_some() {
+        if self.driving.is_some() {
             if ctx.screen_rect().width() > 850. {
-                area("drive-hint", Align2::LEFT_BOTTOM, 24., -52.).show(ctx, |ui| {
+                area(
+                    "drive-hint",
+                    Align2::LEFT_BOTTOM,
+                    if self.gamepad.connected { 24. } else { 124. },
+                    -52.,
+                )
+                .show(ctx, |ui| {
                     hud::label(
                         ui,
-                        "W/S drive · A/D steer · Space brake · V view",
+                        if self.gamepad.connected {
+                            "RT/LT drive · Stick steer · A brake · LB/RB shift · Y view · B map"
+                        } else {
+                            "W/S drive · A/D steer · Space brake · [ ] shift · V view"
+                        },
                         13.,
                         Color32::WHITE,
                     )
@@ -580,6 +683,10 @@ impl Game {
             let q = o.project(Vec3::new(p.x, y, p.y), size)?;
             Some(pos2(q.x, q.y))
         };
+        if self.bike.editing {
+            self.bike.annotate(&painter, screen);
+            return;
+        }
         self.nav.public.draw(
             &painter,
             self.target(),

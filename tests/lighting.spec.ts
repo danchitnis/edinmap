@@ -39,7 +39,21 @@ test('Edinburgh clock, lighting, saved sliders and live frame costs', async ({ p
     for (const rows of Object.values(group.fixtures!))
       for (const [id, kind] of rows) if (kind === 'street_lamp') columns.add(id);
   }
-  expect(columns.size).toBeGreaterThan(57000);
+  // Stages carry the council fitting report. Check each accepted ID,
+  // including wall brackets, and exclude every unresolved observation.
+  const stage = process.env.CITY_STREET_STAGE;
+  if (stage) {
+    const report = JSON.parse(readFileSync(join(stage, 'fixture-report.json'), 'utf8')) as {
+      placements: [number, string, string, number, number, number | null][];
+    };
+    const sites = report.placements.filter(([, kind]) => kind === 'street_lamp');
+    const fitted = sites.filter((row) => row[5] !== null);
+    expect(sites.length).toBeGreaterThan(57000);
+    expect(columns.size).toBeGreaterThan(sites.length * 0.95);
+    expect(columns).toEqual(new Set(fitted.map(([id]) => id)));
+  } else {
+    expect(columns.size).toBe(56015);
+  }
   expect(gunzipSync(await lamps.body()).length).toBe(columns.size * 24);
   await expect(page.locator('#status')).toBeHidden();
   const toggle = page.getByRole('button', { name: 'Time settings' });

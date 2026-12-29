@@ -38,7 +38,7 @@ pub(super) fn edges(ctx: &Context) {
     }
     p.add(mesh);
 }
-fn text(p: &Painter, at: Pos2, align: Align2, s: &str, font: FontId, color: Color32) {
+pub(super) fn text(p: &Painter, at: Pos2, align: Align2, s: &str, font: FontId, color: Color32) {
     let g = p.layout_no_wrap(s.into(), font, color);
     let origin = align.anchor_size(at, g.size()).min;
     for d in [vec2(0., 1.5), vec2(-1., 0.), vec2(1., 0.), vec2(0., -1.)] {
@@ -248,56 +248,61 @@ pub(super) fn travel(g: &Game, ctx: &Context) {
             "SPEED",
             &format!("{:.1} m/s", g.speed),
         );
-        let extent = profile
-            .heights
-            .iter()
-            .flatten()
-            .map(|y| (*y as f32 - c.pos.y).abs())
-            .fold(0.5, f32::max);
-        let mid = origin + vec2(110., 69.);
-        let line: Vec<_> = profile
-            .heights
-            .iter()
-            .enumerate()
-            .filter_map(|(i, h)| {
-                h.map(|y| mid + vec2((i as f32 - 10.) * 11., -19. * (y as f32 - c.pos.y) / extent))
-            })
-            .collect();
-        if line.len() > 1 {
-            let mut slope = Mesh::default();
-            for (i, &q) in line.iter().enumerate() {
-                slope.colored_vertex(q, Color32::from_rgba_unmultiplied(100, 224, 255, 120));
-                slope.colored_vertex(pos2(q.x, mid.y + 22.), Color32::TRANSPARENT);
-                let j = 2 * i as u32;
-                if i > 0 {
-                    slope.add_triangle(j - 2, j - 1, j);
-                    slope.add_triangle(j - 1, j, j + 1);
-                }
-            }
-            p.add(slope);
-            p.add(egui::Shape::line(
-                line.clone(),
-                Stroke::new(4_f32, Color32::from_black_alpha(105)),
-            ));
-            p.add(egui::Shape::line(line, Stroke::new(1.8_f32, ACCENT)));
-        }
-        p.circle_filled(mid, 5., Color32::from_black_alpha(155));
-        p.circle_filled(mid, 3., Color32::WHITE);
-        for (x, label) in [(-98., "−5 m"), (0., "0"), (98., "+5 m")] {
-            text(
-                &p,
-                mid + vec2(x, 26.),
-                Align2::CENTER_TOP,
-                label,
-                FontId::monospace(11.),
-                Color32::WHITE,
-            );
-        }
+        plot(
+            &p,
+            origin + vec2(110., 69.),
+            &profile.heights.map(|y| y.map(|v| v as f32 - c.pos.y)),
+        );
         UI.walk_hint.as_str()
     };
     if ctx.screen_rect().width() > 850. {
         area("movement-hint", Align2::LEFT_BOTTOM, 24., -52.)
             .interactable(false)
             .show(ctx, |ui| label(ui, hint, 13., Color32::WHITE));
+    }
+}
+
+pub(super) fn bike_profile(ui: &mut Ui, rise: &[Option<f32>; 21]) {
+    let (r, _) = ui.allocate_exact_size(vec2(220., 64.), Sense::hover());
+    plot(ui.painter(), r.center_top() + vec2(0., 23.), rise);
+}
+
+fn plot(p: &Painter, mid: Pos2, rise: &[Option<f32>; 21]) {
+    let extent = rise.iter().flatten().map(|y| y.abs()).fold(0.5, f32::max);
+
+    let line: Vec<_> = rise
+        .iter()
+        .enumerate()
+        .filter_map(|(i, h)| h.map(|y| mid + vec2((i as f32 - 10.) * 11., -19. * y / extent)))
+        .collect();
+    if line.len() > 1 {
+        let mut slope = Mesh::default();
+        for (i, &q) in line.iter().enumerate() {
+            slope.colored_vertex(q, Color32::from_rgba_unmultiplied(100, 224, 255, 120));
+            slope.colored_vertex(pos2(q.x, mid.y + 22.), Color32::TRANSPARENT);
+            let j = 2 * i as u32;
+            if i > 0 {
+                slope.add_triangle(j - 2, j - 1, j);
+                slope.add_triangle(j - 1, j, j + 1);
+            }
+        }
+        p.add(slope);
+        p.add(egui::Shape::line(
+            line.clone(),
+            Stroke::new(4_f32, Color32::from_black_alpha(105)),
+        ));
+        p.add(egui::Shape::line(line, Stroke::new(1.8_f32, ACCENT)));
+    }
+    p.circle_filled(mid, 5., Color32::from_black_alpha(155));
+    p.circle_filled(mid, 3., Color32::WHITE);
+    for (x, label) in [(-98., "−5 m"), (0., "0"), (98., "+5 m")] {
+        text(
+            p,
+            mid + vec2(x, 26.),
+            Align2::CENTER_TOP,
+            label,
+            FontId::monospace(11.),
+            Color32::WHITE,
+        );
     }
 }

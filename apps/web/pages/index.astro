@@ -71,6 +71,7 @@ const icons = {
       style={`--inset:${ui.inset}px;--control:${ui.button}px;--rail-gap:${ui.gap}px;--dock-bottom:${ui.dockBottom}px`}
     >
       <canvas
+        id="world"
         tabindex="0"
         aria-label={`Interactive 3D terrain map of ${city.name}. Drag to pan, right-drag or Ctrl-drag to rotate and tilt, scroll to zoom. Use arrow keys to pan, plus and minus to zoom, and Home to reset.`}
       ></canvas>
@@ -188,17 +189,12 @@ const icons = {
           Drive from the map centre · W/S to accelerate or reverse, A/D to steer, Space to brake and
           V to switch views.
         </p>
+        <p>Bike · Click to trace a route. Drag points to move them. Shift-click to remove. Turn off snapping for free placement. Confirm the route. Use [ and ] to shift in Virtual shifting or to adjust the ERG target by 5 W.</p>
         <p>Drone · Q/E changes altitude. Arrows steer. F faces forward. Hold Shift for speed.</p>
       </section>
       <nav aria-label="Map controls">
         {ui.rail.map(({ id, icon, label }) => (
-          <button
-            class="icon"
-            id={id}
-            aria-label={label}
-            title={label}
-            aria-pressed={id === 'walk' || id === 'drone' || id === 'car' ? 'false' : undefined}
-          >
+          <button class="icon" id={id} aria-label={label} title={label}>
             {icon === 'north' ? (
               <svg viewBox="0 0 40 40" aria-hidden="true">
                 <path d="M20 2 13 22 20 18 27 22Z" fill="var(--accent)" />
@@ -213,7 +209,18 @@ const icons = {
             )}
           </button>
         ))}
+        <button class="icon" id="minimap-toggle" aria-pressed="true" aria-label="Travel map" title="Hide travel map" aria-controls="minimap">
+          <svg><use href="#i-minimap" /></svg>
+        </button>
+        <div role="group" aria-label="Travel modes" id="travel-modes">
+          {ui.travel.map(({ id, icon, label }) => (
+            <button class="icon" id={id} aria-label={label} title={label} aria-pressed="false">
+              <svg><use href={'#i-' + icon} /></svg>
+            </button>
+          ))}
+        </div>
       </nav>
+      <canvas id="minimap" role="img" aria-label="Travel map" hidden></canvas>
       <div id="flight-panel">
         <dl>
           <div>

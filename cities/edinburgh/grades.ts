@@ -5,13 +5,26 @@ const intervals = 250;
 const stride = intervals + 1;
 const spacing = 2.5;
 type Grid = { x: number; z: number; cols?: number; rows?: number; step?: number };
-export type Grade = Grid & { nodes: Int32Array };
+export type Grade = Grid & {
+  nodes: Int32Array;
+  street?: { x: number; z: number; width: number; samples: Map<number, number> };
+};
 export type Grades = ReadonlyMap<number, Grade>;
 
 // Each grid node stores signed centimetres and a 0–100% blend with the
 // original survey. Interpolate the weighted heights so an empty neighbour
 // fades towards the raw ground instead of pulling the street to sea level.
 export function fittedHeight(grid: Grade, x: number, z: number, raw: number) {
+  // Repair only full-resolution ground samples. Apply existing fitted grades
+  // afterwards so engineered bridge and estate levels retain precedence.
+  if (grid.street && raw >= -100) {
+    const { x: left, z: top, width, samples } = grid.street;
+    const i = (x - left) * 2 - 0.5,
+      j = (z - top) * 2 - 0.5;
+    if (Number.isInteger(i) && Number.isInteger(j) && i >= 0 && j >= 0 && i < width && j < width)
+      raw = samples.get(j * width + i) ?? raw;
+  }
+  if (!grid.nodes.length) return raw;
   const { step = spacing, cols = stride, rows = stride } = grid;
   const u = (x - grid.x) / step,
     v = (z - grid.z) / step;
@@ -79,16 +92,23 @@ export function gradePatch({ patch, samples }: Raster, grades: Grades) {
     h = bottom - top;
   let result = samples;
   for (const grid of grades.values()) {
-    const col = Math.max(0, Math.ceil((grid.x - x0) / step)),
-      row = Math.max(0, Math.ceil((grid.z - z0) / step));
-    const endX = Math.min(
-      w,
-      Math.ceil((grid.x + (grid.step ?? spacing) * ((grid.cols ?? stride) - 1) - x0) / step),
+    // A local bridge or castle grade can cover just part of the tile.
+    // Sparse survey repairs still apply outside those engineered patches.
+    const { street } = grid;
+    const xMin = Math.min(grid.x, street?.x ?? grid.x);
+    const zMin = Math.min(grid.z, street?.z ?? grid.z);
+    const xMax = Math.max(
+      grid.x + (grid.step ?? spacing) * ((grid.cols ?? stride) - 1),
+      street ? street.x + street.width / 2 : grid.x,
     );
-    const endZ = Math.min(
-      h,
-      Math.ceil((grid.z + (grid.step ?? spacing) * ((grid.rows ?? stride) - 1) - z0) / step),
+    const zMax = Math.max(
+      grid.z + (grid.step ?? spacing) * ((grid.rows ?? stride) - 1),
+      street ? street.z + street.width / 2 : grid.z,
     );
+    const col = Math.max(0, Math.ceil((xMin - x0) / step)),
+      row = Math.max(0, Math.ceil((zMin - z0) / step));
+    const endX = Math.min(w, Math.ceil((xMax - x0) / step));
+    const endZ = Math.min(h, Math.ceil((zMax - z0) / step));
     if (col >= endX || row >= endZ) continue;
     for (let j = row; j < endZ; j++)
       for (let i = col; i < endX; i++) {

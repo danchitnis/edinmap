@@ -68,8 +68,10 @@ impl StreetModel {
         Ok(())
     }
     pub fn height(&self, p: Vec2) -> Option<f32> {
+        let mut seam = None;
+        let mut nearest = 1e-6;
         for &n in self.cells.get(&(key(p.x), key(p.y)))? {
-            let [_, i, j, k] = self.faces[n];
+            let [kind, i, j, k] = self.faces[n];
             let [a, b, c] = [self.vertices[i], self.vertices[j], self.vertices[k]];
             let xy = |v: [f32; 3]| Vec2::new(v[0], v[2]);
             let (u, v, q) = (xy(b) - xy(a), xy(c) - xy(a), p - xy(a));
@@ -81,8 +83,19 @@ impl StreetModel {
             if m >= -1e-5 && t >= -1e-5 && m + t <= 1.00001 {
                 return Some(a[1] + m * (b[1] - a[1]) + t * (c[1] - a[1]));
             }
+            // Match surfaceAt for rounded joins between ramp and road triangles.
+            if kind != 1 || m < -0.01 || t < -0.01 || m + t > 1.01 {
+                continue;
+            }
+            let total = (1. - m - t).max(0.) + m.max(0.) + t.max(0.);
+            let (mb, tc) = (m.max(0.) / total, t.max(0.) / total);
+            let d2 = (u * (mb - m) + v * (tc - t)).length_squared();
+            if d2 < nearest {
+                nearest = d2;
+                seam = Some(a[1] + mb * (b[1] - a[1]) + tc * (c[1] - a[1]));
+            }
         }
-        None
+        seam
     }
     // Mark only texels fully covered by a replacement. Alpha in the base
     // street map is otherwise binary (grass or solid), so 128 is reserved.
@@ -121,6 +134,15 @@ impl StreetModel {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn rounded_road_join_only_covers_submillimetre_gaps() {
+        let mut s: StreetModel = serde_json::from_str(
+            r#"{"version":1,"vertices":[[0,60,0],[2,60,0],[0,60,2]],"faces":[[1,0,1,2]],"solids":[]}"#,
+        ).unwrap();
+        s.prepare().unwrap();
+        assert_eq!(s.height(Vec2::new(1., 1.0002)), Some(60.));
+        assert_eq!(s.height(Vec2::new(1., 1.002)), None);
+    }
     #[test]
     fn measure_pavement_through_post_but_only_block_its_own_level() {
         let mut s:StreetModel=serde_json::from_str(r#"{"version":1,"vertices":[[0,60,0],[2,60,0],[0,60.12,2]],"faces":[[2,0,1,2]],"solids":[[0.5,1,60,0.05,0.05,0]]}"#).unwrap();

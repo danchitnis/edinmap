@@ -287,11 +287,6 @@ def add_area(name, centre, rows, observations, meshes, audit, city=None):
             if q.distance(p) <= 2.5:
                 ramps.append(sh.LineString([p, q]))
     drops = sh.union_all(ramps)
-    bumps = [
-        (a, b, 4 if kind == "table" else 1.8)
-        for _, a, b, kind, _ in nodes
-        if kind in ("hump", "table", "bump", "cushion")
-    ]
     # A shared lattice constrains the maximum face span and matches edge cuts.
     step = 5 if city is None else 25
     xx, yy = np.meshgrid(
@@ -346,14 +341,8 @@ def add_area(name, centre, rows, observations, meshes, audit, city=None):
 
         @lru_cache(None)
         def road_at(a, b):
-            bump = max(
-                [0]
-                + [
-                    max(0, min(1, (1 - math.hypot(a - u, b - v) / w) * 2))
-                    for u, v, w in bumps
-                ]
-            )
-            return height(a, b) + 0.025 + 0.075 * bump
+            # The final road-only pass fits calming features across cell seams.
+            return height(a, b) + 0.025
 
         def foot_at(a, b):
             return road_at(a, b) + raise_at(a, b)
@@ -384,21 +373,6 @@ def add_area(name, centre, rows, observations, meshes, audit, city=None):
                 ]
             else:
                 pieces = [poly]
-            if bumps and kind == 1:
-                for bx, by, radius in bumps:
-                    edge = sh.Point(bx, by)
-                    for r in [radius, radius / 2]:
-                        shape = edge.buffer(r, quad_segs=5)
-                        pieces = [
-                            q
-                            for g in pieces
-                            if not g.is_empty
-                            for q in (
-                                [g.difference(shape), g.intersection(shape)]
-                                if g.intersects(shape)
-                                else [g]
-                            )
-                        ]
             for piece in pieces:
                 for area in parts(piece):
                     for polygon in parts(

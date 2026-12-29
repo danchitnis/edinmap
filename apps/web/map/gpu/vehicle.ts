@@ -3,6 +3,8 @@ import type { TravelFrame } from '../../../../modes/runtime.ts';
 import { Matrix4, Vector3 } from 'three';
 import { uploadBuffer } from './resources.ts';
 type Visual = {
+  cycling?: boolean;
+  motorbike?: boolean;
   shader: string;
   mesh: { vertices: number[]; indices: number[]; cabin?: number[] };
   contactShadow: boolean;
@@ -13,7 +15,7 @@ export const vehicle: { frame?: TravelFrame; visual?: Visual } = {};
 export function vehiclePass(
   device: GPUDevice,
   format: GPUTextureFormat,
-  { mesh, shader, contactShadow }: Visual,
+  { mesh, shader, contactShadow, motorbike }: Visual,
   bytes: number,
 ) {
   const module = device.createShaderModule({ code: shader });
@@ -57,26 +59,30 @@ export function vehiclePass(
     size: params.byteLength,
     usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
   });
-  const probe = streetProbe(device, format, bytes);
+  const probe = mesh.cabin || motorbike ? streetProbe(device, format, bytes) : undefined;
   function variant(count: number) {
     const pipeline = create(count);
     const group = device.createBindGroup({
       layout: pipeline.getBindGroupLayout(0),
       entries: [
         { binding: 0, resource: { buffer } },
-        { binding: 1, resource: probe.view },
-        { binding: 3, resource: probe.rearView },
-        {
-          binding: 2,
-          resource: device.createSampler({ minFilter: 'linear', magFilter: 'linear' }),
-        },
+        ...(probe
+          ? [
+              { binding: 1, resource: probe.view },
+              { binding: 3, resource: probe.rearView },
+              {
+                binding: 2,
+                resource: device.createSampler({ minFilter: 'linear', magFilter: 'linear' }),
+              },
+            ]
+          : []),
       ],
     });
     return { pipeline, group };
   }
   const variants = { single: variant(1), multi: variant(4) };
   return {
-    capture: probe.capture,
+    capture: probe?.capture,
     draw(
       pass: GPURenderPassEncoder,
       frame: TravelFrame,
@@ -119,7 +125,7 @@ export function vehiclePass(
       } else pass.drawIndexed(mesh.indices.length);
     },
     dispose() {
-      probe.dispose();
+      probe?.dispose();
       vertices.destroy();
       indices.destroy();
       buffer.destroy();

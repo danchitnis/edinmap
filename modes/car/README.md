@@ -15,7 +15,7 @@ The car starts with the brakes and rear brake lights on. Apply forward or revers
 | [ / ] | Request a downshift / upshift |
 | M | Return to the map |
 
-With a [gamepad in Chrome](../../controllers/README.md), steer with the left stick and drive with the triggers. Use the bottom button to brake, the top button for the camera and the right stick to look around. The clock controls the street lighting. Try 23:00 in October.
+With a [gamepad in Chrome or the Mac app](../../controllers/README.md), steer with the left stick and drive with the triggers. Use the bottom button to brake, the top button for the camera and the right stick to look around. The clock controls the street lighting. Try 23:00 in October.
 
 The chase view looks straight along the centreline. Release the right stick to recentre after looking around. The steering keeps full lock at parking speeds and progressively reduces the available wheel angle at speed. Small analogue steering inputs have a softer response near centre.
 
@@ -23,7 +23,7 @@ The chase view looks straight along the centreline. Release the right stick to r
 
 In driving mode, use the settings sliders on the web or **Settings → Driving wind** on Mac. Speed ranges from calm to 30 m/s. The bearing is where the wind comes from, measured clockwise from north. For example, 270° pushes the car east. The wind is steady and simulated. It starts at zero. The desktop viewer remembers your selection.
 
-The [shared Rust simulation](dynamics.rs) advances in steps of at most 1/120 second. The fictional GT weighs 1,420 kg and drives its rear wheels. It uses a single slip angle per axle, with separate grip limits for all four tyres. Heavy braking consumes some of the grip available for cornering. At parking speeds the model blends into a rolling constraint so that small steering inputs remain predictable.
+The [shared Rust simulation](dynamics.rs) advances in steps of at most 1/120 second. The fictional GT weighs 1,420 kg and drives its rear wheels. It uses a single slip angle per axle, with separate grip limits for all four tyres. Brake force follows the load on each tyre as weight moves forwards. Heavy braking leaves some grip for steering and for damping small sideways movements. At parking speeds the model blends into a rolling constraint so that small steering inputs remain predictable.
 
 Four road heights position the wheels. A damped spring model moves the body vertically, pitches it under acceleration and braking and rolls it in corners. Bumps affect the load on the tyres. The cockpit follows the body. The chase view stays centred and moves closer where mapped obstacles block the camera.
 

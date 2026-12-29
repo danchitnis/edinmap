@@ -148,6 +148,7 @@ function underDecks(id: number) {
 export function prepareDecks(tile: Tile, id: number, dean?: DeanData) {
   const bridges = localDecks.get(id);
   if (!bridges) return;
+  const street = tile.grade?.street;
   if (id === deanCell) {
     if (!dean || dean.cols !== 1221 || dean.rows !== 741 || dean.step !== 0.5)
       throw Error('Unexpected Dean Village grid');
@@ -178,6 +179,7 @@ export function prepareDecks(tile: Tile, id: number, dean?: DeanData) {
       (tile.retaining ??= []).push(edge);
     }
   } else tile.grade = underDecks(id);
+  if (street && tile.grade) tile.grade.street = street;
   tile.id = id;
   if (id === stationCell) {
     // Two nested station footprints picked up the bridge deck as their roof.

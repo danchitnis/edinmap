@@ -26,7 +26,7 @@ for (const width of [390, 1180]) {
     expect(Number(style?.match(/rotate\(([-.0-9]+)rad/)?.[1])).toBeCloseTo(-openingView.bearing, 5);
     expect(imagery).toEqual([]);
     for (const [selector, group] of [
-      ['nav', ui.rail],
+      ['nav', [...ui.rail, ...ui.travel]],
       ['.tools', ui.tools],
       ['.dock', ui.dock],
     ] as const) {

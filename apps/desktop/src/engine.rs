@@ -10,7 +10,12 @@ pub struct Engine {
     _stream: cpal::Stream,
 }
 impl Engine {
-    pub fn start() -> anyhow::Result<Self> {
+    pub fn start(motorbike: bool) -> anyhow::Result<Self> {
+        let tone = if motorbike {
+            edinmap_travel::motorbike::tone
+        } else {
+            edinmap_travel::car::tone
+        };
         let device = cpal::default_host()
             .default_output_device()
             .ok_or_else(|| anyhow::anyhow!("No output device"))?;
@@ -28,7 +33,7 @@ impl Engine {
                     hz += (pitch - hz) * 16. / rate;
                     gain += (volume - gain) * 20. / rate;
                     phase = (phase + hz / rate).fract();
-                    frame.fill(gain * edinmap_travel::car::tone(phase));
+                    frame.fill(gain * tone(phase));
                 }
             },
             |err| eprintln!("Engine audio: {err}"),

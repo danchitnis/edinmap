@@ -15,7 +15,11 @@ thread_local! {
 }
 #[no_mangle]
 pub extern "C" fn start(index: usize) {
-    MODE.with(|m| *m.borrow_mut() = ["walk", "drone", "car"].get(index).and_then(|id| enter(id)));
+    MODE.with(|m| {
+        *m.borrow_mut() = ["walk", "drone", "car", "motorbike"]
+            .get(index)
+            .and_then(|id| enter(id))
+    });
 }
 #[no_mangle]
 pub extern "C" fn view() {
@@ -30,11 +34,16 @@ pub extern "C" fn shift(direction: i32) {
     });
 }
 #[no_mangle]
-pub extern "C" fn car_landing(x: f32, z: f32, yaw: f32) -> *const f32 {
+pub extern "C" fn vehicle_landing(x: f32, z: f32, yaw: f32, motorcycle: bool) -> *const f32 {
     // NaN requests the top surface before an axle has a reference height.
-    let Some(pose) = car::landing(Vec2::new(x, z), yaw, |p, last| {
-        floor(p, last.unwrap_or(f32::NAN))
-    }) else {
+    let sample = |p, last: Option<f32>| floor(p, last.unwrap_or(f32::NAN));
+    let focus = Vec2::new(x, z);
+    let pose = if motorcycle {
+        motorbike::landing(focus, yaw, sample)
+    } else {
+        car::landing(focus, yaw, sample)
+    };
+    let Some(pose) = pose else {
         return std::ptr::null();
     };
     OUTPUT.with(|o| {
@@ -81,6 +90,9 @@ pub extern "C" fn tick(
         wind: car::wind(wind_speed, wind_from),
     };
     let f = MODE.with(|m| m.borrow_mut().as_mut().unwrap().tick(pose, input, &floor));
+    export_frame(f)
+}
+fn export_frame(f: Frame) -> *const f32 {
     OUTPUT.with(|o| {
         let mut a = o.borrow_mut();
         a[..3].copy_from_slice(&f.body.position.to_array());
@@ -106,6 +118,10 @@ pub extern "C" fn tick(
 #[no_mangle]
 pub extern "C" fn tone(phase: f32) -> f32 {
     car::tone(phase)
+}
+#[no_mangle]
+pub extern "C" fn motorbike_tone(phase: f32) -> f32 {
+    motorbike::tone(phase)
 }
 #[no_mangle]
 pub extern "C" fn pace(grade: f64) -> f64 {
@@ -161,5 +177,237 @@ pub extern "C" fn survey(x: f64, y: f64, z: f64, dx: f64, dz: f64) -> *const f64
         }
         values[21] = result.grade.unwrap_or(f64::NAN);
         values.as_ptr()
+    })
+}
+
+thread_local! {
+    static BIKE: RefCell<cycling::Ride>=RefCell::new(cycling::Ride::default());
+    static POINTS:RefCell<Vec<f32>>=const{RefCell::new(Vec::new())};
+    static PACKET:RefCell<[u8;128]>=const{RefCell::new([0;128])};
+}
+#[no_mangle]
+pub extern "C" fn bike_street(x: f32, z: f32, u: f32, v: f32, width: f32, path: bool) {
+    BIKE.with_borrow_mut(|b| {
+        let segment = StreetSegment {
+            a: Vec2::new(x, z),
+            b: Vec2::new(u, v),
+            width,
+        };
+        if path {
+            b.route.pathway(segment)
+        } else {
+            b.route.street(segment)
+        }
+    })
+}
+#[no_mangle]
+pub extern "C" fn bike_area_buffer(n: usize) -> *mut f32 {
+    POINTS.with_borrow_mut(|out| {
+        out.resize(n, 0.);
+        out.as_mut_ptr()
+    })
+}
+#[no_mangle]
+pub extern "C" fn bike_area(road: bool) {
+    POINTS.with_borrow(|data| {
+        let mut rings = Vec::new();
+        let mut rest = &data[..];
+        while let Some((&count, values)) = rest.split_first() {
+            let n = count as usize;
+            if n > values.len() || n % 2 != 0 {
+                return;
+            }
+            rings.push(
+                values[..n]
+                    .chunks_exact(2)
+                    .map(|v| Vec2::new(v[0], v[1]))
+                    .collect(),
+            );
+            rest = &values[n..];
+        }
+        BIKE.with_borrow_mut(|b| {
+            if road {
+                b.route.carriageway(rings)
+            } else {
+                b.route.pavement(rings)
+            }
+        });
+    });
+}
+#[no_mangle]
+pub extern "C" fn bike_edit(x: f32, z: f32, index: i32) -> bool {
+    BIKE.with_borrow_mut(|b| match index {
+        -7 => {
+            b.route.freehand = x == 0.;
+            true
+        }
+        -6 => {
+            b.route.undo();
+            true
+        }
+        -5 => {
+            b.route.end_drag(x != 0.);
+            true
+        }
+        -4 => b.route.drag_to(Vec2::new(x, z)),
+        -3 => b.route.begin_drag(x as usize),
+        -2 => {
+            b.route.clear();
+            true
+        }
+        -1 => b.route.add(Vec2::new(x, z)),
+        _ => {
+            b.route.remove(index as usize);
+            true
+        }
+    })
+}
+#[no_mangle]
+pub extern "C" fn bike_path() -> *const f32 {
+    POINTS.with_borrow_mut(|out| {
+        BIKE.with_borrow_mut(|b| {
+            let r = &mut b.route;
+            r.shade(|p, last| floor(p, last.unwrap_or(f32::NAN)));
+            out.clear();
+            out.extend([
+                r.pins().len() as f32,
+                r.path.len() as f32,
+                r.length(),
+                r.valid() as u8 as f32,
+                r.can_undo() as u8 as f32,
+            ]);
+            for p in r.pins() {
+                out.extend(p.to_array())
+            }
+            for (q, &colour) in r.path.iter().zip(&r.colours) {
+                out.extend([q.x, q.y, colour as f32])
+            }
+            out.as_ptr()
+        })
+    })
+}
+#[no_mangle]
+pub extern "C" fn bike_tick(dt: f32, now: f64, y: f32) -> *const f32 {
+    BIKE.with_borrow_mut(|b| {
+        b.tick(dt, now, y, &floor)
+            .map_or(std::ptr::null(), export_frame)
+    })
+}
+#[no_mangle]
+pub extern "C" fn bike_state(now: f64) -> *const f32 {
+    POINTS.with_borrow_mut(|out| {
+        BIKE.with_borrow(|b| {
+            let g = &b.gears;
+            let t = &b.trainer;
+            let sample = t.sample(now);
+            out.clear();
+            out.extend([
+                b.distance,
+                g.watts.unwrap_or(f32::NAN),
+                g.rpm,
+                g.speed,
+                g.pair.0 as f32,
+                g.pair.1 as f32,
+                g.preset as f32,
+                g.coasting as u8 as f32,
+                b.paused as u8 as f32,
+                b.finished as u8 as f32,
+                t.ready() as u8 as f32,
+                t.stopping as u8 as f32,
+                t.warning as u8 as f32,
+                sample.is_some() as u8 as f32,
+                b.live as u8 as f32,
+                t.active as u8 as f32,
+                g.blocked as u8 as f32,
+                t.confirmed as f32,
+                g.rings().len() as f32,
+                g.required,
+                g.floor().unwrap_or(f32::NAN),
+                g.torque(),
+                g.usable as f32,
+                t.resistance.map_or(f32::NAN, |r| r as f32),
+                b.crank,
+                g.automatic as u8 as f32,
+                g.erg as u8 as f32,
+                g.target as f32,
+                t.erg_ready() as u8 as f32,
+                t.profile_kg.unwrap_or(f32::NAN),
+                g.cogs().len() as f32,
+                g.at_minimum as u8 as f32,
+                g.can_downshift() as u8 as f32,
+                g.minimum_ratio,
+                b.chain_phase,
+                b.rear_angle,
+            ]);
+            out.extend(g.rings().iter().chain(g.cogs()).map(|&t| t as f32));
+            out.extend(b.profile.map(|h| h.unwrap_or(f32::NAN)));
+            out.as_ptr()
+        })
+    })
+}
+#[no_mangle]
+pub extern "C" fn bike_action(code: u32, x: f64, y: f32, z: f32) -> bool {
+    BIKE.with_borrow_mut(|b| {
+        match code {
+            0 => b.confirm(),
+            1 => return b.resume(y != 0., x),
+            2 => b.pause(),
+            3 => b.gears.shift(x as i8),
+            4 => b.gears.select(x as usize, y as u8, z as u8),
+            5 => b.demo_rpm = (x as f32).clamp(0., 150.),
+            6 if b.paused => {
+                b.gears.mass = (x as f32).clamp(35., 200.);
+                b.gears.wheel = y.clamp(1., 3.);
+                b.gears.inertia = z != 0.;
+            }
+            7 => {
+                b.trainer.lost();
+                if b.live {
+                    b.pause()
+                }
+            }
+            8 => {
+                b.trainer = Default::default();
+            }
+            9 if b.paused => {
+                b.gears.environment = cycling::Environment {
+                    wind: (x as f32).clamp(-30., 30.),
+                    rolling: y.clamp(0., 0.0255),
+                    drag: z.clamp(0., 2.55),
+                };
+            }
+            12 => return b.set_erg(x != 0.),
+            11 => b.gears.set_automatic(x != 0.),
+            10 if b.paused && (9..=12).contains(&(x as usize)) => {
+                return PACKET.with_borrow(|buf| {
+                    let n = b.gears.rings().len();
+                    b.gears
+                        .customize(buf[..n].to_vec(), buf[n..n + x as usize].to_vec())
+                })
+            }
+            _ => return false,
+        };
+        true
+    })
+}
+#[no_mangle]
+pub extern "C" fn bike_buffer() -> *mut u8 {
+    PACKET.with_borrow_mut(|p| p.as_mut_ptr())
+}
+#[no_mangle]
+pub extern "C" fn bike_packet(id: u16, len: usize, now: f64) {
+    if len <= 128 {
+        PACKET.with_borrow(|p| BIKE.with_borrow_mut(|b| b.trainer.packet(id, &p[..len], now)))
+    }
+}
+#[no_mangle]
+pub extern "C" fn bike_poll(now: f64) -> usize {
+    BIKE.with_borrow_mut(|b| {
+        if let Some(cmd) = b.trainer.poll(now) {
+            PACKET.with_borrow_mut(|p| p[..cmd.len()].copy_from_slice(&cmd));
+            cmd.len()
+        } else {
+            0
+        }
     })
 }

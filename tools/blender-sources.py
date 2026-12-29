@@ -13,21 +13,30 @@ def inventory():
     )
 
 
-source, destination = (Path(p).resolve() for p in sys.argv[sys.argv.index("--") + 1 :])
+args = sys.argv[sys.argv.index("--") + 1 :]
+source, destination = (Path(p).resolve() for p in args[:2])
+projects = ("facades", "foliage", "joinery", "landmarks", "mineral", "sections")
+if args[2:] == ["--vehicles"]:
+    projects = ("Forth", "Cyclist", "Motorbike")
+elif args[2:]:
+    raise ValueError("Expected source, destination and optional --vehicles")
 destination.mkdir(parents=True, exist_ok=False)
-for name in ("facades", "foliage", "joinery", "landmarks", "mineral", "sections"):
+for name in projects:
     filename = name + ".blend"
     bpy.ops.wm.open_mainfile(filepath=str(source / filename), load_ui=False)
     before = inventory()
     if not before or bpy.data.libraries or bpy.data.texts:
         raise ValueError("Scene is empty or has external libraries or scripts")
     for scene in bpy.data.scenes:
+        # Blender can retain bytes after the NUL when replacing a longer path.
+        scene.render.filepath = " " * 1023
         scene.render.filepath = "//" + name + ".png"
     target = destination / filename
     for screen in bpy.data.screens:
         for area in screen.areas:
             for space in area.spaces:
                 if space.type == "FILE_BROWSER" and space.params:
+                    space.params.directory = b" " * 767
                     space.params.directory = b"//"
             if name == "facades" and area.type == "VIEW_3D":
                 view = area.spaces.active

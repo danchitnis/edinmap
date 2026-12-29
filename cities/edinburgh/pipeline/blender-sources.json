@@ -1,8 +1,11 @@
 {
-  "facades.blend": "7cc205dc1da64b88538d10cc7b4d9ba8e9f82a056bf0bf4f0878086b4140ba70",
-  "foliage.blend": "19574d21c41e1177f4f9b3d108da0699fb45c21b17602c67b097e2623d88498a",
-  "joinery.blend": "038e12eac721a222ed784e91b239d5e17365ca1e4d8bff89fcdac6adebb0e4a6",
-  "landmarks.blend": "4efcbf32f1e50b328998567c081172a874c9b540800a836740cca36de6c2c980",
-  "mineral.blend": "3d535e96e3d4bfdccc8ffd65ff4ec1917a2eb360a1c58825cdc979e44ef273c5",
-  "sections.blend": "340ca72d164c3ff08fcaf053582e6c429616c09b9a68a15e249be4a87786b234"
+  "facades.blend": "f84feb5081d258abfab31fd81caa9c558654577e9ecc7f50d94de4e3b8d8749f",
+  "foliage.blend": "9fef128e19d9a23f8fa61e31f7967547bab3b813a46c7e91865e9de15246dbaa",
+  "joinery.blend": "4546b573dfecf9562cf39ec23f8e67959909fcedfac75a2f80c863138a931c29",
+  "landmarks.blend": "bdfe00c6c364ee50cac53dfd883bbe60d1bee6b68cca0735a6e5d47251e2a5a3",
+  "mineral.blend": "d1e70dae7df840ae04d5d66bf628f5017d9878397bc94b3acbfc3a00515cf64a",
+  "sections.blend": "0d26e29b6aead1815809edcd13734c6f982b735ceb005aeac1a61484f40e53eb",
+  "Cyclist.blend": "51e9015250706d0313004f9267bafa68804e870f8d2e6741e7cb8df34091d9a1",
+  "Forth.blend": "12cf652855818d00c7070ff30cb1c9bc79880a41cdf1ce38132b3513999efe57",
+  "Motorbike.blend": "bbf26ff3b5a822e7632d6e3f44a7cf06cc4ba4628618979c47668a59e7a1d845"
 }

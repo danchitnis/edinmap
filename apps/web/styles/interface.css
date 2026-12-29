@@ -28,8 +28,14 @@ header,
   color: var(--accent);
 }
 nav {
+  /* Keep the mode buttons clickable over draggable route pins. */
+  z-index: 2;
   top: 50%;
   gap: var(--rail-gap);
+}
+#travel-modes {
+  display: grid;
+  gap: inherit;
 }
 header .icon,
 nav .icon,
@@ -107,10 +113,40 @@ nav svg {
 main:not([data-walking]) #walk-adjust,
 main[data-walking] #settings,
 main[data-natural] :is(#buildings, .scale),
-main[data-walking] :is(#search, nav button:not(#walk, #drone, #car, #compass)),
+main:not([data-walking]) #minimap-toggle,
+main[data-walking] :is(#search, nav > button:not(#compass, #minimap-toggle)),
 main[data-drone] :is(#walk-profile, #open-camera, #walking-fields),
 main:not([data-drone]) #flight-panel {
   display: none;
+}
+#minimap {
+  inset: auto calc(var(--pad) + var(--diameter) + 12px) calc(var(--bottom) + 62px) auto;
+  width: clamp(180px, min(24vw, 34dvh), 240px);
+  height: auto;
+  pointer-events: none;
+  z-index: 1;
+}
+@media (max-width: 680px) {
+  #minimap {
+    bottom: calc(var(--bottom) + 104px);
+    width: min(196px, 48vw);
+  }
+  main:has(#minimap:not([hidden])) #walk-hint {
+    max-width: calc(100% - var(--diameter) - 22px - min(196px, 48vw));
+    white-space: normal;
+  }
+  main[data-bike] #minimap {
+    bottom: var(--bottom);
+  }
+  main[data-bike]:has(#minimap:not([hidden])) #cycling .dashboard {
+    max-height: max(120px, calc(100dvh - var(--bottom) - 78px - min(158px, 39vw)));
+  }
+}
+@media (max-height: 510px) {
+  #minimap {
+    width: min(170px, 42dvh);
+    bottom: calc(var(--bottom) + 50px);
+  }
 }
 #flight-panel {
   display: flex;

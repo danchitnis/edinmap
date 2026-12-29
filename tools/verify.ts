@@ -286,7 +286,19 @@ for (let i = 0; i < city.grid.count; i++) {
       raw.toString('utf8', 8, 8 + raw.readUInt32LE(4)),
     ) as { instances: Instance[]; districtObstacles: number[][] };
     assert.deepEqual(tally(instances), record.summary?.items);
-    assert.equal(instances.filter((q) => isFurnitureOrTree(q[0])).length, districtObstacles.length);
+    const furniture = instances.filter((q) => isFurnitureOrTree(q[0]));
+    assert.equal(furniture.length, districtObstacles.length);
+    // Each district tree must come from a visible root in the web tile,
+    // with its collision circle at that same root in decimetres.
+    const roots = new Set(tile.t.filter((t) => t[9] !== 0).map(([x, z]) => x + ',' + z));
+    for (const [k, [model, x, , z]] of furniture.entries()) {
+      if (model > 2) continue;
+      const [a, b] = districtObstacles[k]!;
+      assert.ok(
+        a === Math.round(x * 10) && b === Math.round(z * 10) && roots.has(a + ',' + b),
+        'Unexpected tree or collision at ' + x + ',' + z + ' in ' + file,
+      );
+    }
     assert.ok(
       districtObstacles.every(([x, z, r]) => Number.isFinite(x) && Number.isFinite(z) && r! > 0),
     );

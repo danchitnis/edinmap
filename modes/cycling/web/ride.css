@@ -1,0 +1,308 @@
+#bike-load-warning {
+  position: absolute;
+  bottom: 72px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 5;
+  border: 1px solid #ffc596;
+  background: #581c12;
+  color: white;
+  padding: 12px;
+  border-radius: 10px;
+}
+#cycling .ride-panel {
+  position: absolute;
+  top: 80px;
+  left: var(--pad, 16px);
+  z-index: 2;
+  max-width: min(335px, calc(100% - 2 * var(--pad) - var(--diameter) - 8px));
+  border-radius: 16px;
+  padding: 14px;
+  background: #071c2de8;
+  color: white;
+  border: 1px solid #c1e6ff40;
+  box-shadow: 0 6px 24px #04172f33;
+  font: 14px/1.4 system-ui;
+  font-variant-numeric: tabular-nums;
+  backdrop-filter: blur(12px);
+  max-height: calc(100dvh - 150px);
+  overflow-y: auto;
+}
+#cycling .course {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 1;
+  filter: drop-shadow(0 1px 2px #001428);
+}
+#cycling .course path {
+  stroke-width: 4;
+  stroke-linecap: round;
+}
+#cycling .course [data-pin] {
+  pointer-events: all;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+#cycling .course.dragging,
+#cycling .course.dragging [data-pin] {
+  cursor: grabbing;
+}
+#cycling .course g.selected circle {
+  stroke: white;
+  fill: #067895;
+}
+#cycling .course circle {
+  fill: #09283c;
+  stroke: #78e8ff;
+  stroke-width: 2;
+}
+#cycling .course text {
+  font: 600 12px system-ui;
+  fill: white;
+  text-anchor: middle;
+}
+#cycling:not([data-editing]) :is(.editor, .course),
+#cycling[data-editing] .dashboard,
+main[data-bike] :is(#walk-hint, #walk-pad, #walk-adjust, #share, #open-camera, #compass),
+#cycling [hidden] {
+  display: none !important;
+}
+#cycling .editor label.snap {
+  justify-content: flex-start;
+  font-weight: 600;
+}
+#cycling #bike-snap {
+  accent-color: #80e7ff;
+  width: 17px;
+  height: 17px;
+  margin: 0 3px 0 0;
+}
+#cycling #bike-profile #walk-profile {
+  position: relative;
+  top: auto;
+  left: auto;
+  width: 100%;
+  max-width: 228px;
+  margin: 8px auto 0;
+}
+#cycling #walk-profile::before,
+#cycling #walk-profile .walk-readings {
+  display: none;
+}
+#cycling #walk-profile .walk-scale b {
+  font: inherit;
+  color: var(--signal);
+}
+#cycling #slope {
+  color: #80e7ff;
+  font-weight: 700;
+}
+#cycling strong {
+  font-size: 17px;
+}
+#cycling p {
+  margin: 7px 0;
+  color: #cae1ea;
+  font-size: 13px;
+}
+#cycling .length {
+  color: #80e7ff;
+  font-weight: 600;
+}
+#cycling button,
+#cycling select,
+#cycling input[type='number'] {
+  font: inherit;
+  border: 0;
+  background: #ffffff16;
+  color: white;
+  border-radius: 8px;
+  padding: 7px 10px;
+  cursor: pointer;
+}
+#cycling input[type='number'] {
+  width: 85px;
+}
+#cycling select option {
+  color: black;
+}
+#cycling .grade-key {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  font-size: 12px;
+  padding-top: 4px;
+}
+#cycling .grade-key::before {
+  content: '';
+  grid-column: 1 / -1;
+  height: 5px;
+  margin-bottom: 3px;
+  border-radius: 3px;
+  background: linear-gradient(90deg, #16cf64, #27dcca 26%, #3495ff 50%, #ff9626 76%, #f21f38);
+}
+#cycling .grade-key span:nth-child(2) {
+  text-align: center;
+}
+#cycling .grade-key span:last-child {
+  text-align: right;
+}
+#cycling #travel-visibility {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  margin-top: 6px;
+}
+#cycling #travel-visibility .heading {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+}
+#cycling #travel-visibility label {
+  margin: 0;
+}
+#cycling #walk-visibility {
+  flex: 1;
+  min-width: 60px;
+  height: 28px;
+  accent-color: #8ce8fe;
+}
+#cycling #walk-visibility-help {
+  display: none;
+}
+#cycling :is(#bike-virtual, #bike-erg) {
+  flex: 1;
+}
+#cycling #erg-target {
+  font-size: 15px;
+}
+#cycling #gear-easiest {
+  width: 100%;
+}
+#cycling button[aria-pressed='true'],
+#cycling button.primary {
+  background: #8ce8fe;
+  color: #082238;
+  font-weight: 650;
+}
+#cycling button:hover {
+  box-shadow: inset 0 0 0 1px #b5f6ff;
+}
+#cycling button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+#cycling :is(.row, .stats, label) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+  flex-wrap: wrap;
+  margin-top: 9px;
+}
+#cycling .stats {
+  margin-top: 0;
+  gap: 14px;
+  font-size: 12px;
+  color: #b3d6e0;
+}
+#cycling small {
+  display: block;
+  color: #9beaff;
+  text-transform: uppercase;
+  font: 600 10px/1.5 system-ui;
+  letter-spacing: 0.08em;
+}
+#cycling b {
+  color: white;
+  font: 650 22px/1.3 system-ui;
+  font-variant-numeric: tabular-nums;
+}
+#cycling .drivetrain {
+  position: sticky;
+  top: -14px;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: 1fr 2fr;
+  align-items: center;
+  margin-top: 8px;
+  background: #102b3d;
+  border-radius: 10px;
+  padding: 3px 10px;
+}
+#cycling .drivetrain svg {
+  width: 100%;
+  height: 58px;
+  display: block;
+}
+#cycling .drivetrain b {
+  font-size: 19px;
+}
+#cycling .setup {
+  overflow-y: auto;
+  max-height: max(150px, calc(100dvh - 565px));
+  border-top: 1px solid #ffffff30;
+  margin: 10px 0;
+  padding: 4px 0;
+}
+#cycling fieldset {
+  padding: 6px 0;
+  margin: 8px 0;
+  border: 0;
+  border-top: 1px solid #ffffff40;
+  min-width: 0;
+}
+#cycling fieldset:disabled {
+  display: none;
+}
+#cycling .setup small {
+  margin-top: 10px;
+}
+#cycling #rear-list {
+  width: 100%;
+}
+#cycling legend {
+  color: #8ce8fe;
+  font-size: 12px;
+}
+#cycling input[type='text'] {
+  width: 145px;
+  border: none;
+  border-radius: 6px;
+  background: #ffffff16;
+  color: white;
+  padding: 6px;
+}
+#cycling .row:first-of-type,
+#cycling .row span {
+  font-size: 13px;
+}
+#cycling .demo input {
+  flex: 1;
+  min-width: 80px;
+  accent-color: #8ce8fe;
+}
+#cycling #bike-status {
+  margin-bottom: 0;
+  max-width: 260px;
+}
+@media (max-width: 680px) {
+  #cycling .ride-panel {
+    left: 10px;
+    top: 68px;
+    padding: 10px;
+  }
+  #cycling .drivetrain {
+    top: -10px;
+  }
+  #cycling b {
+    font-size: 17px;
+  }
+  #cycling .stats {
+    gap: 6px;
+  }
+}

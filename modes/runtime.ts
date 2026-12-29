@@ -1,8 +1,9 @@
 // Browser boundary. A host owns the world and supplies a floor query synchronously.
+import { cyclingRuntime } from './cycling/web/runtime.ts';
 import encoded from '../build/travel/module.ts';
 type Surface = (x: number, z: number, previous: number) => number | undefined;
 type Exports = {
-  car_landing: (x: number, z: number, yaw: number) => number;
+  vehicle_landing: (x: number, z: number, yaw: number, motorbike: number) => number;
   survey: (...values: number[]) => number;
   flight: (...values: number[]) => number;
   memory: WebAssembly.Memory;
@@ -10,6 +11,7 @@ type Exports = {
   start: (id: number) => void;
   view: () => void;
   shift: (direction: number) => void;
+  motorbike_tone: (p: number) => number;
   tone: (p: number) => number;
   pace: (g: number) => number;
 };
@@ -18,26 +20,36 @@ export function travelRuntime(
   surface: (x: number, z: number, previous?: number) => number | undefined,
 ) {
   let sample: Surface = surface;
+  let driving = false;
   const wasm = new WebAssembly.Instance(module, {
     map: {
       surface: (x: number, z: number, y: number) =>
         (Number.isNaN(y) ? surface(x, z) : sample(x, z, y)) ?? NaN,
     },
   }).exports as Exports;
+  const bike = cyclingRuntime(wasm as unknown as WebAssembly.Exports);
   return {
-    carLanding(x: number, z: number, yaw: number) {
-      const ptr = wasm.car_landing(x, z, yaw);
+    bike,
+    bikeFrame(dt: number, y: number) {
+      const ptr = bike.tick(dt, y);
+      return ptr ? frame(wasm.memory, ptr) : undefined;
+    },
+    vehicleLanding(x: number, z: number, yaw: number, motorbike: boolean) {
+      const ptr = wasm.vehicle_landing(x, z, yaw, +motorbike);
       return ptr ? new Float32Array(wasm.memory.buffer, ptr, 4) : undefined;
     },
-    enter(id: 'walk' | 'drone' | 'car') {
-      wasm.start(['walk', 'drone', 'car'].indexOf(id));
+    enter(id: 'walk' | 'drone' | 'car' | 'motorbike') {
+      driving = id === 'car' || id === 'motorbike';
+      wasm.start(['walk', 'drone', 'car', 'motorbike'].indexOf(id));
     },
     leave() {
-      wasm.start(3);
+      driving = false;
+      wasm.start(-1);
     },
     view: wasm.view,
     shift: wasm.shift,
     tone: wasm.tone,
+    motorbikeTone: wasm.motorbike_tone,
     pace: wasm.pace,
     survey(x: number, y: number, z: number, dx: number, dz: number, query: Surface) {
       sample = query;
@@ -93,7 +105,7 @@ export function travelRuntime(
         dt,
         forward,
         right,
-        glance ?? down('ArrowRight') - down('ArrowLeft'),
+        glance ?? (driving ? down('KeyE') - down('KeyQ') : down('ArrowRight') - down('ArrowLeft')),
         down('ArrowUp') - down('ArrowDown'),
         down('KeyE') - down('KeyQ'),
         down('ShiftLeft') || down('ShiftRight'),
@@ -102,28 +114,31 @@ export function travelRuntime(
         windSpeed,
         windFrom,
       );
-      const values = new Float32Array(wasm.memory.buffer, ptr, 31);
-      return {
-        position: values.subarray(0, 3),
-        yaw: values[3]!,
-        pitch: values[4]!,
-        eye: values.subarray(5, 8),
-        eyePitch: values[8]!,
-        speed: values[9]!,
-        grade: values[10]!,
-        blocked: Boolean(values[11]),
-        animation: values.subarray(12, 16),
-        hz: values[16]!,
-        gain: values[17]!,
-        fov: values[18]!,
-        eyeYaw: values[19]!,
-        gear: values[20]!,
-        rpm: values[21]!,
-        suspension: values.subarray(22, 26),
-        wheels: values.subarray(26, 30),
-        settling: Boolean(values[30]),
-      };
+      return frame(wasm.memory, ptr);
     },
+  };
+}
+function frame(memory: WebAssembly.Memory, ptr: number) {
+  const values = new Float32Array(memory.buffer, ptr, 31);
+  return {
+    position: values.subarray(0, 3),
+    yaw: values[3]!,
+    pitch: values[4]!,
+    eye: values.subarray(5, 8),
+    eyePitch: values[8]!,
+    speed: values[9]!,
+    grade: values[10]!,
+    blocked: Boolean(values[11]),
+    animation: values.subarray(12, 16),
+    hz: values[16]!,
+    gain: values[17]!,
+    fov: values[18]!,
+    eyeYaw: values[19]!,
+    gear: values[20]!,
+    rpm: values[21]!,
+    suspension: values.subarray(22, 26),
+    wheels: values.subarray(26, 30),
+    settling: Boolean(values[30]),
   };
 }
 

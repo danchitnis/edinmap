@@ -34,6 +34,7 @@ export type StreetModel = {
   streetPaint?: Street[];
   // Council object ID to fitted outreach, in metres.
   columns?: Map<number, number>;
+  wallLights?: Set<number>;
   spans?: [number, number, number, number, number, number, number, number, number, number][];
 };
 type Fitted = [
@@ -46,6 +47,7 @@ type Fitted = [
   false,
   number,
   number,
+  ('near' | 'wall')?,
 ];
 export type StreetGroup = Record<number, Street[]> & { fixtures?: Record<number, Fitted[]> };
 
@@ -71,16 +73,20 @@ export function attachStreets(
     ([, kind]) => kind !== 'street_lamp' && kind !== 'waste_basket',
   );
   model.columns = new Map();
-  for (const [key, kind, x, z, rotation, solid, , base, arm] of rows) {
+  model.wallLights = new Set();
+  for (const [key, kind, x, z, rotation, solid, , base, arm, support] of rows) {
     if (
       (kind !== 'street_lamp' && kind !== 'waste_basket') ||
       ![key, x, z, rotation, base, arm].every(Number.isFinite) ||
       typeof solid !== 'boolean' ||
+      (support !== undefined && (kind !== 'street_lamp' || !['wall', 'near'].includes(support))) ||
+      (support === 'wall' && (solid || arm < 0.5)) ||
       arm < 0 ||
       arm > 1.1
     )
       throw Error('Invalid street fixture');
     if (kind === 'street_lamp') model.columns.set(key, arm);
+    if (support === 'wall') model.wallLights.add(key);
     model.objects.push([key, kind, x, z, rotation, solid, false, base]);
   }
 }
@@ -166,6 +172,8 @@ export function surfaceAt(s: StreetModel | undefined, x: number, z: number) {
   if (!s) return;
   const faces = prepare(s).cells.get(key(Math.floor(x / 8), Math.floor(z / 8)));
   if (!faces) return;
+  let seam: { kind: number; height: number } | undefined;
+  let nearest = 1e-6;
   for (const [kind, i, j, k] of faces) {
     const a = s.vertices[i]!,
       b = s.vertices[j]!,
@@ -180,8 +188,23 @@ export function surfaceAt(s: StreetModel | undefined, x: number, z: number) {
       n = (u * (z - a[2]) - v * (x - a[0])) / det;
     if (m >= -0.00001 && n >= -0.00001 && m + n <= 1.00001)
       return { kind, height: a[1] + m * (b[1] - a[1]) + n * (c[1] - a[1]) };
+    // A fine ramp can meet a long edge between vertices. Rounding the
+    // junction to float32 leaves sub-millimetre gaps. Prefer any exact hit.
+    if (kind !== 1 || m < -0.01 || n < -0.01 || m + n > 1.01) continue;
+    const iB = Math.max(0, m),
+      iC = Math.max(0, n);
+    const total = Math.max(0, 1 - m - n) + iB + iC;
+    const mb = iB / total,
+      nc = iC / total;
+    const dx = (mb - m) * u + (nc - n) * w,
+      dz = (mb - m) * v + (nc - n) * q;
+    const d2 = dx * dx + dz * dz;
+    if (d2 < nearest) {
+      nearest = d2;
+      seam = { kind, height: a[1] + mb * (b[1] - a[1]) + nc * (c[1] - a[1]) };
+    }
   }
-  return undefined;
+  return seam;
 }
 export function streetHeight(s: StreetModel | undefined, x: number, z: number) {
   return surfaceAt(s, x, z)?.height;
@@ -198,7 +221,7 @@ const platformSeats = new Set([
 ]);
 // Follow the surface paint order in streets.ts. An adopted pavement or
 // verge takes precedence over a line drawn with an estimated road width.
-function trafficPaint(streets: Street[], x: number, z: number) {
+export function trafficPaint(streets: Street[], x: number, z: number) {
   let road = false,
     foot = false;
   for (const [kind, , width, , paths] of streets) {
@@ -344,23 +367,24 @@ function place(s: StreetModel, object: Fixture): Placement {
   pose.a = Math.atan2(-nx, nz);
   pose.arm = roadside ? 1.05 : 0.52;
   if (start && start.kind !== 2) return pose;
-  let move = 0;
-  // Follow the surveyed pavement up to its kerb, leaving room for the base.
-  // Never jump across a break in the mesh or onto an adjacent level.
+  // Older sections without fitted columns use the same back-of-pavement
+  // convention. The lamp arm still faces the road. Stop at gaps or steps.
   if (start && roadside) {
-    for (let i = 1; i <= 30; i++) {
+    for (let i = 1; i <= 55; i++) {
       const d = i / 10;
-      const next = surfaceAt(s, x + nx * d, z + nz * d);
-      if (!next || Math.abs(start.height - next.height) > 0.35) break;
-      if (next.kind !== 2) {
-        if (next.kind === 1) move = Math.max(0, d - 0.35);
+      const next = surfaceAt(s, x - nx * d, z - nz * d);
+      if (next?.kind !== 2 || Math.abs(start.height - next.height) > 0.35) {
+        const move = Math.max(0, d - 0.31);
+        pose.x -= nx * move;
+        pose.z -= nz * move;
         break;
       }
     }
+    return pose;
   }
   // Unadopted footpaths may have only a painted centreline. Move to the
   // nearer margin, keeping the outreach directed back over the path.
-  if (!move && foot && foot.d < foot.half - 0.24 && foot.half <= 2) {
+  if (foot && foot.d < foot.half - 0.24 && foot.half <= 2) {
     const d = foot.half - 0.17 - foot.d;
     const px = x - foot.nx * d,
       pz = z - foot.nz * d;
@@ -373,9 +397,6 @@ function place(s: StreetModel, object: Fixture): Placement {
       pose.x = px;
       pose.z = pz;
     }
-  } else {
-    pose.x += nx * move;
-    pose.z += nz * move;
   }
   return pose;
 }
@@ -431,7 +452,19 @@ function furniture(s: StreetModel, m?: Batch, solids?: Solid[]) {
     };
     switch (kind) {
       case 'street_lamp':
-        post(arm ? 5.52 : 5.7, 0.083, metal);
+        if (s.wallLights?.has(object[0])) {
+          // Flush mounting plate and a triangular brace under the outreach.
+          // No column or street-level collision box below the lamp.
+          panel(0, 0.015, 5.25, 0.24, 0.76, 0.14, metal);
+          if (m)
+            beam(
+              m,
+              [x, y + 5, z],
+              [x - Math.sin(a) * 0.62, y + 5.64, z + Math.cos(a) * 0.62],
+              0.036,
+              metal,
+            );
+        } else post(arm ? 5.52 : 5.7, 0.083, metal);
         if (m) {
           const [hx, hy, hz] = lampHead(pose, y);
           if (arm) beam(m, [x, y + 5.49, z], [hx, hy + 0.12, hz], 0.046, metal);

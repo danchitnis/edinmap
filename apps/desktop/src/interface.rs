@@ -8,6 +8,22 @@ pub struct Control {
     pub icon: String,
     pub label: String,
 }
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum TravelChoice {
+    Drone,
+    Car,
+    Motorbike,
+    Bike,
+    Walk,
+}
+#[derive(Deserialize)]
+pub struct TravelControl {
+    pub id: TravelChoice,
+    pub name: String,
+    pub icon: String,
+    pub label: String,
+}
 #[derive(Deserialize)]
 pub struct Search {
     pub placeholder: String,
@@ -19,6 +35,20 @@ pub struct Search {
 pub struct Flight {
     pub height: f32,
     pub pitch: f32,
+}
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MiniMap {
+    pub width: f32,
+    pub height: f32,
+    pub marker_y: f32,
+    pub fade_start: f32,
+    pub tint_alpha: u8,
+    pub cell_size: f32,
+    pub walk: f32,
+    pub bike: f32,
+    pub drive: f32,
+    pub drone: f32,
 }
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -37,6 +67,8 @@ pub struct Interface {
     pub directions: [String; 8],
     pub tools: Vec<Control>,
     pub rail: Vec<Control>,
+    pub travel: Vec<TravelControl>,
+    pub minimap: MiniMap,
     pub dock: Vec<Control>,
     pub layers: Vec<Control>,
 }
@@ -67,7 +99,10 @@ mod tests {
                 control.id
             );
         }
-        for key in ["brand", "camera", "search"] {
+        for control in &UI.travel {
+            assert!(ICONS.contains_key(&control.icon), "{:?}", control.id);
+        }
+        for key in ["brand", "camera", "search", "minimap"] {
             assert!(ICONS.contains_key(key));
         }
     }

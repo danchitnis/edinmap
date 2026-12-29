@@ -1,6 +1,7 @@
 // Exercise real window rendering and tile transitions without altering
 // preferences. Save the composited UI, including controls and map labels.
 use super::*;
+use crate::interface::TravelChoice;
 use anyhow::ensure;
 use atlas::Layer;
 pub struct Check {
@@ -108,6 +109,37 @@ fn click(g: &mut Game, area: &str, offset_from_bottom: f32) -> Result<()> {
     tap(g, pos);
     Ok(())
 }
+// The map rail can gain modes. Derive the slot from its public identifier.
+fn click_rail(g: &mut Game, id: &str) -> Result<()> {
+    let index = UI
+        .rail
+        .iter()
+        .rev()
+        .position(|item| item.id == id)
+        .context("Missing map control")?;
+    let from_bottom = index + UI.travel.len();
+    click(
+        g,
+        "navigation",
+        26. + from_bottom as f32 * (UI.button + UI.gap),
+    )
+}
+fn click_travel(g: &mut Game, id: TravelChoice) -> Result<()> {
+    let index = UI
+        .travel
+        .iter()
+        .rev()
+        .position(|item| item.id == id)
+        .context("Missing travel mode")?;
+    click(g, "navigation", 26. + index as f32 * (UI.button + UI.gap))
+}
+fn toggle_minimap(g: &mut Game) -> Result<()> {
+    click(
+        g,
+        "navigation",
+        26. + UI.travel.len() as f32 * (UI.button + UI.gap),
+    )
+}
 fn toggle_clock(g: &mut Game) -> Result<()> {
     let rect = g
         .ctx
@@ -147,7 +179,31 @@ impl Check {
         })
     }
     pub fn capture(&self) -> Option<PathBuf> {
-        (self.settled == 3).then(|| self.dir.join(format!("{}.ppm", VIEWS[self.step])))
+        let label = if self.site.as_deref() == Some("howden") {
+            ["opening", "approach", "past-trees"][self.step]
+        } else if self.site.as_deref() == Some("motorbike") {
+            [
+                "opening", "chase", "cockpit", "moving", "turn", "car", "braking", "map",
+            ][self.step]
+        } else if self.site.as_deref() == Some("cycling") {
+            [
+                "opening",
+                "edit",
+                "route",
+                "confirmed",
+                "gearing",
+                "ride",
+                "walk",
+                "car",
+                "drone",
+                "motorbike",
+                "edit-again",
+                "map",
+            ][self.step]
+        } else {
+            VIEWS[self.step]
+        };
+        (self.settled == 3).then(|| self.dir.join(format!("{label}.ppm")))
     }
     pub fn tick(&mut self, g: &mut Game) -> Result<bool> {
         ensure!(self.start.elapsed().as_secs() < 120, "Map check timed out");
@@ -157,7 +213,10 @@ impl Check {
             VIEWS[self.step],
             g.notice
         );
-        if VIEWS[self.step] == "pan" && !self.pan.tick(g)? {
+        if !matches!(self.site.as_deref(), Some("motorbike" | "cycling"))
+            && VIEWS[self.step] == "pan"
+            && !self.pan.tick(g)?
+        {
             return Ok(false);
         }
         if self.settled < 3 {
@@ -167,6 +226,304 @@ impl Check {
             if g.pending.is_none() && g.nav.landing.is_none() && !g.street_worker.pending() {
                 self.settled += 1;
             }
+            return Ok(false);
+        }
+        if self.site.as_deref() == Some("howden") {
+            // Drive along the left edge of Howden Hall Drive past tree
+            // records 38323 and 38309. Test actual collision data in the pack.
+            match self.step {
+                0 => {
+                    g.select(Vec2::new(4560.5, 3910.12));
+                    g.nav.orbit.distance = 140.;
+                    g.nav.orbit.yaw = -2.17;
+                    g.settings.wind_speed = 0.;
+                    click_travel(g, TravelChoice::Car)?;
+                }
+                1 => {
+                    ensure!(g.driving.is_some() && g.renderer.model == Model::Car);
+                    for root in [Vec2::new(4551., 3917.), Vec2::new(4547., 3920.)] {
+                        ensure!(
+                            g.city.floor(&g.tiles, root, None).is_some(),
+                            "Blocked tree root {root:?}"
+                        );
+                    }
+                    g.keys.insert(Key::KeyW);
+                    for _ in 0..240 {
+                        g.update(1. / 60.);
+                        let car = g.renderer.vehicle_frame.context("No car")?;
+                        ensure!(!car.blocked, "Car blocked at {:?}", car.body.position);
+                        if g.camera.pos.x < 4544. {
+                            break;
+                        }
+                    }
+                    g.keys.remove(&Key::KeyW);
+                    ensure!(g.camera.pos.x < 4544. && g.camera.pos.z > 3920.);
+                }
+                _ => return Ok(true),
+            }
+            self.step += 1;
+            self.settled = 0;
+            return Ok(false);
+        }
+        if self.site.as_deref() == Some("motorbike") {
+            match self.step {
+                0 => {
+                    g.select(Vec2::new(3280.596, -2125.237));
+                    g.nav.orbit.distance = 140.;
+                    g.nav.orbit.yaw = -0.575;
+                    g.settings.wind_speed = 0.;
+                    click_travel(g, TravelChoice::Motorbike)?;
+                }
+                1 => {
+                    ensure!(g.renderer.model == Model::Motorbike && g.driving.is_some());
+                    let f = g.renderer.vehicle_frame.context("Missing motorcycle")?;
+                    ensure!(f.speed == 0. && f.animation[3] == 0. && f.gear == 1);
+                    g.driving.as_mut().unwrap().change_view();
+                }
+                2 => {
+                    ensure!(
+                        g.renderer
+                            .vehicle_frame
+                            .context("Missing cockpit")?
+                            .animation[3]
+                            == 1.
+                    );
+                    g.driving.as_mut().unwrap().change_view();
+                    g.keys.insert(Key::KeyW);
+                    for _ in 0..58 {
+                        g.update(1. / 60.);
+                    }
+                    g.keys.remove(&Key::KeyW);
+                }
+                3 => {
+                    let f = g.renderer.vehicle_frame.context("No ride")?;
+                    ensure!(!f.blocked && f.speed > 3. && f.animation[1].abs() > 0.01);
+                    g.driving.as_mut().unwrap().change_view();
+                    g.keys.insert(Key::ArrowRight);
+                    for _ in 0..9 {
+                        g.update(1. / 60.);
+                    }
+                    let turn = g.renderer.vehicle_frame.context("No turn")?;
+                    ensure!(turn.suspension[0] > 0.04 && turn.suspension[2] > 0.1);
+                    ensure!(turn.body.yaw > f.body.yaw && turn.eye.yaw == turn.body.yaw);
+                }
+                4 => {
+                    g.keys.remove(&Key::ArrowRight);
+                    let f = g.renderer.vehicle_frame.context("Missing rider view")?;
+                    ensure!(!f.blocked && f.animation[3] == 1. && f.suspension[3] > 0.);
+                    g.back_to_map();
+                    g.nav.orbit.yaw = -0.575;
+                    g.select_travel(TravelChoice::Car);
+                }
+                5 => {
+                    ensure!(g.driving.is_some() && g.renderer.model == Model::Car);
+                    g.keys.insert(Key::KeyW);
+                    for _ in 0..90 {
+                        g.update(1. / 60.);
+                    }
+                    g.keys.remove(&Key::KeyW);
+                    ensure!(g.speed > 3.);
+                    g.keys.insert(Key::Space);
+                }
+                6 => {
+                    for _ in 0..120 {
+                        g.update(1. / 60.);
+                    }
+                    let f = g.renderer.vehicle_frame.context("No car")?;
+                    ensure!(!f.blocked && f.speed == 0. && (f.body.yaw + 0.575).abs() < 0.001);
+                    g.back_to_map();
+                }
+                _ => {
+                    ensure!(
+                        g.nav.active && g.driving.is_none() && g.renderer.vehicle_frame.is_none()
+                    );
+                    return Ok(true);
+                }
+            }
+            self.step += 1;
+            self.settled = 0;
+            return Ok(false);
+        }
+        if self.site.as_deref() == Some("cycling") {
+            if matches!(self.step, 7 | 9) {
+                let rect = g
+                    .ctx
+                    .memory(|m| m.area_rect("driver"))
+                    .context("Missing speed and gear readout")?;
+                ensure!(
+                    rect.width() > 125. && rect.height() < 100.,
+                    "Wrapped driver readout {rect:?}"
+                );
+            }
+            match self.step {
+                0 => {
+                    g.select(Vec2::new(3280.596, -2125.237));
+                    g.nav.orbit.distance = 140.;
+                    g.nav.orbit.yaw = -0.575;
+                    g.nav.orbit.tilt = 0.02;
+                    click_travel(g, TravelChoice::Bike)?;
+                }
+                1 => {
+                    ensure!(g.bike.editing && g.nav.orbit.flat);
+                    for dy in [0., 0.1, 0.27] {
+                        g.pointer = g.size() * Vec2::new(0.5, 0.5 + dy);
+                        g.press_map(false);
+                        g.release_map();
+                    }
+                    let pins: Vec<_> = g.bike.ride.route.pins().collect();
+                    ensure!(pins.len() == 3);
+                    let orbit = g.nav.orbit;
+                    let p = pins[1];
+                    let y = orbit.focus.y + (g.ground(p) - orbit.focus.y) * g.nav.exaggeration();
+                    g.pointer = orbit
+                        .project(Vec3::new(p.x, y, p.y), g.size())
+                        .context("Pin projection")?;
+                    g.press_map(false);
+                    ensure!(g.bike.ride.route.dragged() == Some(1));
+                    g.drag_map(g.pointer + Vec2::Y * g.size().y * 0.05);
+                    g.release_map();
+                    ensure!(
+                        g.nav.orbit.focus == orbit.focus
+                            && g.bike.ride.route.pins().nth(1) != Some(p)
+                    );
+                    g.bike.ride.route.undo();
+                    ensure!(g.bike.ride.route.pins().eq(pins.into_iter()));
+                    // Broughton St spans roughly -7.8 to +4.7 m from the target.
+                    // Verify the kerb midpoint and drag to the eastern slab.
+                    let lateral = (g.pointer.x - g.size().x * 0.5) / g.size().y;
+                    ensure!(
+                        (-0.029..-0.010).contains(&lateral),
+                        "Unexpected centre {lateral}"
+                    );
+                    g.press_map(false);
+                    g.drag_map(Vec2::new(
+                        g.size().x * 0.5 + g.size().y * 0.079,
+                        g.pointer.y,
+                    ));
+                    g.release_map();
+                    ensure!(g.bike.ride.route.pins().nth(1).unwrap().distance(p) > 3.);
+
+                    ensure!(
+                        g.bike.ride.route.valid(),
+                        "Invalid road trace: {:?}",
+                        g.bike.ride.route.pins().collect::<Vec<_>>()
+                    );
+                }
+                2 => {
+                    ensure!(g.bike.ride.route.colours.iter().any(|&c| c >> 16 == 255));
+                    let rect = g
+                        .ctx
+                        .memory(|m| m.area_rect("bike-edit"))
+                        .context("Missing editor")?;
+                    tap(g, rect.left_bottom() + egui::vec2(48., -16.));
+                }
+                3 => {
+                    ensure!(g.bike.riding);
+                    let gears = &g.bike.ride.gears;
+                    ensure!(gears.erg && gears.rings() == [22, 36, 52]);
+                    ensure!(
+                        gears.cogs().len() == 12 && gears.cogs()[0] == 54 && gears.cogs()[11] == 11
+                    );
+                    let rect = g
+                        .ctx
+                        .memory(|m| m.area_rect("bike-hud"))
+                        .context("Missing dashboard")?;
+                    ensure!(rect.width() < 400., "Closed panel {rect:?}");
+                    ensure!(g.show_minimap);
+                    toggle_minimap(g)?;
+                    g.bike.setup_open = true;
+                }
+                4 => {
+                    let rect = g
+                        .ctx
+                        .memory(|m| m.area_rect("bike-hud"))
+                        .context("Missing gear settings")?;
+                    ensure!(
+                        rect.width() > 540.
+                            && rect.height() > 380.
+                            && g.ctx.screen_rect().contains_rect(rect),
+                        "Expanded panel {rect:?}"
+                    );
+                    ensure!(!g.show_minimap);
+                    toggle_minimap(g)?;
+                    g.bike.setup_open = false;
+                    g.bike.ride.gears.shift(1);
+                    ensure!(g.bike.ride.gears.target == 35);
+                    ensure!(g.bike.ride.resume(false, g.bike.now()));
+                    for _ in 0..60 {
+                        g.update(1. / 60.);
+                    }
+                }
+                5 => {
+                    let rect = g
+                        .ctx
+                        .memory(|m| m.area_rect("bike-hud"))
+                        .context("Missing ride panel")?;
+                    ensure!(rect.width() < 400., "Collapsed panel {rect:?}");
+                    ensure!(g.show_minimap);
+                    ensure!(
+                        g.bike.ride.profile[10] == Some(0.) && g.bike.ride.profile[15].is_some()
+                    );
+                    ensure!(g.bike.ride.distance > 0. && g.bike.ride.gears.rpm == 80.);
+                    ensure!(g.bike.ride.gears.watts == Some(35.));
+                    g.bike.ride.set_erg(false);
+                    for _ in 0..1200 {
+                        if g.bike.ride.paused {
+                            break;
+                        }
+                        g.update(1. / 60.);
+                    }
+                    ensure!(
+                        g.bike.ride.finished,
+                        "Stopped after {} m",
+                        g.bike.ride.distance
+                    );
+                    click_travel(g, TravelChoice::Walk)?;
+                }
+                6 => {
+                    ensure!(!g.nav.active && !g.bike.riding && !g.camera.fly);
+                    ensure!(g.renderer.vehicle_frame.is_none() && g.bike.ride.paused);
+                    let end = g
+                        .bike
+                        .ride
+                        .route
+                        .pins()
+                        .last()
+                        .context("Missing last pin")?;
+                    ensure!(
+                        g.target().distance(end) < 0.1,
+                        "Walk moved away from ride end"
+                    );
+                    click_travel(g, TravelChoice::Car)?;
+                }
+                7 => {
+                    ensure!(g.driving.is_some() && g.renderer.model == Model::Car);
+                    ensure!(g.target().distance(g.nav.orbit.focus.xz()) < 0.01);
+                    click_travel(g, TravelChoice::Drone)?;
+                }
+                8 => {
+                    ensure!(g.camera.fly && !g.nav.active && g.driving.is_none());
+                    ensure!(g.target().distance(g.nav.orbit.focus.xz()) < 0.01);
+                    click_travel(g, TravelChoice::Motorbike)?;
+                }
+                9 => {
+                    ensure!(g.driving.is_some() && g.renderer.model == Model::Motorbike);
+                    ensure!(g.target().distance(g.nav.orbit.focus.xz()) < 0.01);
+                    click_travel(g, TravelChoice::Bike)?;
+                }
+                10 => {
+                    ensure!(g.nav.active && g.bike.editing && g.nav.orbit.flat);
+                    ensure!(g.target() == g.camera.pos.xz() && g.nav.orbit.yaw == g.camera.yaw);
+                    ensure!(g.bike.ride.route.pins().count() == 3 && g.driving.is_none());
+                    click_travel(g, TravelChoice::Bike)?;
+                }
+                _ => {
+                    ensure!(g.nav.active && !g.bike.editing && g.renderer.vehicle_frame.is_none());
+                    return Ok(true);
+                }
+            }
+            self.step += 1;
+            self.settled = 0;
             return Ok(false);
         }
         println!("Checked {}", VIEWS[self.step]);
@@ -301,7 +658,7 @@ impl Check {
                     "Need a varied terrain section crossing tile boundaries"
                 );
                 println!("Level pan · {:.1} m terrain change · {} newly loaded cells · altitude change 0 m",self.pan.max-self.pan.min,loaded);
-                click(g, "navigation", 26. + 3. * 41.)?;
+                click_rail(g, "perspective")?;
             }
             "overview" => {
                 ensure!(g.nav.orbit.flat);
@@ -336,7 +693,7 @@ impl Check {
                     .context("Needs a walking preset")?;
                 g.select(Vec2::new(v.pos[0], v.pos[2]));
                 g.nav.search = false;
-                click(g, "navigation", 26.)?;
+                click_travel(g, TravelChoice::Drone)?;
             }
             "drone" => {
                 ensure!(!g.nav.active && g.camera.fly);
@@ -356,7 +713,7 @@ impl Check {
             }
             "free-look" => {
                 g.back_to_map();
-                g.travel(false);
+                g.select_travel(TravelChoice::Walk);
             }
             "walk" => {
                 ensure!(!g.nav.active && !g.camera.fly);

@@ -269,12 +269,15 @@ impl Game {
         };
         response.on_hover_text(hint);
     }
-    pub fn graphics_controls(&mut self, ui: &mut egui::Ui) {
+    pub fn visibility_control(&mut self, ui: &mut egui::Ui) {
         ui.add(
             egui::Slider::new(&mut self.settings.visibility_km, 2.0..=30.)
                 .text("Visibility")
                 .suffix(" km"),
         );
+    }
+    pub fn graphics_controls(&mut self, ui: &mut egui::Ui) {
+        self.visibility_control(ui);
         ui.spacing_mut().slider_width = 96.;
         ui.horizontal(|ui| {
             egui::ComboBox::from_id_salt("profile")

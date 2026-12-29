@@ -18,7 +18,7 @@ The [web release restore](city.md#restore-a-published-release) reads the three r
 
 A live website serves compressed WebGPU assets. Use an extracted release for the original files. Older archives and source checkouts without the bakes use procedural graphics. Keep the original files outside the public directory and Git. The release script checks the runtime files against [blender.json](../cities/edinburgh/pipeline/blender.json).
 
-The optional `blender-sources.zip` holds the six editable projects and credits. Neither viewer downloads it. To restore the reviewed scenes, extract the six `.blend` files into `data/edinburgh/blender/`. The normal web and Mac downloads contain no Blender projects.
+The separate `blender-sources.zip` holds the six city projects, `Forth.blend`, `Cyclist.blend`, `Motorbike.blend` and credits. Extract all nine files into `data/edinburgh/blender/`. The web and Mac viewers use the exported models. Git tracks their generators, text meshes and reviewed scene hashes. The editable files stay in the artist archive.
 
 ### Regenerate
 
@@ -32,6 +32,8 @@ blender --background --factory-startup --python-exit-code 1 --python tools/bake-
 blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tools/blender-sources.py -- build/artwork build/editable
 shasum -a 256 build/artwork/*.bin build/editable/*.blend
 ```
+
+For travel models, generate the three scenes using [the car](../modes/car/model.py), [cyclist](../tools/cyclist/model.py) and [motorbike](../tools/motorbike/model.py) scripts. Collect the three reviewed scenes in a fresh folder and run the final Blender command above with that folder, a new output directory and `--vehicles` after the two paths. Keep the matching JSON exports in Git. Check that saved render and file browser paths contain no workstation details before updating the reviewed hashes.
 
 Review the foliage and joinery sheets, landmark inventory, fitted walls and roof colours. The shells input and editable directory must be new paths. The final step loads each scene without the workstation layout, resets output paths and verifies the object inventory after reopening. Cycles versions and devices can produce different bytes. After review, update `blender.json` and [blender-sources.json](../cities/edinburgh/pipeline/blender-sources.json) and copy the runtime binaries and cleaned scenes into `data/edinburgh/blender/`. To build just the optional archive, run `node tools/blender-sources.ts build/blender-sources.zip`.
 

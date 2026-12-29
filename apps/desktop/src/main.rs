@@ -9,7 +9,9 @@ mod benchmark;
 mod city;
 #[cfg(target_os = "macos")]
 mod engine;
+mod gamepad;
 use edinmap_travel::{walking, Input, Pose, TravelMode};
+use render::Model;
 
 mod horizon;
 mod inspect;
@@ -17,6 +19,8 @@ mod interface;
 mod map_check;
 mod map_ui;
 use interface::UI;
+#[path = "../../../modes/cycling/macos/mod.rs"]
+mod cycling;
 mod navigation;
 mod phone;
 mod public_layers;
@@ -180,11 +184,14 @@ struct Game {
     street_worker: streets::Worker,
     pending: Option<i32>,
     failed: HashSet<i32>,
-    car: Option<edinmap_travel::car::Car>,
+    driving: Option<Box<dyn TravelMode>>,
+    gamepad: gamepad::Adapter,
+    bike: cycling::Panel,
     #[cfg(target_os = "macos")]
     engine: Option<engine::Engine>,
     camera: Camera,
     nav: navigation::Navigation,
+    show_minimap: bool,
     phone: phone::Phone,
     keys: HashSet<Key>,
     pointer: Vec2,
@@ -293,6 +300,7 @@ impl Game {
         settings.migrate();
         let scale = settings.scale;
         let camera = Camera::at(&city.views[0]);
+        let street_worker = streets::Worker::new(city.clone(), renderer.device.clone());
         Ok(Self {
             window,
             surface,
@@ -303,8 +311,9 @@ impl Game {
             ctx,
             ui,
             paint,
-            street_worker: streets::Worker::new(city.clone()),
+            street_worker,
             nav: navigation::Navigation::new(&city),
+            show_minimap: true,
             phone: phone::Phone::default(),
             city,
             tiles: HashMap::new(),
@@ -313,7 +322,9 @@ impl Game {
             pending: None,
             failed: HashSet::new(),
             camera,
-            car: None,
+            driving: None,
+            gamepad: Default::default(),
+            bike: cycling::Panel::default(),
             #[cfg(target_os = "macos")]
             engine: None,
             keys: HashSet::new(),
@@ -380,8 +391,11 @@ impl Game {
             }
         }
     }
-    fn leave_car(&mut self) {
-        self.car = None;
+    fn leave_vehicle(&mut self) {
+        self.bike.close();
+        self.renderer.model = Model::Car;
+        self.gamepad = Default::default();
+        self.driving = None;
         self.renderer.vehicle_frame = None;
         #[cfg(target_os = "macos")]
         {
@@ -389,7 +403,7 @@ impl Game {
         }
     }
     fn toggle(&mut self) {
-        self.leave_car();
+        self.leave_vehicle();
         self.keys.clear();
         self.drag = false;
         if self.camera.fly {
@@ -423,8 +437,30 @@ impl Game {
         }
     }
     fn update(&mut self, dt: f32) {
+        self.bike.service();
+        if self.bike.riding {
+            if self.menu || self.survey.open || self.share.open {
+                self.bike.pause();
+            }
+            let now = self.bike.now();
+            let frame = self.bike.ride.tick(dt, now, self.camera.pos.y, &|p, y| {
+                self.city.floor(&self.tiles, p, Some(y))
+            });
+            self.bike.blocked = frame.is_none();
+            if let Some(frame) = frame {
+                self.camera.pos = frame.body.position;
+                self.camera.pitch = frame.body.pitch;
+                self.camera.yaw = frame.body.yaw;
+                self.speed = frame.speed;
+                self.renderer.vehicle_frame = Some(frame);
+            } else {
+                self.speed = 0.;
+            }
+            return;
+        }
         if self.phone.active {
             self.speed = 0.;
+            self.gamepad = Default::default();
             self.stick = Vec2::ZERO;
             if self.phone.live() {
                 let held = |k| f32::from(self.keys.contains(&k));
@@ -437,6 +473,7 @@ impl Game {
             return;
         }
         if self.menu || self.survey.open || self.share.open {
+            self.gamepad = Default::default();
             self.speed = 0.;
             self.stick = Vec2::ZERO;
             return;
@@ -445,33 +482,52 @@ impl Game {
             self.update_map(dt);
             return;
         }
+        let pad = if self.driving.is_some() && self.window.has_focus() {
+            self.gamepad.poll()
+        } else {
+            Default::default()
+        };
+        if pad.map {
+            self.back_to_map();
+            return;
+        }
+        if let Some(mode) = self.driving.as_mut() {
+            if pad.view {
+                mode.change_view();
+            }
+            if pad.shift != 0 {
+                mode.shift(pad.shift);
+            }
+        }
         let held = |key| f32::from(self.keys.contains(&key));
-        let flying = self.camera.fly && self.car.is_none();
+        let flying = self.camera.fly && self.driving.is_none();
         let movement = |key, arrow| held(key).max(if flying { 0. } else { held(arrow) });
         let lift = held(Key::KeyE) - held(Key::KeyQ);
         let input = Input {
             dt,
             forward: movement(Key::KeyW, Key::ArrowUp)
                 - movement(Key::KeyS, Key::ArrowDown)
-                - self.stick.y,
+                - self.stick.y
+                + pad.forward,
             right: movement(Key::KeyD, Key::ArrowRight) - movement(Key::KeyA, Key::ArrowLeft)
-                + self.stick.x,
-            turn: if self.car.is_some() {
-                lift
+                + self.stick.x
+                + pad.steer,
+            turn: if self.driving.is_some() {
+                lift + pad.look
             } else {
                 held(Key::ArrowRight) - held(Key::ArrowLeft)
             },
             pitch: held(Key::ArrowUp) - held(Key::ArrowDown),
             lift,
-            brake: self.keys.contains(&Key::Space),
+            brake: self.keys.contains(&Key::Space) || pad.brake,
             fast: self.keys.contains(&Key::ShiftLeft) || self.keys.contains(&Key::ShiftRight),
             walk_speed: self.settings.walk_speed,
             wind: edinmap_travel::car::wind(self.settings.wind_speed, self.settings.wind_from),
         };
         let c = &mut self.camera;
         let before = c.pos;
-        let mode: &mut dyn TravelMode = if let Some(car) = self.car.as_mut() {
-            car
+        let mode: &mut dyn TravelMode = if let Some(mode) = self.driving.as_deref_mut() {
+            mode
         } else if c.fly {
             &mut edinmap_travel::drone::Drone
         } else {
@@ -490,7 +546,7 @@ impl Game {
         c.pitch = frame.body.pitch;
         c.yaw = frame.body.yaw;
         self.speed = frame.speed;
-        if self.car.is_some() {
+        if self.driving.is_some() {
             self.renderer.vehicle_frame = Some(frame);
             #[cfg(target_os = "macos")]
             if let Some(engine) = &self.engine {
@@ -563,6 +619,7 @@ impl Game {
                             ("walk", "Walk · South Bridge"),
                             ("drone", "Drone · Old Town"),
                             ("car", "Car · Broughton Street"),
+                            ("motorbike", "Motorbike · Broughton Street"),
                         ] {
                             if ui.button(label).clicked() {
                                 self.demo(id);
@@ -571,7 +628,7 @@ impl Game {
                         }
                     });
                     let s = &mut self.settings;
-                    if self.car.is_some() {
+                    if self.driving.is_some() {
                         ui.collapsing("Driving wind", |ui| {
                             ui.add(
                                 egui::Slider::new(&mut s.wind_speed, 0.0..=30.0)
@@ -609,7 +666,7 @@ impl Game {
                                     self.nav.dismiss();
                                     self.nav.active = false;
                                     self.camera = Camera::at(view);
-                                    self.car = None;
+                                    self.driving = None;
                                     self.renderer.vehicle_frame = None;
                                     #[cfg(target_os = "macos")]
                                     {
@@ -1051,6 +1108,12 @@ impl ApplicationHandler for App {
         }
         match e {
             WindowEvent::CloseRequested => {
+                g.bike.close();
+                let start = Instant::now();
+                while g.bike.ride.trainer.stopping && start.elapsed().as_secs_f32() < 3.2 {
+                    std::thread::sleep(std::time::Duration::from_millis(15));
+                    g.bike.service();
+                }
                 if self.check.is_some() {
                     self.error = Some(anyhow::anyhow!("Map check interrupted"));
                 }
@@ -1066,8 +1129,13 @@ impl ApplicationHandler for App {
                 g.config.height = size.height;
                 g.surface.configure(&g.renderer.device, &g.config);
             }
+            WindowEvent::Occluded(true) => g.bike.pause(),
             WindowEvent::Focused(focused) => {
                 if !focused {
+                    g.bike.pause();
+                    g.bike.shift = false;
+                    g.gamepad = Default::default();
+                    g.bike.ride.route.end_drag(false);
                     #[cfg(target_os = "macos")]
                     if let Some(engine) = &g.engine {
                         engine.update([32., 0.]);
@@ -1119,6 +1187,13 @@ impl ApplicationHandler for App {
                     } else if !k.repeat {
                         let map = g.nav.active;
                         match code {
+                            Key::Escape if g.bike.editing => {
+                                if g.bike.ride.route.dragged().is_some() {
+                                    g.bike.ride.route.end_drag(false);
+                                } else {
+                                    g.bike.editing = false;
+                                }
+                            }
                             Key::Escape if g.clock.open => g.clock.open = false,
                             Key::Escape if g.selected.take().is_some() => {}
                             Key::Escape => {
@@ -1140,19 +1215,31 @@ impl ApplicationHandler for App {
                                 g.settings.overlay = !g.settings.overlay;
                             }
                             _ if g.menu || g.ctx.wants_keyboard_input() => {}
+                            Key::BracketLeft | Key::BracketRight if g.bike.riding => g
+                                .bike
+                                .ride
+                                .gears
+                                .shift(if code == Key::BracketRight { 1 } else { -1 }),
+                            Key::KeyM if g.bike.riding => g.back_to_map(),
+                            _ if g.bike.riding => {}
                             Key::KeyP if g.city.survey.is_some() => g.open_survey(),
-                            Key::BracketLeft | Key::BracketRight if g.car.is_some() => {
-                                g.car.as_mut().unwrap().shift(if code == Key::BracketRight {
-                                    1
-                                } else {
-                                    -1
-                                });
+                            Key::BracketLeft | Key::BracketRight if g.driving.is_some() => {
+                                g.driving
+                                    .as_mut()
+                                    .unwrap()
+                                    .shift(if code == Key::BracketRight { 1 } else { -1 });
                             }
-                            Key::KeyV if g.car.is_some() => g.car.as_mut().unwrap().change_view(),
+                            Key::KeyV if g.driving.is_some() => {
+                                g.driving.as_mut().unwrap().change_view()
+                            }
                             Key::KeyC if !map && !g.camera.fly => g.open_phone(),
                             Key::KeyF if !map && g.camera.fly => g.camera.look_offset = 0.,
                             Key::KeyM if !map => g.back_to_map(),
-                            Key::Tab if !map => g.toggle(),
+                            Key::Tab if !map => g.select_travel(if g.camera.fly {
+                                interface::TravelChoice::Walk
+                            } else {
+                                interface::TravelChoice::Drone
+                            }),
                             Key::KeyR if map => {
                                 g.nav = navigation::Navigation::new(&g.city);
                                 g.notice.clear();
@@ -1163,7 +1250,11 @@ impl ApplicationHandler for App {
                             Key::Minus | Key::NumpadSubtract if map => {
                                 g.zoom(g.size() * 0.5, 1. / UI.zoom)
                             }
-                            Key::KeyR if g.car.is_some() => g.drive(),
+                            Key::KeyR if g.driving.is_some() => {
+                                if let Some(mode) = g.travel_choice() {
+                                    g.start_travel(mode);
+                                }
+                            }
                             Key::KeyR => {
                                 g.camera = Camera::at(&g.city.views[0]);
                                 g.keys.clear();
@@ -1177,7 +1268,10 @@ impl ApplicationHandler for App {
                     }
                 }
             }
-            WindowEvent::ModifiersChanged(m) => g.nav.ctrl = m.state().control_key(),
+            WindowEvent::ModifiersChanged(m) => {
+                g.nav.ctrl = m.state().control_key();
+                g.bike.shift = m.state().shift_key();
+            }
             WindowEvent::MouseInput {
                 button: button @ (MouseButton::Left | MouseButton::Right),
                 state,
@@ -1214,7 +1308,7 @@ impl ApplicationHandler for App {
                 let next = Vec2::new(position.x as f32, position.y as f32);
                 if g.nav.active {
                     g.drag_map(next)
-                } else if g.drag && !g.phone.active && g.car.is_none() {
+                } else if g.drag && !g.phone.active && g.driving.is_none() && !g.bike.riding {
                     let d = (next - g.pointer) * 0.003;
                     g.camera.look(d.x, -d.y);
                 }
@@ -1231,7 +1325,7 @@ impl ApplicationHandler for App {
                     g.zoom(g.pointer, (-y * 0.003).exp());
                     return;
                 }
-                if g.car.is_some() {
+                if g.driving.is_some() || g.bike.riding {
                     return;
                 }
                 if g.phone.active {

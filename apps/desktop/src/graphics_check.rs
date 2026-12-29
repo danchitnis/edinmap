@@ -90,7 +90,12 @@ pub fn run(city: &City) -> Result<()> {
     };
     println!("{} · Marchmont · 21 Dec 2026", scene.gpu.gpu);
     if streets::available(city) {
-        scene.gpu.paint(streets::raster(city, cam.pos.xz())?);
+        scene.gpu.paint(streets::raster_at(
+            &scene.gpu.device,
+            city,
+            cam.pos.xz(),
+            streets::SPAN,
+        )?);
     }
     let mut s = Settings::default();
     Preset::Cinematic.apply(&mut s);

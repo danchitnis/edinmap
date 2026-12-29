@@ -29,6 +29,8 @@ export type Street = [
     | 'bay'
     | 'pavement'
     | 'carriageway'
+    | 'centre'
+    | 'hatch'
     | 'cycle_lane'
     | 'cycle_track'
     | 'road'

@@ -1,3 +1,5 @@
+import { travelMap } from './travelMap.ts';
+import { cyclingPanel } from '../../../modes/cycling/web/ui.ts';
 import { neutral, type Controls } from '../../../controllers/gamepad.ts';
 import { travelRuntime } from '../../../modes/runtime.ts';
 import { vehicle } from './gpu/vehicle.ts';
@@ -25,10 +27,11 @@ type Options = {
   canvas: HTMLCanvasElement;
   city: ReturnType<typeof cityLayer>;
   ground: (x: number, z: number) => number | undefined;
+  pickGround: (x: number, y: number) => [number, number] | undefined;
   drivePoint: () => [number, number] | undefined;
   refresh: () => void;
   resize: () => void;
-  prepare: () => void;
+  prepare: (routeEditor?: boolean) => void;
   restore: () => void;
 };
 export function travelController({
@@ -37,13 +40,22 @@ export function travelController({
   canvas,
   city,
   ground,
+  pickGround,
   drivePoint,
   refresh,
   resize,
   prepare,
   restore,
 }: Options) {
-  const car = document.querySelector<HTMLButtonElement>('#car')!;
+  type VehicleMode = 'car' | 'motorbike';
+  type TravelChoice = VehicleMode | 'bike' | 'walk' | 'drone';
+  const choices = ui.travel.map(({ id, name, label }) => ({
+    id: id as TravelChoice,
+    name,
+    label,
+    button: document.querySelector<HTMLButtonElement>('#travel-modes #' + id)!,
+  }));
+  for (const { id, button } of choices) button.onclick = () => selectTravel(id);
   const viewButton = document.querySelector<HTMLButtonElement>('#car-view')!;
   const speedometer = document.querySelector<HTMLElement>('#car-speed')!;
   let controller = neutral,
@@ -53,11 +65,9 @@ export function travelController({
     connected
       ? 'RT/LT drive · Stick steer · A brake · LB/RB shift · Y view · B map'
       : 'W/S drive · A/D steer · Space brake · [ ] shift · V view';
-  let driving = false,
+  let driving: VehicleMode | false = false,
     demoFlight = false;
   let audio: ReturnType<typeof engineAudio> | undefined;
-  const button = document.querySelector<HTMLButtonElement>('#walk')!;
-  const drone = document.querySelector<HTMLButtonElement>('#drone')!;
   const mode = document.querySelector<HTMLElement>('#travel-mode')!;
   let shared: View | undefined;
   let fov = 71;
@@ -104,7 +114,14 @@ export function travelController({
   }
   const main = document.querySelector('main')!;
   const target = controls.target;
+  const minimap = travelMap(refresh);
   const overlay = profileOverlay();
+  const chart = document.querySelector<HTMLElement>('#walk-profile')!;
+  const chartParent = chart.parentElement!;
+  const chartNext = chart.nextSibling;
+  const chartLabel = chart.getAttribute('aria-label')!;
+  const chartImage = chart.querySelector('.walk-chart')!;
+  const imageLabel = chartImage.getAttribute('aria-label')!;
   const surface = (x: number, z: number, previous?: number) =>
     city.floor(x, z, ground(x, z), previous);
   // Wheel contacts stop at the first failed probe. Chase-camera probes
@@ -115,6 +132,79 @@ export function travelController({
     const height = surface(x, z, previous);
     if (height === undefined) contactNotice ??= city.floorNotice ?? blockedHint;
     return height;
+  });
+  const streets = new Set<number>();
+  const bike = cyclingPanel(runtime.bike, {
+    visibility(slot) {
+      visibilityControl.querySelector('label')!.textContent = slot
+        ? 'Visibility'
+        : 'Travel visibility';
+      if (slot) slot.appendChild(visibilityControl);
+      else resetMap.parentElement!.insertBefore(visibilityControl, resetMap);
+    },
+    refresh,
+    exit: () => leave(true),
+    profile(slot, heights, grade, speed) {
+      if (chart.parentElement !== slot) {
+        slot.appendChild(chart);
+        chart.setAttribute('aria-label', 'Cycling slope');
+        chartImage.setAttribute(
+          'aria-label',
+          'Route surface up to five metres behind and ahead of the rider.',
+        );
+      }
+      const points: { distance: number; rise: number }[] = [];
+      heights.forEach((rise, i) => {
+        if (Number.isFinite(rise)) points.push({ distance: (i - 10) * 0.5, rise });
+      });
+      if (points.length) overlay.show({ points, grade }, speed);
+      else overlay.hide();
+    },
+    pickGround,
+    streets([x, z]) {
+      const tile = city.streetsAt(x, z);
+      if (!tile) return false;
+      for (const dx of [-20, 0, 20])
+        for (const dz of [-20, 0, 20]) {
+          const cell = city.streetsAt(x + dx, z + dz);
+          if (!cell || streets.has(cell.id)) continue;
+          for (const [kind, , width, , paths] of cell.streets) {
+            if ((kind === 'pavement' || kind === 'carriageway') && !width) {
+              runtime.bike.area(
+                paths.map((ring) => ring.map((v) => v / 10)),
+                kind === 'carriageway',
+              );
+              continue;
+            }
+            if (!['road', 'cycle_lane', 'cycle_track', 'walk', 'pavement', 'zebra'].includes(kind))
+              continue;
+            for (const path of paths)
+              for (let i = 2; i < path.length; i += 2)
+                runtime.bike.street(
+                  path[i - 2]! / 10,
+                  path[i - 1]! / 10,
+                  path[i]! / 10,
+                  path[i + 1]! / 10,
+                  width / 10,
+                  kind !== 'road',
+                );
+          }
+          streets.add(cell.id);
+        }
+      return true;
+    },
+    project(x, z) {
+      const h = ground(x, z);
+      if (h === undefined) return;
+      const q = new Vector3(x, target.y + (h - target.y) * exaggeration.value, z).project(camera);
+      if (q.z > 1) return;
+      return [((q.x + 1) * innerWidth) / 2, ((1 - q.y) * innerHeight) / 2];
+    },
+    start(x, z) {
+      begin('bike');
+      target.set(x, ground(x, z) ?? target.y, z);
+      camera.position.set(x, target.y + 2, z + 3);
+    },
   });
   function switchView() {
     audio?.resume();
@@ -134,6 +224,7 @@ export function travelController({
     polar = 0,
     scale = 1,
     ready = false,
+    switching = false,
     transition = 0,
     returning = false;
   let pointer: PointerEvent | undefined;
@@ -215,14 +306,56 @@ export function travelController({
       : matchMedia('(pointer: coarse)').matches
         ? 'Drag to look · Use the pad to walk'
         : ui.walkHint;
-  function enter(fly = false, view?: View, drive = false, demo = false) {
-    if (walking.value) {
-      if (flying === fly && driving === drive && !demo) {
-        leave();
-        return;
-      }
-      leave(true);
+  // The editor and the ride are two phases of the same selection.
+  function currentTravel(): TravelChoice | undefined {
+    if (bike.editing() || bike.riding()) return 'bike';
+    if (!walking.value) return undefined;
+    return driving || (flying ? 'drone' : 'walk');
+  }
+  function updateSelector() {
+    const current = currentTravel();
+    mode.textContent = '';
+    for (const { id, name, label, button } of choices) {
+      const active = id === current;
+      if (active && walking.value) mode.textContent = name;
+      button.title = active ? 'Return to map' : label;
+      button.setAttribute('aria-label', button.title);
+      button.setAttribute('aria-pressed', String(active));
     }
+  }
+  function selectTravel(
+    next: TravelChoice,
+    { view, demo = false }: { view?: View; demo?: boolean } = {},
+  ) {
+    const previousMode = currentTravel();
+    if (previousMode === next && !demo && !view) return leave();
+    switching = !!previousMode && !demo;
+    // Restore the live travel position before flattening the route editor.
+    if (walking.value && next === 'bike') range = Math.min(range, 180);
+    leave(true);
+    if (next === 'bike') {
+      prepare(true);
+      bike.open();
+      updateSelector();
+      refresh();
+      return;
+    }
+    if (!previousMode && !demo && (next === 'car' || next === 'motorbike')) {
+      const point = drivePoint();
+      if (point) {
+        // Translate the orbit with its target so its bearing is unchanged.
+        camera.position.x += point[0] - target.x;
+        camera.position.z += point[1] - target.z;
+        target.x = point[0];
+        target.z = point[1];
+      }
+    }
+    begin(next, view, demo);
+  }
+  function begin(next: TravelChoice, view?: View, demo = false) {
+    const cycle = next === 'bike';
+    const fly = next === 'drone';
+    const drive = next === 'car' || next === 'motorbike' ? next : false;
     shared = view;
     fov = view ? MathUtils.radToDeg(view.fov) : 71;
     if (view && !fly) {
@@ -233,29 +366,48 @@ export function travelController({
     flying = fly;
     driving = drive;
     waitForNeutral = drive && !!(controller.triggers || controller.y);
-    if (!fly) runtime.enter(drive ? 'car' : 'walk');
-    main.toggleAttribute('data-car', drive);
-    travelSettings(true);
-    if (drive) {
-      void import('../../../modes/car/visual.ts')
+    main.toggleAttribute('data-bike', cycle);
+    if (cycle) {
+      void import('../../../shared/models/cycling/visual.ts')
         .then(({ visual }) => {
-          if (driving) {
+          if (bike.riding()) {
             vehicle.visual = visual;
             refresh();
           }
         })
         .catch(() => {
-          if (driving) tip.textContent = 'Could not load the car · Return to the map and retry';
+          if (!bike.riding()) return;
+          leave(true);
+          window.alert('Could not load the cyclist model.');
+        });
+    }
+    if (!cycle && !fly) runtime.enter(drive || 'walk');
+    main.toggleAttribute('data-car', !!drive);
+    if (!cycle) travelSettings(true);
+    if (drive) {
+      void (
+        drive === 'motorbike'
+          ? import('../../../shared/models/motorbike/visual.ts')
+          : import('../../../modes/car/visual.ts')
+      )
+        .then(({ visual }) => {
+          if (driving === drive) {
+            vehicle.visual = visual;
+            refresh();
+          }
+        })
+        .catch(() => {
+          if (driving === drive)
+            tip.textContent = 'Could not load the ' + drive + ' · Return to the map and retry';
         });
       try {
-        audio = engineAudio(runtime.tone);
+        audio = engineAudio(drive === 'motorbike' ? runtime.motorbikeTone : runtime.tone);
       } catch {
         console.warn('No audio output available');
       }
     }
 
     main.toggleAttribute('data-drone', flying);
-    mode.textContent = drive ? 'Car' : flying ? 'Drone' : 'Walking';
     range = controls.getDistance();
     polar = controls.getPolarAngle();
     yaw = controls.getAzimuthalAngle();
@@ -279,10 +431,7 @@ export function travelController({
     prepare();
     resize();
     main.dataset.walking = '';
-    const active = driving ? car : flying ? drone : button;
-    active.setAttribute('aria-pressed', 'true');
-    active.title = 'Return to map';
-    active.setAttribute('aria-label', active.title);
+    updateSelector();
     tip.textContent = flying ? 'Preparing flight…' : 'Finding open ground…';
     refresh();
   }
@@ -293,6 +442,14 @@ export function travelController({
       previousEye = undefined;
       updateSettings();
     }
+    if (bike.riding()) {
+      bike.close();
+      chartParent.insertBefore(chart, chartNext);
+      chart.setAttribute('aria-label', chartLabel);
+      chartImage.setAttribute('aria-label', imageLabel);
+    }
+    minimap.hide();
+    delete main.dataset.bike;
     walking.value = false;
     overlay.hide();
     runtime.leave();
@@ -315,24 +472,25 @@ export function travelController({
     controls.update();
     delete main.dataset.walking;
     delete main.dataset.drone;
-    mode.textContent = '';
-    for (const item of [button, drone, car]) {
-      item.title = ui.rail.find((c) => c.id === item.id)!.label;
-      item.setAttribute('aria-label', item.title);
-      item.setAttribute('aria-pressed', 'false');
-    }
     flying = false;
+    updateSelector();
     visibility.value = distance.valueAsNumber;
     restore();
     resize();
     refresh();
   }
   function leave(immediate = false) {
+    if (bike.editing()) {
+      bike.close();
+      updateSelector();
+      refresh();
+      return;
+    }
     if (!walking.value) return;
     phone.close();
     trigger.disabled = true;
     showSettings(false);
-    if (driving || immediate || !ready || returning || reduced.matches) {
+    if (bike.riding() || driving || immediate || !ready || returning || reduced.matches) {
       finish();
       return;
     }
@@ -342,8 +500,17 @@ export function travelController({
     refresh();
   }
   function landing() {
+    if (bike.riding()) {
+      const y = surface(target.x, target.z);
+      if (y === undefined) {
+        bike.dashboard(0, true);
+        return false;
+      }
+      target.y = y;
+      return true;
+    }
     if (driving) {
-      const pose = runtime.carLanding(target.x, target.z, -yaw);
+      const pose = runtime.vehicleLanding(target.x, target.z, -yaw, driving === 'motorbike');
       if (!pose) return false;
       target.fromArray(pose);
       pitch = pose[3]!;
@@ -373,7 +540,7 @@ export function travelController({
   function frame(loaded: boolean) {
     const now = performance.now();
     if (!ready) {
-      if (driving && !vehicle.visual) return;
+      if ((driving || bike.riding()) && !vehicle.visual) return;
       if (!loaded) {
         if (!document.querySelector('#status:not([hidden])'))
           tip.textContent = 'Waiting for a walkable surface…';
@@ -390,7 +557,7 @@ export function travelController({
             : 'No open ground here · Return to the map');
         return;
       }
-      transition = shared || driving ? now - 820 : now;
+      transition = shared || driving || switching ? now - 820 : now;
       shared = undefined;
       ready = true;
       showingGamepad = undefined;
@@ -427,6 +594,27 @@ export function travelController({
       phone.heading(yaw);
       return;
     }
+    if (bike.riding()) {
+      trigger.disabled = true;
+      const state = runtime.bikeFrame(dt, target.y);
+      bike.dashboard(state?.grade ?? 0, !state);
+      if (state) {
+        vehicle.frame = state;
+        target.fromArray(state.position);
+        yaw = -state.yaw;
+        pitch = state.pitch;
+        camera.position.fromArray(state.eye);
+        camera.rotation.set(state.eyePitch, -state.eyeYaw, 0, 'YXZ');
+        camera.fov = state.fov;
+        camera.near = 0.05;
+        camera.far = Math.max(1600, visibility.value + 500);
+        camera.updateProjectionMatrix();
+        camera.updateMatrixWorld();
+        exaggeration.value = 1;
+      }
+      refresh();
+      return;
+    }
     if (driving) {
       const { f, s } = walkingInput(
         keys,
@@ -453,7 +641,8 @@ export function travelController({
       yaw = -frame.yaw;
       pitch = frame.pitch;
       camera.position.fromArray(frame.eye);
-      camera.rotation.set(frame.eyePitch, -frame.eyeYaw, 0, 'YXZ');
+      const bank = driving === 'motorbike' && frame.animation[3] ? frame.suspension[3]! : 0;
+      camera.rotation.set(frame.eyePitch, -frame.eyeYaw, -bank, 'YXZ');
       camera.fov = frame.fov;
       camera.near = 0.05;
       camera.far = Math.max(1600, visibility.value + 500);
@@ -464,13 +653,17 @@ export function travelController({
       const display =
         Math.round(Math.abs(frame.speed) * 2.23694) +
         ' mph · ' +
-        (frame.gear < 0 ? 'R' : 'D' + frame.gear) +
+        (frame.gear < 0 ? 'R' : (driving === 'motorbike' ? 'G' : 'D') + frame.gear) +
         ' · ' +
         (frame.grade * 100).toFixed(1) +
         '%' +
         (frame.animation[2] ? ' · Brake' : '');
       if (speedometer.textContent !== display) speedometer.textContent = display;
-      viewButton.textContent = frame.animation[3] ? 'Chase' : 'Driver';
+      viewButton.textContent = frame.animation[3]
+        ? 'Chase'
+        : driving === 'motorbike'
+          ? 'Cockpit'
+          : 'Driver';
       tip.textContent = frame.blocked ? (contactNotice ?? blockedHint) : driveHint();
       if (
         keys.size ||
@@ -554,23 +747,9 @@ export function travelController({
     camera.updateMatrixWorld();
     if (t < 1) refresh();
   }
-  function drive() {
-    if (!walking.value) {
-      const point = drivePoint();
-      if (point) {
-        // Translate the orbit with its target so its bearing is unchanged.
-        camera.position.x += point[0] - target.x;
-        camera.position.z += point[1] - target.z;
-        target.x = point[0];
-        target.z = point[1];
-      }
-    }
-    enter(false, undefined, true);
-  }
-  car.onclick = drive;
   function demo(name: string) {
-    if (['walk', 'drone', 'car'].includes(name))
-      enter(name === 'drone', undefined, name === 'car', true);
+    const mode = choices.find(({ id }) => id === name);
+    if (mode && mode.id !== 'bike') selectTravel(mode.id, { demo: true });
   }
   document.addEventListener('visibilitychange', () => {
     if (driving) {
@@ -579,8 +758,6 @@ export function travelController({
       refresh();
     }
   });
-  button.onclick = () => enter(false);
-  drone.onclick = () => enter(true);
   function faceForward() {
     yaw = heading;
     refresh();
@@ -604,6 +781,12 @@ export function travelController({
         return;
       if (phone.active()) return;
       if (e.target instanceof HTMLInputElement && e.key.startsWith('Arrow')) return;
+      if (bike.riding()) {
+        if (!e.repeat && (e.code === 'BracketLeft' || e.code === 'BracketRight'))
+          bike.shift(e.code === 'BracketRight' ? 1 : -1);
+        if (e.key === 'Escape' || e.code === 'KeyM') leave(true);
+        return;
+      }
       if (driving) {
         audio?.resume();
         if (e.code === 'BracketLeft' || e.code === 'BracketRight') {
@@ -669,7 +852,7 @@ export function travelController({
     canvas.setPointerCapture(e.pointerId);
   });
   canvas.addEventListener('pointermove', (e) => {
-    if (driving || pointer?.pointerId !== e.pointerId) return;
+    if (bike.riding() || driving || pointer?.pointerId !== e.pointerId) return;
     yaw -= (e.clientX - pointer.clientX) * 0.005;
     pitch = MathUtils.clamp(pitch - (e.clientY - pointer.clientY) * 0.005, -1.45, 1.45);
     pointer = e;
@@ -740,6 +923,7 @@ export function travelController({
   pad.onlostpointercapture = clear;
   return {
     phone,
+    bike,
     gamepad(next: Controls, before: Controls, available: boolean) {
       controller = next;
       if (!next.triggers && !next.y) waitForNeutral = false;
@@ -747,6 +931,11 @@ export function travelController({
       if (!walking.value || returning) return;
       if (next.east && !before.east) {
         leave();
+        return;
+      }
+      if (bike.riding()) {
+        if (next.leftBumper && !before.leftBumper) bike.shift(-1);
+        if (next.rightBumper && !before.rightBumper) bike.shift(1);
         return;
       }
       if (driving && next.leftBumper !== next.rightBumper) {
@@ -759,10 +948,9 @@ export function travelController({
       refresh();
     },
     demo,
-    drive,
+    selectTravel,
     frame,
     leave,
-    enter,
     north: () => {
       if (driving) return;
       yaw = 0;
@@ -771,7 +959,7 @@ export function travelController({
     snapshot() {
       clear();
       showSettings(false);
-      if (driving || !ready || returning) return;
+      if (bike.riding() || driving || !ready || returning) return;
       return {
         mode: flying ? ('drone' as const) : ('walk' as const),
         y: flying ? altitude : target.y,
@@ -785,6 +973,24 @@ export function travelController({
       };
     },
     ready: () => ready,
+    minimap() {
+      if (!walking.value || !ready || returning || phone.active()) return minimap.hide();
+      const ranges = ui.minimap;
+      const ahead = flying
+        ? ranges.drone
+        : driving
+          ? ranges.drive
+          : bike.riding()
+            ? ranges.bike
+            : ranges.walk;
+      minimap.draw(
+        target.x,
+        target.z,
+        flying ? -heading : -yaw,
+        ahead,
+        bike.riding() ? bike.route() : undefined,
+      );
+    },
     heading: () => yaw,
   };
 }

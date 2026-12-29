@@ -28,8 +28,10 @@ Keep the installed city and prepared releases when cleaning builds. The desktop 
 - Select **2D** for an overhead view, the compass to face north or **Home** for the full area.
 - Use **Layers** to choose slope, elevation or 3D buildings. The web app also offers satellite imagery. The terrain views start at 3× height. The city model and measurements use true heights.
 - Select **P** for the photo survey, **i** for information or the sliders for settings.
+- Switch between **Drone**, **Car**, **Motorbike**, **Bike** and **Walk** using the buttons on the right. Each mode starts at your current location or the nearest clear spot. **Bike** opens the overhead route editor there and keeps your points. Confirming a route starts a ride from its first point. Leaving a ride pauses it and disconnects the trainer.
 - Select **Car** to drive from the map centre in the direction you’re facing. Use W/S to accelerate or reverse, A/D to steer, Space to brake and V to switch between chase and right-hand driver views. Press M to return.
 - Select **Drone** to fly. Use WASD to move, Shift to speed up, Q/E to descend or climb and arrow keys to steer. Drag to look independently of the flight direction and press **F** to face forward. Press **M** or Escape to return to the map.
+- The **Travel map** opens automatically when you walk, drive, ride or fly. The arrow points ahead and the compass shows north. The street name and bearing appear below the map. Use the folded-map icon above the travel buttons to hide or show it. Your choice lasts until you reload the page or reopen the app.
 - Open **Settings** in the top right to adjust **Visibility**. Walking, driving and flying share the same distance, including both car cameras. In the web map you can set **Travel visibility** before entering a mode. The web slider ranges from 200 m to 10 km and starts at 500 m. The desktop slider ranges from 2 km to 30 km and starts at 12 km.
 
 **Satellite** starts with a 10 m overview and blends in a 2 m image around the focus as you zoom in. Look for the **2 m · EU Copernicus Land** credit when it arrives. The grid spacing beside the blue dot describes LiDAR. If the image service is unavailable, the local map remains usable. While walking, driving or flying, open **Settings** to retry the 2 m imagery.
@@ -55,6 +57,8 @@ Keep the previous domain redirecting to the new site if old links should still o
 ## Drive and use a controller
 
 Centre the map on a street, rotate to face the way you want to drive and select the car. The Broughton Street demo is available at `?demo=car`. Press V for the right-hand cockpit of the [Forth GT](modes/car/README.md). The lights come on at dusk. Use the map clock to try a night drive.
+
+Select the [motorbike](modes/motorbike/README.md) beside the car for a sport motorcycle. Press V to switch between the chase and cockpit cameras. The demo starts on Broughton Street at `?demo=motorbike`. Both vehicles accept a paired controller in the Mac app.
 
 To use a [gamepad](controllers/README.md), open the web viewer in Google Chrome, focus the map and press a controller button. From the map, the left face button starts the car, the bottom button starts walking and the top button starts the drone. The right button returns to the map.
 

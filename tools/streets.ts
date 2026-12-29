@@ -81,6 +81,8 @@ switch (mode) {
     pipeline('street_detail', web);
     pipeline('align_stops', web);
     pipeline('align_fixtures', web);
+    pipeline('street_finish', web);
+    pipeline('traffic_calming', web);
     run(process.execPath, 'tools/fixture-edges.ts', web);
     break;
   }
@@ -100,6 +102,7 @@ switch (mode) {
   case 'check':
     matching();
     run('tools/cargo.sh', 'build', '--release', '--offline', '--locked');
+    run(process.execPath, 'tools/fixture-edges.ts', web, '--audit');
     run(process.execPath, 'tools/verify.ts', pack);
     viewer('--verify');
     mkdirSync(work, { recursive: true });

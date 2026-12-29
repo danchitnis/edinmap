@@ -183,9 +183,21 @@ export function paintStreets<P extends StreetPath>(
   // Use only tagged lane counts and marked zebra crossings.
   ctx.lineCap = 'butt';
   ctx.setLineDash([2, 4]);
-  for (const { w, points, surface, lanes } of roads)
+  // A fitted cell supplies a separate paint path for every marked road.
+  // Check the whole cell before viewport culling to avoid drawing both.
+  const stripes = streets.some(([kind]) => kind === 'centre')
+    ? paths.filter(({ kind }) => kind === 'centre')
+    : roads;
+  for (const { w, points, surface, lanes } of stripes)
     if (lanes === 2 && w >= 5 && surface === 'tar')
       stroke(lanePath(points, w * 5, Path), 0.14, '#e5e3d6');
+  // Cross-hatch the raised road surface, leaving zebra crossings on top.
+  ctx.setLineDash([]);
+  for (const { kind, path } of paths) {
+    if (kind !== 'hatch') continue;
+    stroke(path, 0.19, '#4d3c18');
+    stroke(path, 0.135, '#ffcf24');
+  }
   ctx.setLineDash([0.45, 0.48]);
   for (const { kind, w, path } of paths)
     if (kind === 'zebra') stroke(path, Math.max(2.4, w), '#e6e4dc');
