@@ -1,9 +1,13 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { spawnSync } from 'node:child_process';
+import { writeTar } from '../tools/release-archives.ts';
+import { ReleaseUI, bar, size } from '../tools/release-ui.ts';
 import { createHash } from 'node:crypto';
 import {
   mkdirSync,
   readdirSync,
+  readFileSync,
   mkdtempSync,
   rmSync,
   writeFileSync,
@@ -140,8 +144,15 @@ await test('preflight checks the exact files, source, tag, checksums and part se
   const dir = mkdtempSync('.release-test-');
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   packageFixture(dir, 'revision', 'v0.1.0');
-  const check = () => inspect(dir, 'revision', 'v0.1.0');
-  assert.equal((await check()).length, 10);
+  const progress: [number, number, string][] = [];
+  const check = () => inspect(dir, 'revision', 'v0.1.0', false, (...row) => progress.push(row));
+  const assets = await check();
+  assert.equal(assets.length, 10);
+  const bytes = assets.reduce((sum, file) => sum + file.size, 0);
+  assert.ok(
+    progress.every(([done, total], i) => total === bytes && done > (progress[i - 1]?.[0] ?? 0)),
+  );
+  assert.deepEqual(progress.at(-1), [bytes, bytes, 'web-v1.tar']);
   await assert.rejects(inspect(dir, 'other', 'v0.1.0'), /checkout/);
   await assert.rejects(inspect(dir, 'revision', 'v0.2.0'), /checkout/);
   const b = join(dir, 'edinburgh-v1.tar.aab'),
@@ -209,7 +220,7 @@ function mockRelease() {
     state.remote.push(assets.find((asset) => asset.name === name)!);
   }
   const run = () => syncDraft('v1.0.0', assets, api, upload, async () => {});
-  return { assets, state, run };
+  return { assets, state, run, api, upload };
 }
 
 await test('use the POST response ID even when the release list stays empty', async () => {
@@ -325,4 +336,123 @@ await test('publication keeps a single verified source and data snapshot', async
   writeFileSync(join(folder, 'source.tar.gz'), 'damaged');
   await assert.rejects(verifyBackup(folder), /mismatch/);
   await assert.rejects(publish(first), /mismatch/);
+});
+
+function output(env: NodeJS.ProcessEnv, flags: string[] = [], isTTY = true) {
+  const log: string[] = [];
+  const stream = { isTTY, columns: 80, hasColors: () => true, write: (s: string) => log.push(s) };
+  const ui = new ReleaseUI(flags, stream, env);
+  ui.title('Verify');
+  ui.step('Read data');
+  ui.progress(1, 2, 'one.tar');
+  stream.columns = 22;
+  ui.progress(2, 2, 'two.tar');
+  ui.success('Verified');
+  return log;
+}
+
+await test('live progress uses bounded ASCII bars and adapts to a narrow terminal', () => {
+  assert.equal(size(5 * 1024 ** 3), '5.0 GiB');
+  assert.equal(bar(3, 6, 6), '[===   ]  50%');
+  assert.match(bar(9, 6, 6), /100%$/);
+  const coloured = output({ TERM: 'xterm-256color' }).join('');
+  assert.ok(coloured.includes('\x1b[1;36m'));
+  for (const lines of [
+    output({ NO_COLOR: '1' }),
+    output({}, ['--no-color']),
+    output({ FORCE_COLOR: '0' }),
+  ]) {
+    assert.ok(!lines.join('').includes('\x1b'));
+    assert.ok(lines.some((line) => line.startsWith('\r') && line.includes('50%')));
+    const last = lines.find((line) => line.includes('100%'));
+    assert.ok(last && last.length <= 22);
+  }
+});
+
+await test('pipes, CI, plain output and dumb terminals have no terminal controls', () => {
+  for (const lines of [
+    output({}, [], false),
+    output({ CI: 'true' }),
+    output({ TERM: 'dumb' }),
+    output({}, ['--plain']),
+  ]) {
+    assert.ok(!lines.join('').includes('\x1b') && !lines.join('').includes('\r'));
+    assert.match(lines.join(''), /OK +Verified/);
+  }
+});
+
+await test('release help is read-only and invalid commands fail before any release action', () => {
+  const run = (...args: string[]) =>
+    spawnSync(process.execPath, ['tools/release.ts', ...args], {
+      env: { ...process.env, EDINMAP_OFFLINE: '1' },
+      encoding: 'utf8',
+    });
+  const help = run('publish', '--help');
+  assert.equal(help.status, 0);
+  assert.match(help.stdout, /--plain/);
+  assert.match(help.stdout, /ask before publishing/);
+  assert.ok(!help.stdout.includes('\x1b') && !help.stdout.includes('\r'));
+  const wrong = run('publish', '--typo');
+  assert.equal(wrong.status, 1);
+  assert.match(wrong.stderr, /Expected a release tag/);
+});
+
+await test('a failed asynchronous upload stops the batch and only missing files resume', async () => {
+  const { assets, state, api, upload, run } = mockRelease();
+  const calls: string[] = [];
+  await assert.rejects(
+    syncDraft(
+      'v1.0.0',
+      assets,
+      api,
+      async (id, name, i, total) => {
+        assert.equal(total, 2);
+        assert.equal(i, calls.length);
+        calls.push(name);
+        await Promise.resolve();
+        if (i === 1) throw Error('Interrupted');
+        upload(id, name);
+      },
+      async () => {},
+    ),
+    /Interrupted/,
+  );
+  assert.equal(state.draft, true);
+  assert.equal(state.uploads.length, 1);
+  state.listing = '27';
+  await run();
+  assert.deepEqual(state.uploads, calls);
+});
+
+await test('portable TAR parts join exactly across headers, data and padding', (t) => {
+  const dir = mkdtempSync('.release-test-');
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const path = join(dir, 'input with spaces');
+  const data = Buffer.alloc(513, 42);
+  writeFileSync(path, data);
+  const entries = [{ name: 'edinburgh/0.tile', path }];
+  const target = join(dir, 'pack.tar');
+  const progress: number[] = [];
+  writeTar(target, entries, (done) => progress.push(done), 700);
+  assert.deepEqual(progress, [513]);
+  const parts = ['aaa', 'aab', 'aac', 'aad'].map((suffix) => readFileSync(target + '.' + suffix));
+  assert.deepEqual(
+    parts.map((p) => p.length),
+    [700, 700, 700, 460],
+  );
+  const tar = Buffer.concat(parts);
+  assert.equal(tar.toString('ascii', 0, 16), 'edinburgh/0.tile');
+  assert.equal(tar.toString('ascii', 257, 262), 'ustar');
+  assert.equal(parseInt(tar.toString('ascii', 124, 135), 8), 513);
+  const header = Buffer.from(tar.subarray(0, 512));
+  const checksum = parseInt(header.toString('ascii', 148, 154), 8);
+  header.fill(32, 148, 156);
+  assert.equal(
+    checksum,
+    header.reduce((n, b) => n + b, 0),
+  );
+  assert.deepEqual(tar.subarray(512, 1025), data);
+  assert.ok(tar.subarray(1025).every((n) => n === 0));
+  assert.throws(() => writeTar(target, entries, () => {}, 700), /EEXIST/);
+  assert.throws(() => writeTar(target, [{ name: '../outside', path }], () => {}), /Unsupported/);
 });

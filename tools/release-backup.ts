@@ -12,7 +12,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { inspect, releaseTag } from './release-plan.ts';
+import { inspect, releaseTag, type Progress } from './release-plan.ts';
 
 export const latest = join('backups', 'latest-release');
 const source = 'source.tar.gz';
@@ -53,10 +53,10 @@ export function backupInfo(folder = latest) {
   return { tag: releaseTag(raw.tag), commit: raw.commit };
 }
 
-export async function verifyBackup(folder = latest) {
+export async function verifyBackup(folder = latest, progress?: Progress) {
   const info = backupInfo(folder);
   if (!info) throw Error('No published backup in ' + folder);
-  await inspect(join(folder, 'assets'), info.commit, info.tag, true);
+  await inspect(join(folder, 'assets'), info.commit, info.tag, true, progress);
   return info;
 }
 
@@ -79,6 +79,7 @@ export async function publishWithBackup(
   publish: () => void | Promise<void>,
   folder = latest,
   archive = archiveSource,
+  onCheck?: (phase: string) => Progress,
 ) {
   const next = folder + '.next',
     old = folder + '.previous';
@@ -90,7 +91,9 @@ export async function publishWithBackup(
   const assets = join(next, 'assets');
   let installed = false;
   try {
-    const prior = stat(folder) ? await verifyBackup(folder) : undefined;
+    const prior = stat(folder)
+      ? await verifyBackup(folder, onCheck?.('Check previous backup'))
+      : undefined;
     if (prior) {
       if (prior.tag === tag) {
         if (prior.commit !== commit || dir !== join(folder, 'assets'))
@@ -101,7 +104,7 @@ export async function publishWithBackup(
       if (tag.localeCompare(prior.tag, 'en', { numeric: true }) <= 0)
         throw Error('Cannot replace the latest release with an older version.');
     }
-    await inspect(dir, commit, tag);
+    await inspect(dir, commit, tag, false, onCheck?.('Recheck candidate before backup'));
     archive(join(next, source), commit, tag);
     writeFileSync(
       join(next, identity),
@@ -119,7 +122,7 @@ export async function publishWithBackup(
     await publish();
     renameSync(dir, assets);
     try {
-      await verifyBackup(next);
+      await verifyBackup(next, onCheck?.('Verify new backup'));
       if (prior) renameSync(folder, old);
       try {
         renameSync(next, folder);

@@ -90,6 +90,7 @@ export function project(remote: string) {
   return match[1]!;
 }
 
+export type Progress = (done: number, total: number, name: string) => void;
 export type Asset = { name: string; size: number; digest: string };
 const required = [
   'web-v1.tar',
@@ -100,11 +101,35 @@ const required = [
   'sizes.txt',
   'SHA256SUMS',
 ];
+export async function hashFiles(dir: string, names: string[], progress?: Progress) {
+  const files = names.map((name) => {
+    const path = join(dir, name);
+    const stat = lstatSync(path);
+    if (!stat.isFile() || stat.size === 0 || stat.size >= 2 ** 31)
+      throw Error('Invalid asset: ' + name);
+    return { name, path, size: stat.size };
+  });
+  const total = files.reduce((sum, file) => sum + file.size, 0);
+  let done = 0;
+  const assets: Asset[] = [];
+  for (const { name, path, size } of files) {
+    const hash = createHash('sha256');
+    for await (const chunk of createReadStream(path, { highWaterMark: 1024 * 1024 })) {
+      hash.update(chunk as Buffer);
+      done += (chunk as Buffer).length;
+      progress?.(done, total, name);
+    }
+    assets.push({ name, size, digest: 'sha256:' + hash.digest('hex') });
+  }
+  return assets;
+}
+
 export async function inspect(
   dir: string,
   commit: string,
   tag: string,
   archived = false,
+  progress?: Progress,
 ): Promise<Asset[]> {
   if (!lstatSync(dir).isDirectory()) throw Error('Expected a release directory.');
   // Finder may write metadata when the maintainer inspects a release.
@@ -134,16 +159,7 @@ export async function inspect(
     expected.some((n) => !names.includes(n))
   )
     throw Error('Unexpected or missing release files.');
-  const assets: Asset[] = [];
-  for (const name of names) {
-    const path = join(dir, name);
-    const stat = lstatSync(path);
-    if (!stat.isFile() || stat.size === 0 || stat.size >= 2 ** 31)
-      throw Error('Invalid asset: ' + name);
-    const hash = createHash('sha256');
-    for await (const chunk of createReadStream(path)) hash.update(chunk as Buffer);
-    assets.push({ name, size: stat.size, digest: 'sha256:' + hash.digest('hex') });
-  }
+  const assets = await hashFiles(dir, names, progress);
   if (readFileSync(join(dir, 'source.txt'), 'utf8') !== 'git ' + commit + '\nrelease ' + tag + '\n')
     throw Error('The package does not match this checkout.');
   const checksums = new Set(readFileSync(join(dir, 'SHA256SUMS'), 'utf8').trimEnd().split('\n'));
@@ -194,7 +210,7 @@ export async function syncDraft(
   tag: string,
   assets: Asset[],
   api: (path: string, ...args: string[]) => string,
-  upload: (id: string, name: string) => void,
+  upload: (id: string, name: string, index: number, count: number) => void | Promise<void>,
   wait: (ms: number) => Promise<void> = delay,
 ) {
   releaseTag(tag);
@@ -234,7 +250,7 @@ export async function syncDraft(
     return missingAssets(assets, data.flat());
   }
   const missing = check();
-  for (const name of missing) upload(id, name);
+  for (const [index, name] of missing.entries()) await upload(id, name, index, missing.length);
   if (missing.length) {
     let remaining = check();
     for (const ms of [1000, 2000, 4000]) {

@@ -2,13 +2,30 @@
 
 Each GitHub Release pairs an existing Git tag with the web database and one complete offline city pack. The maintainer runs each step manually. The release scripts can create a local Git tag. You control all pushes, uploads and publication. Cloudflare deployment is separate.
 
+## Terminal guide
+
+Run `npm run release` to see the latest local backup, prepared versions, incomplete folders and next patch number. It only reads local state. Run `npm run release -- --help` for the command list. The same syntax works in PowerShell, Command Prompt and Linux and macOS shells.
+
+```sh
+npm run release
+npm run release -- verify latest
+npm run release:verify -- latest --no-color
+npm run release:verify -- latest --plain
+```
+
+All six `release:*` scripts also accept the equivalent `npm run release -- <command>` form. Active terminals show elapsed time and progress. Preparation counts completed steps, hashing measures bytes read and uploads count completed files out of the missing files. A large upload can take time before the counter advances. GitHub checksums are verified separately after transfer.
+
+Use `--no-color` or set `NO_COLOR` to keep progress without colour. Use `--plain` for static text. Pipes, CI and dumb terminals automatically use static text. The publication prompt still requires an interactive terminal.
+
 ## Build the viewers locally
 
 With matching release inputs in `public/` and `build/desktop/release/edinburgh`, unset `CITY_STREET_STAGE` and run `npm run build` for the web site in `build/web`. On a Mac, `npm run build:desktop -- --release` verifies the release pack and writes a locally signed ZIP for the current architecture in `build/desktop/release/`. Move any previous ZIP aside before rebuilding. The archive is for local testing and has no Developer ID signature or notarization. These commands leave the installed preview in place and do not create tags or publish anything.
 
 ## Prepare locally
 
-Use a full clone on macOS with a clean working tree on `main`. Install Node 24 or 26 and the dependencies with `npm ci`. Have the [web data and previews](city.md#rebuild-the-assets), [full desktop pack](desktop.md) in `build/desktop/edinburgh` and the repo-local Cargo dependency cache ready. Run `tools/cargo.sh build --locked --release` once if the cache needs populating. Restore the [reviewed rendering files](blender-materials.md) in `data/edinburgh/blender/`. The Mac archive includes `materials.bin` and `landmarks.bin`. The web archive also includes `facades.bin`. Preparation requires the nine reviewed editable scenes for a separate artist download. Packaging builds the verifier offline and checks the existing city data. Rebuild changed data before packaging.
+Use a full clone with a clean working tree on `main`. Install Node 24 or 26 and the dependencies with `npm ci`. Use LF line endings for the checked map data on every platform. Have the [web data and previews](city.md#rebuild-the-assets), [full desktop pack](desktop.md) in `build/desktop/edinburgh` and an offline Cargo cache ready. The verifier needs a Rust toolchain and native build dependencies. Node creates the TAR and ZIP files on all three platforms. The CLI can verify existing packages without Cargo. The signed Mac viewer still requires macOS.
+
+Restore the [reviewed rendering files](blender-materials.md) in `data/edinburgh/blender/`. The Mac archive includes `materials.bin` and `landmarks.bin`. The web archive also includes `facades.bin`. Preparation requires the nine reviewed editable scenes for a separate artist download. Packaging builds the verifier offline and checks the existing city data. Rebuild changed data before packaging.
 
 ```sh
 npm run release:prepare
