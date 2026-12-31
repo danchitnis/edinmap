@@ -159,7 +159,7 @@ fn mirror(p:vec3f)->vec3f{
     return street((bike.orientation*vec4f(ray,0.)).xyz);
 }
 
-@fragment fn fragment(in:Out)->@location(0) vec4f{
+fn vehicleColour(in:Out)->vec4f{
     let part=round(in.paint.w);
     let material=round(in.finish.x);
     let ao=in.finish.y;
@@ -233,3 +233,5 @@ fn mirror(p:vec3f)->vec3f{
     }
     return vec4f(colour*ao,1.);
 }
+
+@fragment fn fragment(in:Out)->@location(0) vec4f {return vehicleColour(in);}

@@ -55,8 +55,8 @@
     { "id": "drone", "name": "Drone", "icon": "drone", "label": "Explore by drone" },
     { "id": "car", "name": "Car", "icon": "car", "label": "Drive from here" },
     { "id": "motorbike", "name": "Motorbike", "icon": "motorbike", "label": "Ride a motorbike" },
-    { "id": "bike", "name": "Cycling", "icon": "bike", "label": "Plan a bike ride" },
-    { "id": "walk", "name": "Walking", "icon": "walk", "label": "Walk at street level" }
+    { "id": "walk", "name": "Walking", "icon": "walk", "label": "Walk at street level" },
+    { "id": "bike", "name": "Cycling", "icon": "bike", "label": "Plan a bike ride" }
   ],
   "dock": [
     { "id": "layers", "icon": "layers", "label": "Layers" },

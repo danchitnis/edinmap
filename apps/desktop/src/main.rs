@@ -1,5 +1,6 @@
 mod atlas;
 mod daylight;
+mod display;
 mod glazing;
 mod graphics;
 mod graphics_check;
@@ -57,6 +58,8 @@ fn default_visibility_km() -> f32 {
 #[serde(default)]
 struct Settings {
     walk_speed: f32,
+    controller_vibration: bool,
+    vibration_strength: u8,
     wind_speed: f32,
     wind_from: f32,
     eye_height: f32,
@@ -83,6 +86,8 @@ impl Default for Settings {
     fn default() -> Self {
         Self {
             walk_speed: 2.6,
+            controller_vibration: true,
+            vibration_strength: 100,
             wind_speed: 0.,
             wind_from: 270.,
             eye_height: 1.68,
@@ -177,6 +182,9 @@ struct Game {
     ctx: egui::Context,
     ui: egui_winit::State,
     paint: egui_wgpu::Renderer,
+    extended_paint: Option<egui_wgpu::Renderer>,
+    standard_format: wgpu::TextureFormat,
+    hdr_unavailable: bool,
     city: Arc<City>,
     tiles: HashMap<i32, Tile>,
     requests: mpsc::Sender<i32>,
@@ -186,6 +194,8 @@ struct Game {
     failed: HashSet<i32>,
     driving: Option<Box<dyn TravelMode>>,
     gamepad: gamepad::Adapter,
+    vibration_active: bool,
+    occluded: bool,
     bike: cycling::Panel,
     #[cfg(target_os = "macos")]
     engine: Option<engine::Engine>,
@@ -201,6 +211,7 @@ struct Game {
     settings: Settings,
     save_pending: bool,
     menu: bool,
+    settings_expanded: bool,
     survey: survey::Browser,
     share: share::Panel,
     notice: String,
@@ -252,7 +263,7 @@ impl Game {
             .get_capabilities(&adapter)
             .formats
             .into_iter()
-            .find(|f| !f.is_srgb())
+            .find(|f| !f.is_srgb() && *f != render::HDR)
         {
             config.format = format;
         }
@@ -278,6 +289,22 @@ impl Game {
             &frame.display,
             wgpu::FilterMode::Linear,
         );
+        let standard_format = config.format;
+        // Keep egui's texture IDs stable across display and profile changes.
+        let extended_paint = surface
+            .get_capabilities(&adapter)
+            .formats
+            .contains(&render::HDR)
+            .then(|| {
+                let mut p = egui_wgpu::Renderer::new(&renderer.device, render::HDR, None, 1, false);
+                let id = p.register_native_texture(
+                    &renderer.device,
+                    &frame.display,
+                    wgpu::FilterMode::Linear,
+                );
+                debug_assert_eq!(id, texture);
+                p
+            });
         let (requests, inbox) = mpsc::channel();
         let (outbox, results) = mpsc::channel();
         let source = city.clone();
@@ -311,6 +338,9 @@ impl Game {
             ctx,
             ui,
             paint,
+            extended_paint,
+            standard_format,
+            hdr_unavailable: false,
             street_worker,
             nav: navigation::Navigation::new(&city),
             show_minimap: true,
@@ -324,6 +354,8 @@ impl Game {
             camera,
             driving: None,
             gamepad: Default::default(),
+            vibration_active: false,
+            occluded: false,
             bike: cycling::Panel::default(),
             #[cfg(target_os = "macos")]
             engine: None,
@@ -335,6 +367,7 @@ impl Game {
             settings,
             save_pending: false,
             menu: false,
+            settings_expanded: false,
             survey: survey::Browser::default(),
             share: share::Panel::default(),
             notice: String::new(),
@@ -390,6 +423,11 @@ impl Game {
                 self.pending = Some(id)
             }
         }
+    }
+    fn stop_vibration(&mut self) {
+        self.vibration_active = false;
+        gamepad::set_enabled(false);
+        self.gamepad.feedback = Default::default();
     }
     fn leave_vehicle(&mut self) {
         self.bike.close();
@@ -478,15 +516,28 @@ impl Game {
             self.stick = Vec2::ZERO;
             return;
         }
-        if self.nav.active {
-            self.update_map(dt);
-            return;
-        }
-        let pad = if self.driving.is_some() && self.window.has_focus() {
+        let pad = if self.window.has_focus()
+            && !self.bike.editing
+            && !self.nav.search
+            && !self.nav.info
+            && !self.nav.layers
+            && !self.nav.measuring
+            && self.nav.landing.is_none()
+            && !self.ctx.wants_keyboard_input()
+        {
             self.gamepad.poll()
         } else {
+            self.gamepad = Default::default();
             Default::default()
         };
+        if self.nav.active {
+            if let Some(mode) = pad.select {
+                self.start_travel(mode);
+            } else {
+                self.update_map(dt);
+            }
+            return;
+        }
         if pad.map {
             self.back_to_map();
             return;
@@ -501,6 +552,12 @@ impl Game {
         }
         let held = |key| f32::from(self.keys.contains(&key));
         let flying = self.camera.fly && self.driving.is_none();
+        if flying && pad.view {
+            self.camera.look_offset = 0.;
+        }
+        if !flying && self.driving.is_none() {
+            self.camera.look(pad.look * dt * 1.9, pad.pitch * dt * 1.45);
+        }
         let movement = |key, arrow| held(key).max(if flying { 0. } else { held(arrow) });
         let lift = held(Key::KeyE) - held(Key::KeyQ);
         let input = Input {
@@ -508,19 +565,25 @@ impl Game {
             forward: movement(Key::KeyW, Key::ArrowUp)
                 - movement(Key::KeyS, Key::ArrowDown)
                 - self.stick.y
-                + pad.forward,
+                + if self.driving.is_some() && pad.lift != 0. {
+                    pad.lift
+                } else {
+                    pad.forward
+                },
             right: movement(Key::KeyD, Key::ArrowRight) - movement(Key::KeyA, Key::ArrowLeft)
                 + self.stick.x
                 + pad.steer,
             turn: if self.driving.is_some() {
                 lift + pad.look
             } else {
-                held(Key::ArrowRight) - held(Key::ArrowLeft)
+                held(Key::ArrowRight) - held(Key::ArrowLeft) + pad.look
             },
-            pitch: held(Key::ArrowUp) - held(Key::ArrowDown),
-            lift,
+            pitch: held(Key::ArrowUp) - held(Key::ArrowDown) + pad.pitch,
+            lift: lift + pad.lift,
             brake: self.keys.contains(&Key::Space) || pad.brake,
-            fast: self.keys.contains(&Key::ShiftLeft) || self.keys.contains(&Key::ShiftRight),
+            fast: (self.driving.is_none() && pad.fast)
+                || self.keys.contains(&Key::ShiftLeft)
+                || self.keys.contains(&Key::ShiftRight),
             walk_speed: self.settings.walk_speed,
             wind: edinmap_travel::car::wind(self.settings.wind_speed, self.settings.wind_from),
         };
@@ -546,6 +609,42 @@ impl Game {
         c.pitch = frame.body.pitch;
         c.yaw = frame.body.yaw;
         self.speed = frame.speed;
+        if self.vibration_active && self.gamepad.connected {
+            let feedback = &mut self.gamepad.feedback;
+            let effect = if self.driving.is_some() {
+                let controlling = pad.lift != 0.
+                    || pad.forward != 0.
+                    || pad.steer != 0.
+                    || pad.brake
+                    || pad.shift != 0;
+                feedback.drive(dt, &frame, controlling, |p, h| {
+                    self.city.road_cover(&self.tiles, p, h)
+                })
+            } else if flying {
+                let moving = pad.forward != 0. || pad.steer != 0. || pad.lift != 0.;
+                let speed = if moving && dt > 0. {
+                    c.pos.distance(before) / dt
+                } else {
+                    0.
+                };
+                feedback.fly(dt, speed)
+            } else {
+                let stepping = pad.forward != 0. || pad.steer != 0.;
+                feedback.walk(
+                    dt,
+                    if stepping {
+                        c.pos.xz().distance(before.xz())
+                    } else {
+                        0.
+                    },
+                    stepping && frame.blocked,
+                    pad.fast,
+                )
+            };
+            if let Some(output) = effect {
+                self.gamepad.play(output, self.settings.vibration_strength);
+            }
+        }
         if self.driving.is_some() {
             self.renderer.vehicle_frame = Some(frame);
             #[cfg(target_os = "macos")]
@@ -603,100 +702,100 @@ impl Game {
             self.performance_hud(ctx);
         }
         if self.menu {
-            egui::Window::new("Settings")
-                .frame(graphics::overlay().inner_margin(10.))
-                .collapsible(false)
-                .resizable(false)
-                .vscroll(true)
-                .max_height((ctx.screen_rect().height() - 110.).max(160.))
-                .default_height(330.)
-                .default_width(246.)
-                .anchor(egui::Align2::LEFT_TOP, [16., 78.])
-                .show(ctx, |ui| {
-                    self.graphics_controls(ui);
-                    ui.collapsing("Travel demos", |ui| {
-                        for (id, label) in [
-                            ("walk", "Walk · South Bridge"),
-                            ("drone", "Drone · Old Town"),
-                            ("car", "Car · Broughton Street"),
-                            ("motorbike", "Motorbike · Broughton Street"),
-                        ] {
-                            if ui.button(label).clicked() {
-                                self.demo(id);
-                                self.menu = false;
-                            }
-                        }
-                    });
-                    let s = &mut self.settings;
-                    if self.driving.is_some() {
-                        ui.collapsing("Driving wind", |ui| {
-                            ui.add(
-                                egui::Slider::new(&mut s.wind_speed, 0.0..=30.0)
-                                    .step_by(1.)
-                                    .text("Speed (m/s)"),
-                            );
-                            ui.add(
-                                egui::Slider::new(&mut s.wind_from, 0.0..=360.0)
-                                    .step_by(15.)
-                                    .text("From (°)"),
-                            );
-                            ui.small("0° north · 90° east · 180° south · 270° west");
-                        });
-                    }
-                    ui.collapsing("Navigation", |ui| {
-                        ui.add(
-                            egui::Slider::new(&mut s.walk_speed, 0.5..=8.)
-                                .step_by(0.1)
-                                .text("Walking speed (m/s)"),
-                        );
-                        ui.add(
-                            egui::Slider::new(
-                                self.nav.shared_eye.as_mut().unwrap_or(&mut s.eye_height),
-                                0.8..=2.5,
-                            )
-                            .step_by(0.01)
-                            .text("Eye height (m)"),
-                        );
-                        ui.separator();
-                    });
-                    ui.collapsing("Views", |ui| {
-                        ui.horizontal_wrapped(|ui| {
-                            for view in &self.city.views {
-                                if ui.button(&view.label).clicked() {
-                                    self.nav.dismiss();
-                                    self.nav.active = false;
-                                    self.camera = Camera::at(view);
-                                    self.driving = None;
-                                    self.renderer.vehicle_frame = None;
-                                    #[cfg(target_os = "macos")]
-                                    {
-                                        self.engine = None;
-                                    }
-                                    self.menu = false;
-                                    self.keys.clear();
-                                    self.notice.clear();
-                                }
-                            }
-                        });
-                    });
-                    ui.collapsing("Data credits", |ui| {
-                        egui::ScrollArea::vertical()
-                            .max_height(180.)
-                            .show(ui, |ui| {
-                                ui.label(
-                                    std::fs::read_to_string(self.city.root.join("credits.txt"))
-                                        .unwrap_or_default(),
-                                );
-                            });
-                    });
-                    if ui.button("Save and return").clicked() {
-                        if let Err(e) = s.save() {
-                            self.notice = e.to_string()
+            let (expanded, save) = graphics::settings_window(ctx, self.settings_expanded, |ui| {
+                self.settings_contents(ui);
+            });
+            self.settings_expanded = expanded;
+            if save {
+                if let Err(e) = self.settings.save() {
+                    self.notice = e.to_string();
+                }
+                self.menu = false;
+            }
+        }
+    }
+    fn settings_contents(&mut self, ui: &mut egui::Ui) {
+        self.graphics_controls(ui);
+        ui.collapsing("Travel demos", |ui| {
+            for (id, label) in [
+                ("walk", "Walk · South Bridge"),
+                ("drone", "Drone · Old Town"),
+                ("car", "Car · Broughton Street"),
+                ("motorbike", "Motorbike · Broughton Street"),
+            ] {
+                if ui.button(label).clicked() {
+                    self.demo(id);
+                    self.menu = false;
+                }
+            }
+        });
+        let s = &mut self.settings;
+        ui.checkbox(&mut s.controller_vibration, "Controller vibration");
+        #[cfg(target_os = "macos")]
+        if s.controller_vibration {
+            gamepad::strength_control(ui, &mut s.vibration_strength);
+        }
+        if self.driving.is_some() {
+            ui.collapsing("Driving wind", |ui| {
+                ui.add(
+                    egui::Slider::new(&mut s.wind_speed, 0.0..=30.0)
+                        .step_by(1.)
+                        .text("Speed (m/s)"),
+                );
+                ui.add(
+                    egui::Slider::new(&mut s.wind_from, 0.0..=360.0)
+                        .step_by(15.)
+                        .text("From (°)"),
+                );
+                ui.small("0° north · 90° east · 180° south · 270° west");
+            });
+        }
+        ui.collapsing("Navigation", |ui| {
+            ui.add(
+                egui::Slider::new(&mut s.walk_speed, 0.5..=8.)
+                    .step_by(0.1)
+                    .text("Walking speed (m/s)"),
+            );
+            ui.add(
+                egui::Slider::new(
+                    self.nav.shared_eye.as_mut().unwrap_or(&mut s.eye_height),
+                    0.8..=2.5,
+                )
+                .step_by(0.01)
+                .text("Eye height (m)"),
+            );
+            ui.separator();
+        });
+        ui.collapsing("Views", |ui| {
+            ui.horizontal_wrapped(|ui| {
+                for view in &self.city.views {
+                    if ui.button(&view.label).clicked() {
+                        self.nav.dismiss();
+                        self.nav.active = false;
+                        self.camera = Camera::at(view);
+                        self.driving = None;
+                        self.renderer.vehicle_frame = None;
+                        #[cfg(target_os = "macos")]
+                        {
+                            self.engine = None;
                         }
                         self.menu = false;
+                        self.keys.clear();
+                        self.notice.clear();
                     }
+                }
+            });
+        });
+        ui.collapsing("Data credits", |ui| {
+            egui::ScrollArea::vertical()
+                .max_height(180.)
+                .show(ui, |ui| {
+                    ui.label(
+                        std::fs::read_to_string(self.city.root.join("credits.txt"))
+                            .unwrap_or_default(),
+                    );
                 });
-        }
+        });
     }
     fn draw(&mut self, capture: Option<PathBuf>, interactive: bool) -> Result<()> {
         let now = Instant::now();
@@ -733,6 +832,13 @@ impl Game {
         }
         let still = now.duration_since(self.motion).as_millis() > 350;
         self.effects.settle(&self.settings, &mut self.scale, still);
+        let focused = interactive && !self.occluded && self.window.has_focus();
+        let allow =
+            focused && self.settings.controller_vibration && self.settings.vibration_strength > 0;
+        if allow != self.vibration_active {
+            gamepad::set_enabled(allow);
+            self.vibration_active = allow;
+        }
         self.stream();
         self.update(dt);
         let after_update = Instant::now();
@@ -773,6 +879,13 @@ impl Game {
         let jobs = self.ctx.tessellate(output.shapes, output.pixels_per_point);
         // Sliders in the menu and the pinned HUD share this path. Update
         // resolution in the same draw as the effect uniforms.
+        // Apply opt-out and level changes before returning from the UI frame.
+        // The Test button also owns output when the gameplay adapter is idle.
+        if previous.controller_vibration != self.settings.controller_vibration
+            || previous.vibration_strength != self.settings.vibration_strength
+        {
+            self.stop_vibration();
+        }
         self.save_pending |= interactive && previous != self.settings;
         if self.save_pending && !self.ctx.input(|i| i.pointer.any_down()) {
             self.save_pending = false;
@@ -786,16 +899,52 @@ impl Game {
         } else {
             [self.config.width, self.config.height].map(|v| ((v as f32 * self.scale) as u32).max(1))
         };
-        if dims != self.frame.size {
-            self.frame = Frame::new(&gpu.device, dims);
-            self.paint.update_egui_texture_from_wgpu_texture(
-                &gpu.device,
-                &self.frame.display,
-                wgpu::FilterMode::Linear,
-                self.texture,
-            );
+        let hdr =
+            !self.hdr_unavailable && self.settings.profile.hdr() && self.nav.uniforms()[0] < 2.;
+        // Photo and UI readbacks use the tone-mapped 8-bit path.
+        let headroom = display::headroom(
+            &self.window,
+            hdr && !self.phone.active && capture.is_none() && self.extended_paint.is_some(),
+        );
+        let extended = headroom > 0.;
+        if dims != self.frame.size || self.frame.hdr != hdr || self.frame.extended != extended {
+            if hdr {
+                gpu.device.push_error_scope(wgpu::ErrorFilter::OutOfMemory);
+            }
+            let next = Frame::with_output(&gpu.device, dims, hdr, extended);
+            self.frame = if hdr && pollster::block_on(gpu.device.pop_error_scope()).is_some() {
+                // Don't continuously retry a failed large allocation on every redraw.
+                self.hdr_unavailable = true;
+                eprintln!("HDR allocation failed. Using SDR for the rest of this session.");
+                display::headroom(&self.window, false);
+                drop(next);
+                Frame::new(&gpu.device, dims)
+            } else {
+                next
+            };
+            let format = if self.frame.extended {
+                render::HDR
+            } else {
+                self.standard_format
+            };
+            if self.config.format != format {
+                if self.benchmark {
+                    println!("Display {format:?}, headroom {headroom}");
+                }
+                self.config.format = format;
+                self.surface.configure(&gpu.device, &self.config);
+            }
+            for paint in std::iter::once(&mut self.paint).chain(self.extended_paint.iter_mut()) {
+                paint.update_egui_texture_from_wgpu_texture(
+                    &gpu.device,
+                    &self.frame.display,
+                    wgpu::FilterMode::Linear,
+                    self.texture,
+                );
+            }
         }
         let gpu = &mut self.renderer;
+        gpu.headroom = headroom;
         let (eye, direction, range) = if self.nav.active {
             let o = self.nav.orbit;
             (
@@ -913,12 +1062,16 @@ impl Game {
             );
         }
         for (id, delta) in &output.textures_delta.set {
-            self.paint
-                .update_texture(&gpu.device, &gpu.queue, *id, delta);
+            for paint in std::iter::once(&mut self.paint).chain(self.extended_paint.iter_mut()) {
+                paint.update_texture(&gpu.device, &gpu.queue, *id, delta);
+            }
         }
-        let commands =
-            self.paint
-                .update_buffers(&gpu.device, &gpu.queue, &mut encoder, &jobs, &screen);
+        let paint = if self.frame.extended {
+            self.extended_paint.as_mut().unwrap()
+        } else {
+            &mut self.paint
+        };
+        let commands = paint.update_buffers(&gpu.device, &gpu.queue, &mut encoder, &jobs, &screen);
         let copy = capture.as_ref().map(|_| {
             gpu.device.create_texture(&wgpu::TextureDescriptor {
                 label: Some("UI check"),
@@ -946,8 +1099,7 @@ impl Game {
                 })],
                 ..Default::default()
             });
-            self.paint
-                .render(&mut pass.forget_lifetime(), &jobs, &screen);
+            paint.render(&mut pass.forget_lifetime(), &jobs, &screen);
         }
         gpu.timings.resolve(&mut encoder);
         gpu.queue
@@ -972,6 +1124,9 @@ impl Game {
         }
         for id in &output.textures_delta.free {
             self.paint.free_texture(id);
+            if let Some(p) = &mut self.extended_paint {
+                p.free_texture(id);
+            }
         }
         Ok(())
     }
@@ -1019,6 +1174,10 @@ impl ApplicationHandler for App {
             game.scale = 1.;
         }
         self.game = Some(game);
+    }
+    fn exiting(&mut self, _: &ActiveEventLoop) {
+        // macOS Cmd-Q can go straight to LoopExiting without CloseRequested.
+        gamepad::set_enabled(false);
     }
     fn about_to_wait(&mut self, event: &ActiveEventLoop) {
         use winit::event_loop::ControlFlow;
@@ -1108,6 +1267,7 @@ impl ApplicationHandler for App {
         }
         match e {
             WindowEvent::CloseRequested => {
+                g.stop_vibration();
                 g.bike.close();
                 let start = Instant::now();
                 while g.bike.ride.trainer.stopping && start.elapsed().as_secs_f32() < 3.2 {
@@ -1129,9 +1289,17 @@ impl ApplicationHandler for App {
                 g.config.height = size.height;
                 g.surface.configure(&g.renderer.device, &g.config);
             }
-            WindowEvent::Occluded(true) => g.bike.pause(),
+            WindowEvent::Occluded(hidden) => {
+                g.occluded = hidden;
+                if hidden {
+                    g.stop_vibration();
+                    g.bike.pause();
+                }
+            }
+            WindowEvent::Destroyed => g.stop_vibration(),
             WindowEvent::Focused(focused) => {
                 if !focused {
+                    g.stop_vibration();
                     g.bike.pause();
                     g.bike.shift = false;
                     g.gamepad = Default::default();
@@ -1442,6 +1610,21 @@ mod tests {
         c.fly = false;
         c.look(1., 0.);
         assert!(before.distance(c.forward()) > 0.5);
+    }
+    #[test]
+    fn vibration_preferences_keep_opt_out_and_bound_strength() {
+        let defaults: Settings = serde_json::from_str("{}").unwrap();
+        assert!(defaults.controller_vibration);
+        assert_eq!(defaults.vibration_strength, 100);
+        let mut s: Settings = serde_json::from_str(r#"{"controller_vibration":false}"#).unwrap();
+        assert!(!s.controller_vibration);
+        assert_eq!(s.vibration_strength, 100);
+        for (input, expected) in [(0, 0), (65, 65), (110, 100)] {
+            s.vibration_strength = input;
+            s.migrate();
+            assert_eq!(s.vibration_strength, expected);
+            assert!(!s.controller_vibration);
+        }
     }
     #[test]
     fn old_preferences_do_not_limit_visibility() {

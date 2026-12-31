@@ -163,6 +163,14 @@ fn tap(g: &mut Game, pos: egui::Pos2) {
 }
 impl Check {
     pub fn new(dir: PathBuf, site: Option<String>) -> Result<Self> {
+        use TravelChoice::*;
+        ensure!(
+            UI.travel
+                .iter()
+                .map(|item| item.id)
+                .eq([Drone, Car, Motorbike, Walk, Bike]),
+            "Unexpected travel order"
+        );
         std::fs::create_dir(&dir)?;
         Ok(Self {
             dir,

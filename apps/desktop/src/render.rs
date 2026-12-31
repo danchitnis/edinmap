@@ -1,3 +1,4 @@
+mod bloom;
 mod closes;
 pub(crate) mod floodlights;
 mod landmarks;
@@ -26,20 +27,26 @@ use glam::{Mat4, Vec2, Vec3};
 use std::collections::{BTreeMap, HashMap};
 use wgpu::{self as w, util::DeviceExt};
 const COLOR: w::TextureFormat = w::TextureFormat::Rgba8Unorm;
+pub const HDR: w::TextureFormat = w::TextureFormat::Rgba16Float;
 const DISPLAY: w::TextureFormat = w::TextureFormat::Rgba8UnormSrgb;
 const DEPTH: w::TextureFormat = w::TextureFormat::Depth32Float;
 
 pub struct Frame {
+    pub hdr: bool,
+    pub extended: bool,
     pub color: w::Texture,
     view: w::TextureView,
     intermediate: w::TextureView,
-    highlights: w::TextureView,
+    highlights: std::sync::OnceLock<bloom::Pyramid>,
     pub display: w::TextureView,
     depth: w::TextureView,
     pub size: [u32; 2],
 }
 impl Frame {
     pub fn new(device: &w::Device, size: [u32; 2]) -> Self {
+        Self::with_output(device, size, false, false)
+    }
+    pub fn with_output(device: &w::Device, size: [u32; 2], hdr: bool, extended: bool) -> Self {
         let create = |format, usage| {
             device.create_texture(&w::TextureDescriptor {
                 label: None,
@@ -57,39 +64,28 @@ impl Frame {
             })
         };
         let color = create(
-            COLOR,
+            if extended { HDR } else { COLOR },
             w::TextureUsages::TEXTURE_BINDING | w::TextureUsages::COPY_SRC,
         );
         let view = color.create_view(&Default::default());
         let depth =
             create(DEPTH, w::TextureUsages::TEXTURE_BINDING).create_view(&Default::default());
         Self {
-            // Scene shaders already output display-encoded RGB, just like the
-            // web map. Let the GPU decode it for egui's linear texture input.
-            // Its final pass then applies the display transfer exactly once.
+            hdr,
+            extended,
+            // egui samples linear RGB and encodes sRGB for the display layer.
+            // Extended output is already linear and must retain values above white.
             display: color.create_view(&w::TextureViewDescriptor {
-                format: Some(DISPLAY),
+                format: Some(if extended { HDR } else { DISPLAY }),
                 ..Default::default()
             }),
             color,
-            highlights: device
-                .create_texture(&w::TextureDescriptor {
-                    label: Some("Quarter-resolution highlights"),
-                    size: w::Extent3d {
-                        width: size[0].div_ceil(4),
-                        height: size[1].div_ceil(4),
-                        depth_or_array_layers: 1,
-                    },
-                    mip_level_count: 1,
-                    sample_count: 1,
-                    dimension: w::TextureDimension::D2,
-                    format: COLOR,
-                    usage: w::TextureUsages::TEXTURE_BINDING | w::TextureUsages::RENDER_ATTACHMENT,
-                    view_formats: &[],
-                })
-                .create_view(&Default::default()),
-            intermediate: create(COLOR, w::TextureUsages::TEXTURE_BINDING)
-                .create_view(&Default::default()),
+            highlights: Default::default(),
+            intermediate: create(
+                if hdr { HDR } else { COLOR },
+                w::TextureUsages::TEXTURE_BINDING,
+            )
+            .create_view(&Default::default()),
             view,
             depth,
             size,
@@ -345,6 +341,7 @@ pub struct Renderer {
     flood_bytes: usize,
     pub has_flood_atlas: bool,
     pipeline: w::RenderPipeline,
+    hdr_pipelines: [w::RenderPipeline; 5],
     model_pipeline: w::RenderPipeline,
     sky_pipeline: w::RenderPipeline,
     solid_pipeline: w::RenderPipeline,
@@ -364,7 +361,11 @@ pub struct Renderer {
     pub quality: [f32; 4],
     pub timings: timings::Timings,
     post: w::RenderPipeline,
+    post_extended: w::RenderPipeline,
+    pub headroom: f32,
     bright: w::RenderPipeline,
+    reduce: w::RenderPipeline,
+    expand: w::RenderPipeline,
     pub atmosphere: [u8; 2],
     pub effects: [f32; 4],
     shadows: shadows::Shadows,
@@ -423,6 +424,8 @@ impl Renderer {
                 format!(
                     "const hasCity = {street_detail};\n{}",
                     concat!(
+                        include_str!("../../../shared/shaders/output.wgsl"),
+                        "\n",
                         include_str!("scene.wgsl"),
                         "\n",
                         include_str!("../../../shared/shaders/city.wgsl")
@@ -432,14 +435,24 @@ impl Renderer {
             ),
         });
         let timings = timings::Timings::new(&device, &queue);
-        let bounce = device.create_shader_module(w::include_wgsl!("bounce.wgsl"));
-        let fullscreen = |entry| {
+        let bounce = device.create_shader_module(w::ShaderModuleDescriptor {
+            label: Some("HDR output"),
+            source: w::ShaderSource::Wgsl(
+                concat!(
+                    include_str!("../../../shared/shaders/output.wgsl"),
+                    "\n",
+                    include_str!("bounce.wgsl")
+                )
+                .into(),
+            ),
+        });
+        let fullscreen = |vertex, entry, format: w::TextureFormat, blend| {
             device.create_render_pipeline(&w::RenderPipelineDescriptor {
-                label: Some("Indirect light and reflections"),
+                label: Some(entry),
                 layout: None,
                 vertex: w::VertexState {
                     module: &bounce,
-                    entry_point: Some("screen"),
+                    entry_point: Some(vertex),
                     compilation_options: Default::default(),
                     buffers: &[],
                 },
@@ -450,14 +463,26 @@ impl Renderer {
                     module: &bounce,
                     entry_point: Some(entry),
                     compilation_options: Default::default(),
-                    targets: &[Some(COLOR.into())],
+                    targets: &[Some(w::ColorTargetState {
+                        format,
+                        blend,
+                        write_mask: w::ColorWrites::ALL,
+                    })],
                 }),
                 multiview: None,
                 cache: None,
             })
         };
-        let post = fullscreen("resolve");
-        let bright = fullscreen("extract");
+        let post = fullscreen("screen", "resolve", COLOR, None);
+        let post_extended = fullscreen("screen", "resolve", HDR, None);
+        let bright = fullscreen("screen", "extract", COLOR, None);
+        let reduce = fullscreen("bloomScreen", "reduceBloom", COLOR, None);
+        let expand = fullscreen(
+            "bloomScreen",
+            "expandBloom",
+            COLOR,
+            Some(w::BlendState::ALPHA_BLENDING),
+        );
         let near_attrs = w::vertex_attr_array![0=>Float32x3,1=>Uint32,2=>Float32x2];
         let far_attrs = w::vertex_attr_array![0=>Float32x3,1=>Uint32];
         let near_layout = [
@@ -473,7 +498,10 @@ impl Renderer {
             step_mode: w::VertexStepMode::Vertex,
             attributes: &far_attrs,
         }];
-        let make_pipeline = |vertex: &str, fragment: &str, layout: Option<&w::PipelineLayout>| {
+        let make_pipeline = |format: w::TextureFormat,
+                             vertex: &str,
+                             fragment: &str,
+                             layout: Option<&w::PipelineLayout>| {
             let far = vertex == "distant";
             device.create_render_pipeline(&w::RenderPipelineDescriptor {
                 label: Some(if far { "Horizon" } else { "Street scene" }),
@@ -497,7 +525,7 @@ impl Renderer {
                     module: &shader,
                     entry_point: Some(fragment),
                     compilation_options: Default::default(),
-                    targets: &[Some(COLOR.into())],
+                    targets: &[Some(format.into())],
                 }),
                 multiview: None,
                 cache: None,
@@ -509,7 +537,7 @@ impl Renderer {
             usage: w::BufferUsages::UNIFORM | w::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
-        let pipeline = make_pipeline("vertex", "fragment", None);
+        let pipeline = make_pipeline(COLOR, "vertex", "fragment", None);
         // A dedicated sky fragment avoids running the full material shader
         // on the background triangle. Reuse the existing texture bindings.
         let layout = device.create_pipeline_layout(&w::PipelineLayoutDescriptor {
@@ -521,10 +549,19 @@ impl Renderer {
             ],
             push_constant_ranges: &[],
         });
-        let sky_pipeline = make_pipeline("vertex", "sky_fragment", Some(&layout));
-        let model_pipeline = make_pipeline("model_vertex", "fragment", Some(&layout));
-        let solid_pipeline = make_pipeline("building_vertex", "solid_fragment", Some(&layout));
-        let distant_pipeline = make_pipeline("distant", "distant_fragment", Some(&layout));
+        let sky_pipeline = make_pipeline(COLOR, "vertex", "sky_fragment", Some(&layout));
+        let model_pipeline = make_pipeline(COLOR, "model_vertex", "fragment", Some(&layout));
+        let solid_pipeline =
+            make_pipeline(COLOR, "building_vertex", "solid_fragment", Some(&layout));
+        let distant_pipeline = make_pipeline(COLOR, "distant", "distant_fragment", Some(&layout));
+        let hdr_pipelines = [
+            ("vertex", "fragment"),
+            ("vertex", "sky_fragment"),
+            ("model_vertex", "fragment"),
+            ("building_vertex", "solid_fragment"),
+            ("distant", "distant_fragment"),
+        ]
+        .map(|(v, f)| make_pipeline(HDR, v, f, Some(&layout)));
         let (min, max) = city.bounds();
         let ([width, height], pixels) = city
             .atlas
@@ -690,6 +727,7 @@ impl Renderer {
             queue,
             gpu: format!("{} · {:?}", info.name, info.backend),
             pipeline,
+            hdr_pipelines,
             model_pipeline,
             sky_pipeline,
             solid_pipeline,
@@ -718,7 +756,11 @@ impl Renderer {
             quality: [2.; 4],
             timings,
             post,
+            post_extended,
+            headroom: 1.,
             bright,
+            reduce,
+            expand,
             atmosphere: [2, 2],
             effects: [2., 2., 2., 2.],
             paint_group,
@@ -837,11 +879,14 @@ impl Renderer {
             + shadows::BYTES
             + self.transport.bytes
             + self.flood_bytes
-            + (frame.size[0].div_ceil(4) * frame.size[1].div_ceil(4) * 4) as usize
+            + frame.highlights.get().map_or(0, |b| b.bytes)
             + self.network_bytes
             + self.horizon_bytes
             + self.meshes.values().map(|m| m.bytes).sum::<usize>()
-            + (frame.size[0] * frame.size[1] * 12) as usize
+            + (frame.size[0]
+                * frame.size[1]
+                * (12 + 4 * u32::from(frame.hdr) + 4 * u32::from(frame.extended)))
+                as usize
     }
     pub fn draw(
         &mut self,
@@ -932,15 +977,28 @@ impl Renderer {
         }
         values[34..38].copy_from_slice(&matrix.inverse().to_cols_array_2d());
         let glow = sky.lamps * f32::from(self.atmosphere[1]) * 0.5;
-        let post = self.map[0] < 2.
-            && (self.effects[0] > 1.
-                || self.effects[1] >= 2.
-                || (self.shadows_on && self.effects[2] >= 3. && sky.sun.y > 0.)
-                || glow > 0.);
+        let post = frame.hdr
+            || self.map[0] < 2.
+                && (self.effects[0] > 1.
+                    || self.effects[1] >= 2.
+                    || (self.shadows_on && self.effects[2] >= 3. && sky.sun.y > 0.)
+                    || glow > 0.);
         values[38] = [
             frame.size[0] as f32,
             frame.size[1] as f32,
-            if post { 1. } else { 0. },
+            // 0 direct, 1 legacy effects, 2 HDR to SDR, 2 + headroom for extended display.
+            if frame.extended {
+                // Keep the physical multiplier for Stats. Only the shader uses
+                // the square-law scale of the authored colours.
+                let encoded = 1.055 * self.headroom.clamp(1., 8.).powf(1. / 2.4) - 0.055;
+                2. + encoded * encoded
+            } else if frame.hdr {
+                2.
+            } else if post {
+                1.
+            } else {
+                0.
+            },
             0.,
         ];
         values[6..6 + self.portals.len()].copy_from_slice(&self.portals);
@@ -1008,8 +1066,16 @@ impl Renderer {
         values[38][3] = self.exposure;
         self.update_shadow(shadow_centre, &mut values, encoder);
         if let Some(f) = self.vehicle_frame {
-            if self.vehicle.as_ref().is_none_or(|v| v.model != self.model) {
-                self.vehicle = Some(vehicle::Vehicle::new(&self.device, self.model));
+            if self
+                .vehicle
+                .as_ref()
+                .is_none_or(|v| v.model != self.model || v.extended != frame.extended)
+            {
+                self.vehicle = Some(vehicle::Vehicle::new(
+                    &self.device,
+                    self.model,
+                    frame.extended,
+                ));
             }
             if self.model != Model::Cycling {
                 self.capture_streets(f, values, encoder);
@@ -1019,6 +1085,18 @@ impl Renderer {
         }
         self.queue
             .write_buffer(&self.camera, 0, bytemuck::cast_slice(&values));
+        let [pipeline, sky_pipeline, model_pipeline, solid_pipeline, distant_pipeline] =
+            if frame.hdr {
+                self.hdr_pipelines.each_ref()
+            } else {
+                [
+                    &self.pipeline,
+                    &self.sky_pipeline,
+                    &self.model_pipeline,
+                    &self.solid_pipeline,
+                    &self.distant_pipeline,
+                ]
+            };
         let mut pass = encoder.begin_render_pass(&w::RenderPassDescriptor {
             label: None,
             color_attachments: &[Some(w::RenderPassColorAttachment {
@@ -1054,7 +1132,7 @@ impl Renderer {
             occlusion_query_set: None,
         });
         let frustum = Frustum::new(matrix, range);
-        pass.set_pipeline(&self.pipeline);
+        pass.set_pipeline(pipeline);
         pass.set_bind_group(0, &self.scene, &[]);
         pass.set_bind_group(2, &self.paint_group, &[]);
         for (id, mesh) in &self.meshes {
@@ -1077,9 +1155,9 @@ impl Renderer {
             pass.set_vertex_buffer(1, self.models.identity.slice(..));
             if self.map[0] < 2. || self.map[0] >= 4. || *id < 0 {
                 if *id == SKY_ID {
-                    pass.set_pipeline(&self.sky_pipeline);
+                    pass.set_pipeline(sky_pipeline);
                     pass.draw(0..mesh.count, 0..1);
-                    pass.set_pipeline(&self.pipeline);
+                    pass.set_pipeline(pipeline);
                 } else if *id < 0 {
                     pass.draw(0..mesh.count, 0..1);
                 } else {
@@ -1088,7 +1166,7 @@ impl Renderer {
                     let landmarks =
                         self.quality[3] > 1. && self.map[0] < 2. && self.landmarks.has_cell(*id);
                     if mesh.solid > 0 || landmarks {
-                        pass.set_pipeline(&self.solid_pipeline);
+                        pass.set_pipeline(solid_pipeline);
                         if landmarks {
                             self.landmarks.draw(&mut pass, *id, |centre, half| {
                                 frustum.visible(centre - eye, half)
@@ -1100,7 +1178,7 @@ impl Renderer {
                         } else {
                             pass.draw(0..mesh.solid, 0..1);
                         }
-                        pass.set_pipeline(&self.pipeline);
+                        pass.set_pipeline(pipeline);
                     }
                     if mesh.solid < count {
                         if self.map[1] == 1. {
@@ -1124,7 +1202,7 @@ impl Renderer {
             }
             if self.map[0] < 2. || self.map[0] >= 4. {
                 if let Some(instances) = &mesh.instances {
-                    pass.set_pipeline(&self.model_pipeline);
+                    pass.set_pipeline(model_pipeline);
                     self.models.draw(
                         &mut pass,
                         instances,
@@ -1138,13 +1216,13 @@ impl Renderer {
                         },
                         |p, half| self.map[1] != 1. || frustum.visible(p - eye, half),
                     );
-                    pass.set_pipeline(&self.pipeline);
+                    pass.set_pipeline(pipeline);
                 }
             }
         }
         // A cell is represented once. Replace the coarse mesh atomically
         // when its textured terrain and full building geometry are ready.
-        pass.set_pipeline(&self.distant_pipeline);
+        pass.set_pipeline(distant_pipeline);
         let mut drawn = 0;
         for mesh in &self.horizon {
             if self.meshes.contains_key(&mesh.id)
@@ -1161,7 +1239,7 @@ impl Renderer {
             drawn += 1;
         }
         if self.map[0] < 2. && sky.lamps > 0. && self.quality[2] > 0. {
-            self.transport.draw(&mut pass, eye, &frustum);
+            self.transport.draw(&mut pass, eye, &frustum, frame.hdr);
         }
         if !post {
             if let (Some(f), Some(vehicle)) = (self.vehicle_frame, &self.vehicle) {
@@ -1170,35 +1248,23 @@ impl Renderer {
         }
         drop(pass);
         if post {
-            if glow > 0. {
-                let highlights = self.device.create_bind_group(&w::BindGroupDescriptor {
-                    label: None,
-                    layout: &self.bright.get_bind_group_layout(0),
-                    entries: &[w::BindGroupEntry {
-                        binding: 1,
-                        resource: w::BindingResource::TextureView(&frame.intermediate),
-                    }],
-                });
-                let mut pass = encoder.begin_render_pass(&w::RenderPassDescriptor {
-                    label: Some("Visible highlights"),
-                    color_attachments: &[Some(w::RenderPassColorAttachment {
-                        view: &frame.highlights,
-                        resolve_target: None,
-                        ops: w::Operations {
-                            load: w::LoadOp::Clear(w::Color::BLACK),
-                            store: w::StoreOp::Store,
-                        },
-                    })],
-                    timestamp_writes: self.timings.pass(7),
-                    ..Default::default()
-                });
-                pass.set_pipeline(&self.bright);
-                pass.set_bind_group(0, &highlights, &[]);
-                pass.draw(0..3, 0..1);
-            }
+            let highlights = if glow > 0. {
+                let pyramid = frame
+                    .highlights
+                    .get_or_init(|| bloom::Pyramid::new(&self.device, frame.size));
+                self.bloom(encoder, &frame.intermediate, pyramid);
+                &pyramid.levels[0]
+            } else {
+                &frame.intermediate
+            };
+            let resolve_pipeline = if frame.extended {
+                &self.post_extended
+            } else {
+                &self.post
+            };
             let group = self.device.create_bind_group(&w::BindGroupDescriptor {
                 label: None,
-                layout: &self.post.get_bind_group_layout(0),
+                layout: &resolve_pipeline.get_bind_group_layout(0),
                 entries: &[
                     w::BindGroupEntry {
                         binding: 0,
@@ -1214,7 +1280,7 @@ impl Renderer {
                     },
                     w::BindGroupEntry {
                         binding: 3,
-                        resource: w::BindingResource::TextureView(&frame.highlights),
+                        resource: w::BindingResource::TextureView(highlights),
                     },
                     w::BindGroupEntry {
                         binding: 4,
@@ -1235,7 +1301,7 @@ impl Renderer {
                 timestamp_writes: self.timings.pass(2),
                 ..Default::default()
             });
-            resolve.set_pipeline(&self.post);
+            resolve.set_pipeline(resolve_pipeline);
             resolve.set_bind_group(0, &group, &[]);
             resolve.draw(0..3, 0..1);
             drop(resolve);
@@ -1268,13 +1334,106 @@ impl Renderer {
         }
         drawn
     }
+    // A screenshot cannot establish that extended highlights survived. Run
+    // the actual final transfer twice and inspect positive IEEE half values,
+    // whose bit patterns are ordered from black through and above white.
+    pub fn check_output(&self) -> Result<()> {
+        let shader = self.device.create_shader_module(w::ShaderModuleDescriptor {
+            label: Some("Brightness ramp"),
+            source: w::ShaderSource::Wgsl(concat!(
+                include_str!("../../../shared/shaders/output.wgsl"),"\n",include_str!("bounce.wgsl"),
+                "\n@fragment fn ramp(@builtin(position) p:vec4f)->@location(0) vec4f {return finish(vec3f(floor(p.x)*.25));}"
+            ).into())
+        });
+        for extended in [false, true] {
+            let target = Frame::with_output(&self.device, [17, 1], true, extended);
+            let pipeline = self
+                .device
+                .create_render_pipeline(&w::RenderPipelineDescriptor {
+                    label: Some("Check output transfer"),
+                    layout: None,
+                    vertex: w::VertexState {
+                        module: &shader,
+                        entry_point: Some("screen"),
+                        buffers: &[],
+                        compilation_options: Default::default(),
+                    },
+                    fragment: Some(w::FragmentState {
+                        module: &shader,
+                        entry_point: Some("ramp"),
+                        targets: &[Some(target.color.format().into())],
+                        compilation_options: Default::default(),
+                    }),
+                    primitive: Default::default(),
+                    depth_stencil: None,
+                    multisample: Default::default(),
+                    multiview: None,
+                    cache: None,
+                });
+            let group = self.device.create_bind_group(&w::BindGroupDescriptor {
+                layout: &pipeline.get_bind_group_layout(0),
+                label: None,
+                entries: &[w::BindGroupEntry {
+                    binding: 0,
+                    resource: self.camera.as_entire_binding(),
+                }],
+            });
+            let mut u = [[0f32; 4]; 40];
+            u[38][2] = if extended { 6. } else { 2. };
+            self.queue
+                .write_buffer(&self.camera, 0, bytemuck::cast_slice(&u));
+            let mut enc = self.device.create_command_encoder(&Default::default());
+            let mut pass = enc.begin_render_pass(&w::RenderPassDescriptor {
+                color_attachments: &[Some(w::RenderPassColorAttachment {
+                    view: &target.view,
+                    resolve_target: None,
+                    ops: Default::default(),
+                })],
+                ..Default::default()
+            });
+            pass.set_pipeline(&pipeline);
+            pass.set_bind_group(0, &group, &[]);
+            pass.draw(0..3, 0..1);
+            drop(pass);
+            self.queue.submit([enc.finish()]);
+            if extended {
+                let (buf, _) = self.read_rows(&target.color, 8)?;
+                let pixels = buf.slice(..).get_mapped_range();
+                let levels: Vec<_> = pixels[..17 * 8]
+                    .as_chunks::<8>()
+                    .0
+                    .iter()
+                    .map(|p| u16::from_le_bytes([p[0], p[1]]))
+                    .collect();
+                anyhow::ensure!(
+                    levels[0] == 0
+                        && levels.windows(2).all(|p| p[1] > p[0])
+                        && levels[16] > 0x3c00
+                        && levels[16] < 0x7c00,
+                    "HDR ramp clipped: {levels:?}"
+                );
+            } else {
+                let rgb = self.read_rgb(&target)?;
+                anyhow::ensure!(
+                    rgb[0] == 0
+                        && rgb[12] < rgb[24]
+                        && rgb[24] < rgb[48]
+                        && rgb[48] < 255
+                        && rgb.windows(4).all(|p| p[3] >= p[0]),
+                    "SDR shoulder clipped: {rgb:?}"
+                );
+            }
+        }
+        println!("SDR and extended brightness ramps passed");
+        Ok(())
+    }
     // Read back an actual off-screen GPU render for repeatable visual checks.
     pub fn read_rgb(&self, frame: &Frame) -> Result<Vec<u8>> {
         self.read_texture(&frame.color)
     }
-    pub fn read_texture(&self, color: &w::Texture) -> Result<Vec<u8>> {
+    fn read_rows(&self, color: &w::Texture, stride: u32) -> Result<(w::Buffer, usize)> {
         let (width, height) = (color.width(), color.height());
-        let row = (width * 4).next_multiple_of(256);
+        let row = (width * stride).next_multiple_of(256);
         let buf = self.device.create_buffer(&w::BufferDescriptor {
             label: None,
             size: u64::from(row * height),
@@ -1301,8 +1460,14 @@ impl Renderer {
         });
         self.device.poll(w::Maintain::Wait);
         rx.recv().context("GPU readback")??;
+        Ok((buf, row as usize))
+    }
+    pub fn read_texture(&self, color: &w::Texture) -> Result<Vec<u8>> {
+        anyhow::ensure!(color.format() != HDR, "Use the SDR output for photos");
+        let (width, height) = (color.width(), color.height());
+        let (buf, row) = self.read_rows(color, 4)?;
         let mut data = Vec::with_capacity((width * height * 3) as usize);
-        for line in buf.slice(..).get_mapped_range().chunks(row as usize) {
+        for line in buf.slice(..).get_mapped_range().chunks(row) {
             for p in line[..width as usize * 4].as_chunks::<4>().0 {
                 if matches!(
                     color.format(),

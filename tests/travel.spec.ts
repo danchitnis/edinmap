@@ -220,7 +220,7 @@ test('Motorbike starts at the map target, switches views and responds to a contr
     await page
       .locator('nav :is(#drone,#car,#motorbike,#bike,#walk)')
       .evaluateAll((nodes) => nodes.map((n) => n.id)),
-  ).toEqual(['drone', 'car', 'motorbike', 'bike', 'walk']);
+  ).toEqual(['drone', 'car', 'motorbike', 'walk', 'bike']);
   await page.locator('#motorbike').click();
   const speed = page.locator('#car-speed'),
     view = page.locator('#car-view');
@@ -307,6 +307,23 @@ test('Chrome gamepad hotplug, analogue driving, held buttons, drone and walking'
   await page.addInitScript(() => {
     const virtual = {
       id: 'Xbox test controller',
+      vibrationActuator: {
+        async playEffect(effect: string, options: GamepadEffectParameters) {
+          const data = document.body.dataset;
+          data.rumble = effect + ':' + options.duration;
+          if (
+            effect === 'dual-rumble' &&
+            options.duration === 82 &&
+            (options.strongMagnitude ?? 0) >= 0.4 &&
+            (options.strongMagnitude ?? 1) <= 1
+          ) {
+            data.shiftCount = String(Number(data.shiftCount ?? 0) + 1);
+          }
+        },
+        async reset() {
+          document.body.dataset.rumble = 'stopped';
+        },
+      },
       index: 1,
       connected: true,
       mapping: 'standard',
@@ -333,6 +350,7 @@ test('Chrome gamepad hotplug, analogue driving, held buttons, drone and walking'
   };
   const help = page.locator('#gamepad-help');
   await expect(help).toBeVisible();
+  const body = page.locator('body');
   // Unplug and reconnect between frames. A held X must not enter the car.
   await page.evaluate(() => {
     const gamepad = navigator.getGamepads()[1]!;
@@ -371,19 +389,30 @@ test('Chrome gamepad hotplug, analogue driving, held buttons, drone and walking'
   await press(7, 0);
   await press(7, 0.68);
   await expect(meter).toContainText('D2');
+  await expect(body).toHaveAttribute('data-shift-count', /[1-9]/);
   await expect(meter).not.toContainText('Brake');
   await expect(meter).toHaveText(/^(19|2[0-9]) mph/);
+  const beforeShift = Number(await body.getAttribute('data-shift-count'));
   await press(5, 1);
   await expect(meter).toContainText('D3');
+  await expect
+    .poll(async () => Number(await body.getAttribute('data-shift-count')))
+    .toBeGreaterThan(beforeShift);
   await press(5, 0);
   await press(7, 0);
   await press(3, 1);
   await expect(page.locator('#car-view')).toHaveText('Chase');
   await press(0, 1);
   await expect(meter).toHaveText(/^0 mph/);
+  await expect(body).toHaveAttribute('data-rumble', 'stopped');
   await expect(page.locator('#car-view')).toHaveText('Chase');
   await press(3, 0);
   await press(0, 0);
+  await tap(1);
+  await expect(help).toBeVisible();
+  await expect(body).toHaveAttribute('data-rumble', 'stopped');
+  await tap(5);
+  await expect(page.locator('#car-view')).toHaveText('Cockpit');
   await tap(1);
   await expect(help).toBeVisible();
   await tap(3);
@@ -392,18 +421,121 @@ test('Chrome gamepad hotplug, analogue driving, held buttons, drone and walking'
   const start = await alt.innerText();
   await press(7, 0.8);
   await expect(alt).not.toHaveText(start);
+  await expect(body).toHaveAttribute('data-rumble', 'dual-rumble:85');
   await press(7, 0);
   await tap(1);
   await expect(help).toBeVisible();
   await tap(0);
   await expect(page.locator('#walk-hint')).toContainText('Sticks');
+  await page.evaluate(() => Object.assign(navigator.getGamepads()[1]!.axes, { 1: -1 }));
+  await expect(body).toHaveAttribute('data-rumble', 'dual-rumble:140');
   await page.evaluate(() => {
     Object.assign(navigator.getGamepads()[1]!, { connected: false });
     window.dispatchEvent(new Event('gamepaddisconnected'));
   });
   await expect(page.locator('#walk-hint')).toContainText('WASD');
+  await expect(body).toHaveAttribute('data-rumble', 'stopped');
   await page.keyboard.press('m');
   await expect(page.locator('main')).not.toHaveAttribute('data-gamepad', '');
+});
+
+test('Expand and restore map and graphics settings', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.locator('#status')).toBeHidden();
+  for (const width of [1180, 390]) {
+    await page.setViewportSize({ width, height: 760 });
+    for (const [toggle, selector] of [
+      ['#settings', '#preferences'],
+      ['#render-toggle', '#render-settings'],
+    ] as const) {
+      await page.locator(toggle).click();
+      const panel = page.locator(selector);
+      const size = () => panel.evaluate((el) => el.clientWidth);
+      const normal = await size();
+      await panel.getByRole('button', { name: 'Expand' }).click();
+      await expect.poll(size).toBeGreaterThan(normal);
+      expect(await panel.evaluate((el) => el.getBoundingClientRect().left)).toBeGreaterThanOrEqual(
+        0,
+      );
+      await panel.getByRole('button', { name: 'Restore' }).click();
+      await expect.poll(size).toBe(normal);
+      await page.locator(toggle).click();
+    }
+  }
+});
+
+test('Controller vibration can be disabled across reloads without losing input', async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.addInitScript(() => {
+    const pad = {
+      id: 'Test controller',
+      index: 0,
+      connected: true,
+      mapping: 'standard',
+      axes: [0, 0, 0, 0],
+      buttons: Array.from({ length: 17 }, () => ({ value: 0, pressed: false })),
+      vibrationActuator: {
+        async playEffect(_type: string, options: GamepadEffectParameters) {
+          document.body.dataset.pulse = options.strongMagnitude + '/' + options.duration;
+        },
+        async reset() {
+          document.body.dataset.pulse = 'stopped';
+        },
+      },
+    };
+    Object.defineProperty(navigator, 'getGamepads', { value: () => [pad] });
+  });
+  await page.goto('/?demo=drone');
+  const option = page.getByLabel('Controller vibration');
+  const strength = page.locator('#vibration-strength');
+  const thrust = (pressed: boolean) =>
+    page.evaluate(async (pressed) => {
+      await new Promise(requestAnimationFrame);
+      Object.assign(navigator.getGamepads()[0]!.buttons[7]!, { value: Number(pressed), pressed });
+    }, pressed);
+  for (const first of [true, false]) {
+    await expect(page.locator('#walk-hint')).toContainText('altitude');
+    await page.locator('#walk-adjust').click();
+    if (first) {
+      await expect(option).toBeChecked();
+      await expect(strength).toHaveValue('100');
+      await expect(page.locator('#vibration-strength-value')).toHaveText('100%');
+      await page.getByRole('button', { name: 'Test vibration' }).click();
+      await expect(page.locator('body')).toHaveAttribute('data-pulse', '1/160');
+      const panel = page.locator('#walk-settings');
+      const width = await panel.evaluate((el) => el.clientWidth);
+      await panel.getByRole('button', { name: 'Expand' }).click();
+      await expect.poll(() => panel.evaluate((el) => el.clientWidth)).toBeGreaterThan(width);
+      await panel.getByRole('button', { name: 'Restore' }).click();
+      await strength.fill('0');
+      await expect(page.getByRole('button', { name: 'Test vibration' })).toBeDisabled();
+      await strength.fill('80');
+      await page.getByRole('button', { name: 'Test vibration' }).click();
+      await expect(page.locator('body')).toHaveAttribute('data-pulse', '0.8/160');
+      await page.locator('#walk-adjust').click();
+      await thrust(true);
+      await expect(page.locator('body')).toHaveAttribute('data-pulse', '0.256/85');
+      await page.locator('#walk-adjust').click();
+      await expect(page.locator('body')).toHaveAttribute('data-pulse', 'stopped');
+      await thrust(false);
+      await option.uncheck();
+      await page.locator('#walk-reset').click();
+      await expect(option).not.toBeChecked();
+      await page.reload();
+    } else {
+      await expect(option).not.toBeChecked();
+      await expect(strength).toBeHidden();
+      await expect(strength).toHaveValue('80');
+      await page.locator('#walk-adjust').click();
+    }
+  }
+  const altitude = page.locator('#flight-altitude');
+  const start = await altitude.innerText();
+  await thrust(true);
+  await expect(altitude).not.toHaveText(start);
+  await expect(page.locator('body')).not.toHaveAttribute('data-pulse', /.+/);
 });
 
 test('Drive past the former tree bases on Howden Hall Drive', async ({ page }, info) => {

@@ -76,7 +76,7 @@ const icons = {
         aria-label={`Interactive 3D terrain map of ${city.name}. Drag to pan, right-drag or Ctrl-drag to rotate and tilt, scroll to zoom. Use arrow keys to pan, plus and minus to zoom, and Home to reset.`}
       ></canvas>
       <div id="gamepad-help" class="panel" role="status">
-        Gamepad · A walk · X drive · Y fly
+        A walk · X drive · Y fly · RB motorbike
       </div>
       <span id="reticle" aria-hidden="true"></span>
       <header>
@@ -395,6 +395,29 @@ const icons = {
               />
               <div id="walk-visibility-help">
                 Move right for less fog. Longer views load more data.
+              </div>
+            </div>
+            <label id="vibration-option">
+              <input type="checkbox" id="controller-vibration" checked />
+              Controller vibration
+            </label>
+            <div id="vibration-controls">
+              <div class="heading">
+                <label for="vibration-strength">Strength</label>
+                <span id="vibration-strength-value"></span>
+              </div>
+              <div id="vibration-level">
+                <input
+                  id="vibration-strength"
+                  type="range"
+                  min="0"
+                  max="100"
+                  value="100"
+                  step="5"
+                />
+                <button id="vibration-test" aria-label="Test vibration" disabled>
+                  Test
+                </button>
               </div>
             </div>
             <button id="walk-reset">

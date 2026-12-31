@@ -386,6 +386,7 @@ impl Game {
     /// trainer state. The chase camera can be looking at a different street.
     pub fn start_travel(&mut self, next: TravelChoice) {
         use TravelChoice::*;
+        self.gamepad = Default::default();
         if self.bike.editing {
             self.bike.ride.route.end_drag(false);
             self.bike.editing = false;

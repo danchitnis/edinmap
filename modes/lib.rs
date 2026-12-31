@@ -2,6 +2,7 @@
 pub use edinmap_travel_api::*;
 pub mod car;
 pub mod drone;
+pub mod haptics;
 pub mod motorbike;
 pub mod walking;
 #[cfg(target_arch = "wasm32")]

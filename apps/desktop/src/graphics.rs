@@ -84,6 +84,9 @@ pub enum Preset {
     Custom,
 }
 impl Preset {
+    pub fn hdr(self) -> bool {
+        matches!(self, Self::Ultra | Self::Cinematic)
+    }
     pub const ALL: [Self; 4] = [
         Self::Performance,
         Self::Balanced,
@@ -119,6 +122,57 @@ impl Preset {
 pub fn overlay() -> egui::Frame {
     crate::map_ui::panel().fill(egui::Color32::from_rgba_unmultiplied(6, 16, 28, 194))
 }
+// Reserve a footer so Save and the size toggle stay reachable even when
+// every section is open. Separate IDs preserve the dragged size on restore.
+pub fn settings_window(
+    ctx: &egui::Context,
+    mut expanded: bool,
+    contents: impl FnOnce(&mut egui::Ui),
+) -> (bool, bool) {
+    let screen = ctx.screen_rect();
+    let room = (screen.size() - egui::vec2(52., 84.)).max(egui::vec2(150., 90.));
+    let mut save = false;
+    let window = egui::Window::new("Settings")
+        .id(egui::Id::new(("settings_window", expanded)))
+        .frame(overlay().inner_margin(10.))
+        .collapsible(false)
+        .max_size(room);
+    let window = if expanded {
+        window
+            .fixed_size(room.min(egui::vec2(680., room.y)))
+            .anchor(egui::Align2::CENTER_CENTER, [0., 0.])
+    } else {
+        let height = (room.y - 62.).max(90.);
+        window
+            .resizable(true)
+            .min_size([room.x.min(280.), height.min(154.)])
+            .default_size([room.x.min(332.), height.min(532.)])
+            .default_pos([16., 78.])
+    };
+    window.show(ctx, |ui| {
+        let height = (ui.available_height()
+            - ui.spacing().interact_size.y
+            - 2. * ui.spacing().item_spacing.y
+            - 8.)
+            .max(35.);
+        egui::ScrollArea::vertical()
+            .max_height(height)
+            .auto_shrink([false, false])
+            .show(ui, contents);
+        ui.separator();
+        ui.horizontal(|ui| {
+            save = ui.button("Save and return").clicked();
+            if ui
+                .button(if expanded { "Restore" } else { "Expand" })
+                .clicked()
+            {
+                expanded = !expanded;
+            }
+        });
+    });
+    (expanded, save)
+}
+
 pub const LABELS: [&str; 12] = [
     "Scale",
     "Detail m",
@@ -185,6 +239,7 @@ impl Settings {
         self.target = self.target.clamp(24, 120);
         self.eye_height = self.eye_height.clamp(0.8, 2.5);
         self.walk_speed = self.walk_speed.clamp(0.5, 8.);
+        self.vibration_strength = self.vibration_strength.min(100);
         self.scale = self.scale.clamp(0.5, 1.);
         self.visibility_km = self.visibility_km.clamp(2., 30.);
         self.range = self.range.clamp(400., 2000.);
@@ -277,8 +332,8 @@ impl Game {
         );
     }
     pub fn graphics_controls(&mut self, ui: &mut egui::Ui) {
+        ui.spacing_mut().slider_width = (ui.available_width() - 170.).clamp(74., 360.);
         self.visibility_control(ui);
-        ui.spacing_mut().slider_width = 96.;
         ui.horizontal(|ui| {
             egui::ComboBox::from_id_salt("profile")
                 .selected_text(format!("{:?}", self.settings.profile))
@@ -330,6 +385,81 @@ impl Game {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn settings_footer_can_expand_and_restore_with_overflow() {
+        for size in [egui::vec2(1180., 760.), egui::vec2(400., 320.)] {
+            let ctx = egui::Context::default();
+            let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, size);
+            let mut expanded = false;
+            let mut normal = egui::Vec2::ZERO;
+            for want in [false, true, false] {
+                assert_eq!(expanded, want);
+                let mut render = |events| {
+                    ctx.run(
+                        egui::RawInput {
+                            screen_rect: Some(screen),
+                            events,
+                            ..Default::default()
+                        },
+                        |ctx| {
+                            let (next, saved) = settings_window(ctx, expanded, |ui| {
+                                for _ in 0..60 {
+                                    ui.label("More settings");
+                                }
+                            });
+                            assert!(!saved);
+                            expanded = next;
+                        },
+                    )
+                };
+                for _ in 0..3 {
+                    render(vec![]);
+                }
+                let shapes = render(vec![]).shapes;
+                let rect = ctx
+                    .memory(|m| m.area_rect(egui::Id::new(("settings_window", want))))
+                    .unwrap();
+                assert!(screen.expand(1.).contains_rect(rect), "{screen:?} {rect:?}");
+                if want {
+                    assert!(
+                        rect.height() > normal.y && rect.width() >= normal.x,
+                        "{rect:?} {normal:?}"
+                    );
+                } else if normal == egui::Vec2::ZERO {
+                    normal = rect.size();
+                } else {
+                    assert_eq!(normal, rect.size());
+                }
+                let button = |label: &str| {
+                    shapes
+                        .iter()
+                        .find_map(|s| match &s.shape {
+                            egui::Shape::Text(t) if t.galley.text() == label => {
+                                let bounds = t.visual_bounding_rect();
+                                assert!(s.clip_rect.contains_rect(bounds));
+                                Some(bounds.center())
+                            }
+                            _ => None,
+                        })
+                        .expect("footer button not drawn")
+                };
+                button("Save and return");
+                let pos = button(if want { "Restore" } else { "Expand" });
+                for pressed in [true, false] {
+                    render(vec![
+                        egui::Event::PointerMoved(pos),
+                        egui::Event::PointerButton {
+                            pos,
+                            button: egui::PointerButton::Primary,
+                            pressed,
+                            modifiers: Default::default(),
+                        },
+                    ]);
+                }
+            }
+        }
+    }
+
     #[test]
     fn adaptive_load_preserves_glass_and_explicit_off() {
         let mut s = Settings::default();

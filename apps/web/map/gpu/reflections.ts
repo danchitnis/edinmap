@@ -95,6 +95,7 @@ export function streetProbe(device: GPUDevice, format: GPUTextureFormat, bytes: 
       previousKey = key;
       last.copy(eye);
       const scene = data.slice();
+      scene[388] = Math.min(1, scene[388]!); // Mirror textures stay 8-bit.
       device.queue.writeBuffer(scratch, 7 * bytes, data);
       scene.set([eye.x, eye.y, eye.z, 220], 48);
       const updates = full ? 6 : 2;

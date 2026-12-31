@@ -27,8 +27,9 @@ Keep the installed city and prepared releases when cleaning builds. The desktop 
 - Right-drag or Ctrl + drag to rotate and tilt. On a touchscreen, twist two fingers to rotate or slide both vertically to tilt.
 - Select **2D** for an overhead view, the compass to face north or **Home** for the full area.
 - Use **Layers** to choose slope, elevation or 3D buildings. The web app also offers satellite imagery. The terrain views start at 3× height. The city model and measurements use true heights.
+- Pair a [Bluetooth gamepad](controllers/README.md) with your device. From the map, press **A** to walk, **X** to drive, **Y** to fly or **RB** to ride a motorbike. Press **B** to return. Use Settings to adjust, test or disable [controller vibration](controllers/README.md#controller-vibration). Cycling keeps its own controls.
 - Select **P** for the photo survey, **i** for information or the sliders for settings.
-- Switch between **Drone**, **Car**, **Motorbike**, **Bike** and **Walk** using the buttons on the right. Each mode starts at your current location or the nearest clear spot. **Bike** opens the overhead route editor there and keeps your points. Confirming a route starts a ride from its first point. Leaving a ride pauses it and disconnects the trainer.
+- Switch between **Drone**, **Car**, **Motorbike**, **Walking** and **Cycling** using the buttons on the right. Each mode starts at your current location or the nearest clear spot. **Cycling** opens the overhead route editor there and keeps your points. Confirming a route starts a ride from its first point. Leaving a ride pauses it and disconnects the trainer.
 - Select **Car** to drive from the map centre in the direction you’re facing. Use W/S to accelerate or reverse, A/D to steer, Space to brake and V to switch between chase and right-hand driver views. Press M to return.
 - Select **Drone** to fly. Use WASD to move, Shift to speed up, Q/E to descend or climb and arrow keys to steer. Drag to look independently of the flight direction and press **F** to face forward. Press **M** or Escape to return to the map.
 - The **Travel map** opens automatically when you walk, drive, ride or fly. The arrow points ahead and the compass shows north. The street name and bearing appear below the map. Use the folded-map icon above the travel buttons to hide or show it. Your choice lasts until you reload the page or reopen the app.
@@ -37,6 +38,8 @@ Keep the installed city and prepared releases when cleaning builds. The desktop 
 **Satellite** starts with a 10 m overview and blends in a 2 m image around the focus as you zoom in. Look for the **2 m · EU Copernicus Land** credit when it arrives. The grid spacing beside the blue dot describes LiDAR. If the image service is unavailable, the local map remains usable. While walking, driving or flying, open **Settings** to retry the 2 m imagery.
 
 On the web, **Graphics → Profile → High** enables a larger detail radius and two shadow maps for powerful GPUs. **Balanced** is the default on touch devices with a coarse primary pointer. Other devices start on **Ultra**. Saved choices take precedence. Matching releases include [Blender materials, trees and 22 landmarks](docs/blender-materials.md) on Balanced, Ultra, Cinematic and High. Performance skips the extra downloads. See the [profile comparison](docs/webgpu.md#graphics-profiles).
+
+Ultra and Cinematic on Mac and web, plus High on web, render HDR lighting in the 3D city. Compatible displays show brighter highlights. Standard screens and exported photos use tone mapping to keep highlight detail. Performance, Balanced and Custom use the original SDR lighting.
 
 ## Share a view
 
@@ -60,7 +63,7 @@ Centre the map on a street, rotate to face the way you want to drive and select 
 
 Select the [motorbike](modes/motorbike/README.md) beside the car for a sport motorcycle. Press V to switch between the chase and cockpit cameras. The demo starts on Broughton Street at `?demo=motorbike`. Both vehicles accept a paired controller in the Mac app.
 
-To use a [gamepad](controllers/README.md), open the web viewer in Google Chrome, focus the map and press a controller button. From the map, the left face button starts the car, the bottom button starts walking and the top button starts the drone. The right button returns to the map.
+To use a [gamepad](controllers/README.md), open the web viewer in a supported browser tab, focus the map and press a controller button. The map uses the same Xbox shortcuts as the Mac app. Walking and Drone start at demo locations on the web.
 
 ## Explore at street level
 

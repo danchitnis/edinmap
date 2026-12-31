@@ -1,6 +1,11 @@
 import { travelMap } from './travelMap.ts';
 import { cyclingPanel } from '../../../modes/cycling/web/ui.ts';
-import { neutral, type Controls } from '../../../controllers/gamepad.ts';
+import {
+  active as padActive,
+  ControllerVibration,
+  neutral,
+  type Controls,
+} from '../../../controllers/gamepad.ts';
 import { travelRuntime } from '../../../modes/runtime.ts';
 import { vehicle } from './gpu/vehicle.ts';
 import { engineAudio } from './engine.ts';
@@ -84,7 +89,8 @@ export function travelController({
   const distance = document.querySelector<HTMLInputElement>('#walk-visibility')!;
   const windSpeed = document.querySelector<HTMLInputElement>('#wind-speed')!;
   const windFrom = document.querySelector<HTMLInputElement>('#wind-from')!;
-  const sliders = [speed, eyeHeight, distance, windSpeed, windFrom];
+  const strength = document.querySelector<HTMLInputElement>('#vibration-strength')!;
+  const sliders = [speed, eyeHeight, distance, windSpeed, windFrom, strength];
   const visibilityControl = document.querySelector<HTMLElement>('#travel-visibility')!;
   const resetTravel = document.querySelector<HTMLButtonElement>('#walk-reset')!;
   const resetMap = document.querySelector<HTMLButtonElement>('#reset-map')!;
@@ -132,7 +138,39 @@ export function travelController({
     const height = surface(x, z, previous);
     if (height === undefined) contactNotice ??= city.floorNotice ?? blockedHint;
     return height;
-  });
+  }, city.roadCover);
+  const vibration = new ControllerVibration(runtime.resetFeedback);
+  const vibrationOption = document.querySelector<HTMLInputElement>('#controller-vibration')!;
+  const vibrationControls = document.querySelector<HTMLElement>('#vibration-controls')!;
+  const vibrationTest = document.querySelector<HTMLButtonElement>('#vibration-test')!;
+  const vibrationKey = 'edinmap.controllerVibration';
+  try {
+    vibrationOption.checked = localStorage.getItem(vibrationKey) !== 'off';
+    strength.value = localStorage.getItem(vibrationKey + '.strength') ?? strength.defaultValue;
+  } catch {
+    // Storage is optional in private sessions.
+  }
+  function syncVibration() {
+    vibration.strength = vibrationOption.checked ? strength.valueAsNumber : 0;
+    vibrationControls.hidden = !vibrationOption.checked;
+    vibrationTest.disabled =
+      !vibration.available || !vibrationOption.checked || !strength.valueAsNumber;
+  }
+  vibration.onAvailability = syncVibration;
+  vibrationTest.onclick = () => vibration.test();
+  syncVibration();
+  function saveVibration() {
+    vibration.stop();
+    syncVibration();
+    try {
+      localStorage.setItem(vibrationKey, vibrationOption.checked ? 'on' : 'off');
+      localStorage.setItem(vibrationKey + '.strength', strength.value);
+    } catch {
+      // Keep the current session's selection.
+    }
+  }
+  vibrationOption.onchange = saveVibration;
+  strength.onchange = saveVibration;
   const streets = new Set<number>();
   const bike = cyclingPanel(runtime.bike, {
     visibility(slot) {
@@ -240,19 +278,21 @@ export function travelController({
     for (const input of sliders) {
       const value = input.valueAsNumber;
       const label =
-        input === windSpeed
-          ? value + ' m/s'
-          : input === windFrom
-            ? value +
-              '° ' +
-              ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][Math.round(value / 45) % 8]
-            : input === speed
-              ? value.toFixed(1) + ' m/s'
-              : input === eyeHeight
-                ? value.toFixed(2) + ' m'
-                : value >= 1000
-                  ? value / 1000 + ' km'
-                  : value + ' m';
+        input === strength
+          ? value + '%'
+          : input === windSpeed
+            ? value + ' m/s'
+            : input === windFrom
+              ? value +
+                '° ' +
+                ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][Math.round(value / 45) % 8]
+              : input === speed
+                ? value.toFixed(1) + ' m/s'
+                : input === eyeHeight
+                  ? value.toFixed(2) + ' m'
+                  : value >= 1000
+                    ? value / 1000 + ' km'
+                    : value + ' m';
       const fill = (value - Number(input.min)) / (Number(input.max) - Number(input.min));
       input.style.setProperty('--fill', fill * 100 + '%');
       input.setAttribute('aria-valuetext', label);
@@ -262,6 +302,11 @@ export function travelController({
   }
   adjust.onclick = () => showSettings(settings.hidden === true);
   for (const input of sliders) input.oninput = updateSettings;
+  strength.oninput = () => {
+    vibration.stop();
+    syncVibration();
+    updateSettings();
+  };
   travelSettings(false);
   resetTravel.addEventListener('click', () => {
     const fields = driving
@@ -270,6 +315,7 @@ export function travelController({
         ? [distance]
         : [speed, eyeHeight, distance];
     for (const input of fields) input.value = input.defaultValue;
+    // Reset only the current mode. Vibration is a shared device preference.
     updateSettings();
   });
   updateSettings();
@@ -363,9 +409,11 @@ export function travelController({
       eyeHeight.value = String(view.eye);
       updateSettings();
     }
+    vibration.stop();
     flying = fly;
     driving = drive;
-    waitForNeutral = drive && !!(controller.triggers || controller.y);
+    waitForNeutral = waitForNeutral || padActive(controller);
+    controller = neutral;
     main.toggleAttribute('data-bike', cycle);
     if (cycle) {
       void import('../../../shared/models/cycling/visual.ts')
@@ -480,6 +528,7 @@ export function travelController({
     refresh();
   }
   function leave(immediate = false) {
+    vibration.stop();
     if (bike.editing()) {
       bike.close();
       updateSelector();
@@ -567,7 +616,7 @@ export function travelController({
       ? driveHint()
       : flying
         ? connected
-          ? 'Sticks fly / look · RT/LT altitude · LB boost · B map'
+          ? 'Sticks fly / look · RT/LT altitude · LB boost · Y forward · B map'
           : matchMedia('(pointer: coarse)').matches
             ? 'Drag to look · Use the pad to fly · ↑ ↓ altitude'
             : ui.flightHint
@@ -615,10 +664,18 @@ export function travelController({
       refresh();
       return;
     }
+    const feedback =
+      vibrationOption.checked &&
+      vibration.strength > 0 &&
+      vibration.armed &&
+      vibration.available &&
+      !returning &&
+      !waitForNeutral &&
+      blend === 1;
     if (driving) {
       const { f, s } = walkingInput(
         keys,
-        forward + (waitForNeutral ? 0 : controller.triggers || controller.y),
+        forward + (controller.triggers || controller.y),
         side + controller.x,
       );
       contactNotice = undefined;
@@ -636,6 +693,17 @@ export function travelController({
         windSpeed.valueAsNumber,
         windFrom.valueAsNumber,
       );
+      if (feedback) {
+        const controlling = !!(
+          controller.triggers ||
+          controller.y ||
+          controller.x ||
+          controller.south ||
+          controller.leftBumper ||
+          controller.rightBumper
+        );
+        vibration.play(runtime.driveFeedback(dt, +controlling));
+      }
       vehicle.frame = frame;
       target.fromArray(frame.position);
       yaw = -frame.yaw;
@@ -685,6 +753,9 @@ export function travelController({
         blend === 1 && !returning ? dt : 0,
         controller,
       );
+      const startX = target.x,
+        startZ = target.z,
+        startAltitude = altitude;
       heading = delta.yaw;
       yaw += delta.turn;
       pitch = MathUtils.clamp(pitch + delta.pitch, -1.5, 1.5);
@@ -692,6 +763,14 @@ export function travelController({
       target.z = MathUtils.clamp(target.z + delta.dz, region.top + 1, region.south - 1);
       target.y = ground(target.x, target.z) ?? target.y;
       altitude = MathUtils.clamp(altitude + delta.dy, Math.max(1, target.y + 1), ui.flight.ceiling);
+      if (feedback) {
+        const moving = controller.x || controller.y || controller.triggers;
+        const speed =
+          moving && dt > 0
+            ? Math.hypot(target.x - startX, target.z - startZ, altitude - startAltitude) / dt
+            : 0;
+        vibration.play(runtime.flyFeedback(dt, speed));
+      }
       instruments.show(altitude - target.y, heading, yaw);
       if (keys.size || forward || side) refresh();
     } else {
@@ -707,12 +786,14 @@ export function travelController({
       const dirZ = input ? (-f * cos - s * sin) / input : -cos;
       const fromX = target.x,
         fromZ = target.z;
+      let stopped = false;
       if (input && blend === 1 && !returning) {
         const base =
           speed.valueAsNumber * (sprint || controller.fast ? 2.5 / Number(speed.defaultValue) : 1);
         const frame = runtime.tick(target, -yaw, pitch, dt, f, s, keys, base);
         target.fromArray(frame.position);
         const blocked = frame.blocked;
+        stopped = blocked;
         const note = blocked
           ? (city.floorNotice ?? 'Route blocked · Try another direction')
           : hint();
@@ -727,6 +808,13 @@ export function travelController({
       )
         target.y = floor;
       if (blend === 1 && !returning) {
+        if (feedback) {
+          const stepping = !!(controller.x || controller.y);
+          const distance = stepping ? Math.hypot(target.x - fromX, target.z - fromZ) : 0;
+          vibration.play(
+            runtime.walkFeedback(dt, distance, +(stepping && stopped), +controller.fast),
+          );
+        }
         const profile = walkProfile(target, dirX, dirZ, surface);
 
         overlay.show(profile, dt ? Math.hypot(target.x - fromX, target.z - fromZ) / dt : 0);
@@ -924,10 +1012,12 @@ export function travelController({
   return {
     phone,
     bike,
+    vibration,
     gamepad(next: Controls, before: Controls, available: boolean) {
-      controller = next;
-      if (!next.triggers && !next.y) waitForNeutral = false;
       connected = available;
+      if (waitForNeutral && padActive(next)) return;
+      waitForNeutral = false;
+      controller = next;
       if (!walking.value || returning) return;
       if (next.east && !before.east) {
         leave();

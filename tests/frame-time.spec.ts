@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './offline/browser.ts';
 import { writeFileSync } from 'node:fs';
 import { city } from '#city/index.ts';
 import { decodeView, encodeView } from '../shared/view-link.ts';

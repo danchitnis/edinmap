@@ -1,6 +1,13 @@
 import { CityClock, civil, fromCivil } from '../../../shared/daylight.ts';
 import { bakes } from './gpu/bakes.ts';
 
+export type DisplayMode = 'extended' | 'tone-mapped' | 'standard';
+const displayLabels = {
+  extended: 'HDR ON · Extended',
+  'tone-mapped': 'HDR OFF · Tone-mapped SDR',
+  standard: 'HDR OFF · SDR',
+};
+
 export const clock = new CityClock();
 export const detailRadius = { value: 310 };
 export const requestedMaterials = { value: 2 };
@@ -83,7 +90,7 @@ export function graphics(refresh: () => void) {
     <select aria-label="Slow frames">${policies.map((p) => '<option>' + p + '</option>').join('')}</select>
     <div id="render-sliders"></div>
   </div>
-  <div id="frame-times" hidden><button id="frame-summary">— FPS</button><div id="frame-rows"></div><div id="frame-slider"></div></div>`;
+  <div id="frame-times" hidden><button id="frame-summary">— FPS</button><div id="frame-hdr" title="Display output reported by WebGPU"></div><div id="frame-rows"></div><div id="frame-slider"></div></div>`;
   main.appendChild(root);
   const get = <T = HTMLElement>(id: string) => root.querySelector(id) as T;
   const live = get('#clock-live'),
@@ -100,6 +107,7 @@ export function graphics(refresh: () => void) {
   const profile = get<HTMLSelectElement>('[aria-label=Profile]'),
     policy = get<HTMLSelectElement>('[aria-label="Slow frames"]');
   const heading = get('#frame-summary');
+  const display = get('#frame-hdr');
   // Keep the user's slow-frame preference when a preset temporarily locks quality.
   let preferredPolicy = policy.value;
   const fixedPreset = () => profile.value === 'Cinematic' || profile.value === 'High';
@@ -270,7 +278,7 @@ export function graphics(refresh: () => void) {
   get('#render-stats').onclick = toggle;
   heading.onclick = () => {
     rows.hidden = !rows.hidden;
-    pin.hidden = rows.hidden;
+    pin.hidden = display.hidden = rows.hidden;
   };
   window.addEventListener(
     'keydown',
@@ -393,20 +401,29 @@ export function graphics(refresh: () => void) {
     }
     return active;
   }
-  function draw(start: number, render: (timing?: Timing) => void) {
+  function draw(start: number, render: (timing?: Timing) => DisplayMode) {
     if (stats.hidden || main.inert) render();
     else {
       const now = performance.now();
       const generation = meter.generation;
       meter.sample('CPU update', now - start);
-      render((scene, shadow) => {
+      const mode = render((scene, shadow) => {
         if (generation !== meter.generation) return;
         meter.sample('GPU scene', scene);
         meter.sample('GPU shadows', shadow);
       });
       meter.sample('CPU draw', performance.now() - now);
+      if (display.textContent !== displayLabels[mode]) display.textContent = displayLabels[mode];
     }
     if (!main.inert && (clock.rate > 1 || !stats.hidden)) refresh();
   }
-  return { begin, draw, displayTime, sync };
+  return {
+    begin,
+    draw,
+    displayTime,
+    sync,
+    get hdr() {
+      return ['Ultra', 'Cinematic', 'High'].includes(profile.value);
+    },
+  };
 }

@@ -3,7 +3,7 @@ use crate::{direction, Floor, Footprint, Frame, Input, Pose, TravelMode, Vec2, V
 use glam::Quat;
 use std::f32::consts::{PI, TAU};
 
-const BIKE: Footprint = Footprint {
+pub(crate) const BIKE: Footprint = Footprint {
     half_width: 0.35,
     wheelbase: 1.43,
     step: 0.19,
@@ -66,6 +66,9 @@ pub struct Motorbike {
     dive: f32,
     throttle: f32,
     gear: usize,
+    shift_rpm: f32,
+    grip_demand: f32,
+    road: crate::haptics::WheelTravel,
     cut: f32,
     manual: f32,
     released: bool,
@@ -78,6 +81,7 @@ impl Motorbike {
     }
     fn select(&mut self, gear: usize) {
         if self.gear != gear && self.revs(gear) < 15500. {
+            self.shift_rpm = self.revs(gear) - self.revs(self.gear);
             self.gear = gear;
             self.cut = 0.085;
         }
@@ -144,6 +148,7 @@ impl Motorbike {
             let wheel = torque * RATIOS[self.gear] * 0.94 / (MASS * R);
             (wheel * self.throttle).min(10.2) - (1. - self.throttle) * (rpm / 8000.).min(1.6)
         };
+        self.grip_demand = drive.hypot(lateral) / (normal * 1.32).max(1.);
         let relative = Vec2::new(v, 0.) - wind;
         let air = 0.5 * 1.225 * relative.length() / MASS;
         let accel = drive.clamp(-grip, grip) - air * 0.32 * relative.x - G * pose.pitch.sin();
@@ -188,6 +193,7 @@ impl TravelMode for Motorbike {
         }
         let braking = !self.released || i.brake || i.forward * self.speed < 0.;
         let mut blocked = false;
+        let mut road_velocity = Vec2::ZERO;
         for _ in 0..steps {
             let (yaw, delta) = self.advance(pose, i, braking, dt);
             let mut p = pose.position + Vec3::new(delta.x, 0., delta.y);
@@ -204,6 +210,8 @@ impl TravelMode for Motorbike {
                 blocked = true;
                 break;
             };
+            road_velocity =
+                road_velocity.max(self.road.sample(&BIKE, &contact, pose, self.speed * dt, dt));
             p.y = contact.height;
             pose = Pose {
                 position: p,
@@ -261,6 +269,15 @@ impl TravelMode for Motorbike {
         let load = if self.cut > 0. { 0. } else { self.throttle };
         Frame {
             body: pose,
+            drive: crate::DriveTelemetry {
+                load,
+                grip_demand: self.grip_demand,
+                shift_rpm: std::mem::take(&mut self.shift_rpm),
+                shifting: self.cut > 0.,
+                road_velocity,
+                motorcycle: true,
+                ..Default::default()
+            },
             eye,
             grade,
             blocked,

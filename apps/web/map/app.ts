@@ -344,6 +344,22 @@ export function start() {
   const hud = graphics(refresh);
   popover('clock-toggle', element('#clock-panel'), hud.displayTime);
   popover('render-toggle', element('#render-settings'), hud.sync);
+  for (const box of [preferences, element('#walk-settings'), element('#render-settings')]) {
+    const toggle = document.createElement('button');
+    toggle.type = 'button';
+    toggle.className = 'expand-settings';
+    toggle.textContent = 'Expand';
+    toggle.setAttribute('aria-controls', box.id);
+    toggle.setAttribute('aria-expanded', 'false');
+    toggle.onclick = () => {
+      const expanded = box.toggleAttribute('data-expanded');
+      toggle.setAttribute('aria-expanded', String(expanded));
+      toggle.textContent = expanded ? 'Restore' : 'Expand';
+    };
+    if (box === preferences)
+      box.querySelector('.heading')!.insertBefore(toggle, element('#close-settings'));
+    else box.insertBefore(toggle, box.firstChild);
+  }
   let lastMotion = 0;
   let signalTimer: number | undefined;
   const lastPosition = new Vector3(),
@@ -457,6 +473,7 @@ export function start() {
           levels,
           inWalk || natural.value,
           shutter !== undefined,
+          hud.hdr,
           timing,
         ),
       );
@@ -979,6 +996,7 @@ export function start() {
   const demo = new URLSearchParams(location.search).get('demo');
   if (demo) walk.demo(demo);
   connectGamepads(
+    walk.vibration,
     () =>
       !main.inert &&
       !walk.phone.active() &&
@@ -988,8 +1006,9 @@ export function start() {
     (pad, previous, connected, dt) => {
       main.toggleAttribute('data-gamepad', connected);
       walk.gamepad(pad, previous, connected);
-      if (walking.value || previous.east || pad.east) return;
+      if (walking.value || walk.bike.editing() || previous.east || pad.east) return;
       if (pad.west && !previous.west) walk.selectTravel('car');
+      else if (pad.rightBumper && !previous.rightBumper) walk.selectTravel('motorbike');
       else if (pad.north && !previous.north) walk.demo('drone');
       else if (pad.south && !previous.south) walk.demo('walk');
       else if (pad.x || pad.y || pad.pitch || pad.turn || pad.triggers) {

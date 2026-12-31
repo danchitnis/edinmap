@@ -3,6 +3,7 @@ use crate::*;
 use std::cell::RefCell;
 #[link(wasm_import_module = "map")]
 extern "C" {
+    fn road_cover(x: f32, z: f32, height: f32) -> u32;
     fn surface(x: f64, z: f64, y: f64) -> f64;
 }
 fn floor(p: Vec2, y: f32) -> Option<f32> {
@@ -15,6 +16,7 @@ thread_local! {
 }
 #[no_mangle]
 pub extern "C" fn start(index: usize) {
+    reset_feedback();
     MODE.with(|m| {
         *m.borrow_mut() = ["walk", "drone", "car", "motorbike"]
             .get(index)
@@ -90,6 +92,7 @@ pub extern "C" fn tick(
         wind: car::wind(wind_speed, wind_from),
     };
     let f = MODE.with(|m| m.borrow_mut().as_mut().unwrap().tick(pose, input, &floor));
+    LAST_DRIVE.with(|last| last.set(f));
     export_frame(f)
 }
 fn export_frame(f: Frame) -> *const f32 {
@@ -410,4 +413,43 @@ pub extern "C" fn bike_poll(now: f64) -> usize {
             0
         }
     })
+}
+
+// Keep the physics frame inside WASM. Return two percentages and a u16 duration.
+thread_local! {
+    static LAST_DRIVE:std::cell::Cell<Frame>=std::cell::Cell::new(Default::default());
+    static FEEDBACK:RefCell<haptics::Feedback>=RefCell::new(Default::default());
+}
+fn effect(f: impl FnOnce(&mut haptics::Feedback) -> Option<haptics::Output>) -> u32 {
+    FEEDBACK.with(|state| {
+        f(&mut state.borrow_mut()).map_or(0, |p| {
+            if p.ms == 0 {
+                u32::MAX
+            } else {
+                u32::from(p.strong) | (u32::from(p.weak) << 8) | (u32::from(p.ms) << 16)
+            }
+        })
+    })
+}
+#[no_mangle]
+pub extern "C" fn reset_feedback() {
+    FEEDBACK.with(|state| *state.borrow_mut() = Default::default());
+}
+#[no_mangle]
+pub extern "C" fn drive_feedback(dt: f32, controlling: bool) -> u32 {
+    LAST_DRIVE.with(|last| {
+        effect(|f| {
+            f.drive(dt, &last.get(), controlling, |p, h| unsafe {
+                road_cover(p.x, p.y, h) as u8
+            })
+        })
+    })
+}
+#[no_mangle]
+pub extern "C" fn walk_feedback(dt: f32, distance: f32, blocked: bool, running: bool) -> u32 {
+    effect(|f| f.walk(dt, distance, blocked, running))
+}
+#[no_mangle]
+pub extern "C" fn fly_feedback(dt: f32, speed: f32) -> u32 {
+    effect(|f| f.fly(dt, speed))
 }

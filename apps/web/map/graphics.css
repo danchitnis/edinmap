@@ -116,6 +116,10 @@
   justify-content: space-between;
   font-size: 12px;
 }
+#render-ui #frame-hdr {
+  padding: 3px 0;
+  color: white;
+}
 #render-ui #frame-rows button {
   display: grid;
   grid-template-columns: 76px 1fr 50px;

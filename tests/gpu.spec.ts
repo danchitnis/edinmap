@@ -314,3 +314,79 @@ test('Slow frames keep the Lauriston Place landmark through Ultra, Cinematic and
   await expect(policy).toHaveValue('Automatic');
   await expect(body).toHaveAttribute('data-landmark', 'false');
 });
+
+for (const supported of [true, false]) {
+  test(
+    'HDR profiles, canvas switching and ' + (supported ? 'extended output' : 'SDR fallback'),
+    async ({ page }) => {
+      const errors: string[] = [];
+      page.on('pageerror', (error) => errors.push(error.message));
+      page.on('console', (message) => {
+        if (/validation error|invalid pipeline|WebGPU device lost/i.test(message.text()))
+          errors.push(message.text());
+      });
+      await page.addInitScript((allow) => {
+        // Simulate moving the same window between two screens. Keep the real
+        // browser context, shader compiler, render passes and colour formats.
+        const media = window.matchMedia.bind(window);
+        const range = media('(dynamic-range: high)');
+        let high = false;
+        Object.defineProperty(range, 'matches', { get: () => high });
+        window.matchMedia = (q) =>
+          q === range.media || q === '(dynamic-range: high)' ? range : media(q);
+        window.addEventListener('change-test-display', () => {
+          high = !high;
+          range.dispatchEvent(new Event('change'));
+        });
+        const configure = Object.getOwnPropertyDescriptor(GPUCanvasContext.prototype, 'configure')!
+          .value as typeof GPUCanvasContext.prototype.configure;
+        GPUCanvasContext.prototype.configure = function (config) {
+          if (config.toneMapping?.mode === 'extended' && !allow)
+            throw new TypeError('No extended canvas');
+          configure.call(this, config);
+          document.body.dataset.output = this.getConfiguration()?.toneMapping?.mode ?? 'standard';
+        };
+        const write = Object.getOwnPropertyDescriptor(GPUQueue.prototype, 'writeBuffer')!
+          .value as typeof GPUQueue.prototype.writeBuffer;
+        GPUQueue.prototype.writeBuffer = function (...args) {
+          const data = args[2];
+          if (
+            data instanceof Float32Array &&
+            data.length >= 400 &&
+            args[0].usage & GPUBufferUsage.UNIFORM
+          )
+            document.body.dataset.range = String(data[388]);
+          write.apply(this, args);
+        };
+      }, supported);
+      await page.goto('/' + fixtures.walk);
+      await expect(page.locator('#status')).toBeHidden();
+      const body = page.locator('body');
+      const profile = page.getByLabel('Profile', { exact: true });
+      await page.keyboard.press('F3');
+      const check = async (n: number) => {
+        await expect(body).toHaveAttribute('data-range', String(n));
+        await expect(page.locator('#frame-hdr')).toHaveText(
+          n > 1 ? 'HDR ON · Extended' : n ? 'HDR OFF · Tone-mapped SDR' : 'HDR OFF · SDR',
+        );
+        await expect(body).toHaveAttribute('data-output', n > 1 ? 'extended' : 'standard');
+        await expect(page.locator('#gpu-requirements')).toBeHidden();
+      };
+      await check(1);
+      await page.evaluate(() => window.dispatchEvent(new Event('change-test-display')));
+      await check(supported ? 4 : 1);
+      await page.locator('#render-toggle').click();
+      for (const name of ['Balanced', 'Cinematic', 'Performance', 'High']) {
+        await profile.selectOption(name);
+        await check(['Balanced', 'Performance'].includes(name) ? 0 : supported ? 4 : 1);
+      }
+      await page.locator('#render-settings').getByLabel('Shadows').fill('3');
+      await check(0);
+      await profile.selectOption('Ultra');
+      await check(supported ? 4 : 1);
+      await page.evaluate(() => window.dispatchEvent(new Event('change-test-display')));
+      await check(1);
+      expect(errors).toEqual([]);
+    },
+  );
+}

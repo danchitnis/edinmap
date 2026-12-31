@@ -218,7 +218,13 @@ fn litGround(world:vec3f,n:vec3f,c:vec3f)->vec4f{
   n=normalize(n+amount*vec3f(slope.x,0.,slope.y));
   c+=amount*((swell.r-.5)*.42+(chop.r-.5)*.29)*day();
  }
- var rgb=litGround(v.world,n,c).rgb;
- if sea && scene.map.w>0.{rgb=mix(rgb,skyColor(reflect(normalize(v.relative),n)),.32);}
- return vec4f(rgb,1.);
+ if scene.map.w==0. {return vec4f(c,1.);}
+ var rgb=surfaceColour(v,n,normalize(-v.relative),c,false);
+ if sea {
+    let reflection=skyColor(reflect(normalize(v.relative),n));
+    if scene.outputRange.x>0.{
+      rgb=mix(rgb,authoredLight(reflection),.32);
+    }else{rgb=mix(rgb,reflection,.32);}
+ }
+ return presentLight(rgb);
 }

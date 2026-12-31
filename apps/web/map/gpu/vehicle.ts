@@ -19,7 +19,7 @@ export function vehiclePass(
   bytes: number,
 ) {
   const module = device.createShaderModule({ code: shader });
-  const create = (count: number) =>
+  const create = (count: number, target: GPUTextureFormat) =>
     device.createRenderPipeline({
       layout: 'auto',
       multisample: { count },
@@ -42,7 +42,7 @@ export function vehiclePass(
         entryPoint: 'fragment',
         targets: [
           {
-            format,
+            format: target,
             blend: {
               color: { srcFactor: 'src-alpha', dstFactor: 'one-minus-src-alpha' },
               alpha: { srcFactor: 'one', dstFactor: 'one-minus-src-alpha' },
@@ -60,8 +60,8 @@ export function vehiclePass(
     usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
   });
   const probe = mesh.cabin || motorbike ? streetProbe(device, format, bytes) : undefined;
-  function variant(count: number) {
-    const pipeline = create(count);
+  function variant(count: number, target: GPUTextureFormat = format) {
+    const pipeline = create(count, target);
     const group = device.createBindGroup({
       layout: pipeline.getBindGroupLayout(0),
       entries: [
@@ -80,7 +80,18 @@ export function vehiclePass(
     });
     return { pipeline, group };
   }
-  const variants = { single: variant(1), multi: variant(4) };
+  let extended: ReturnType<typeof variant> | undefined,
+    extendedMulti: ReturnType<typeof variant> | undefined;
+  const variants = {
+    single: variant(1),
+    multi: variant(4),
+    get extended() {
+      return (extended ??= variant(1, 'rgba16float'));
+    },
+    get extendedMulti() {
+      return (extendedMulti ??= variant(4, 'rgba16float'));
+    },
+  };
   return {
     capture: probe?.capture,
     draw(

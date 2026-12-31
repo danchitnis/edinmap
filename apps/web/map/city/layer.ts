@@ -1,6 +1,6 @@
 import { mesh, skylineMesh } from './geometry.ts';
 import { streetMask } from './streetCover.ts';
-import { streetHeight } from '#city/streetModel.ts';
+import { streetHeight, surfaceAt } from '#city/streetModel.ts';
 import { oldTownFloor, regent, crossings } from '#city/oldTown.ts';
 import { bridgeFloor, bernardCell } from '#city/dean.ts';
 import { detailRadius } from '../graphics.ts';
@@ -351,6 +351,18 @@ export function cityLayer(scene: Scene, refresh: () => void, notice: HTMLElement
   }
   return {
     update,
+    roadCover(this: void, x: number, z: number, height: number) {
+      const id = tileAt(x, z);
+      const data = loaded.get(id)?.data;
+      if (!data) return 3;
+      const face = surfaceAt(data.streetModel, x, z);
+      if (face) {
+        if (Math.abs(face.height - height) > 0.5) return 3;
+        return face.kind === 1 || face.kind === 5 ? 3 : 4;
+      }
+      const corner = origin(id);
+      return (data.land[Math.floor(z - corner.z) * span + Math.floor(x - corner.x)] ?? 3) & 7;
+    },
     streetsAt(x: number, z: number) {
       const id = tileAt(x, z);
       const streets = loaded.get(id)?.data.s;

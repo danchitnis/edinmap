@@ -106,6 +106,18 @@ impl Game {
                 })
             });
         }
+        if map && self.gamepad.connected && ctx.screen_rect().width() > 850. {
+            area("map-gamepad", Align2::CENTER_BOTTOM, 0., -66.)
+                .interactable(false)
+                .show(ctx, |ui| {
+                    hud::label(
+                        ui,
+                        "A walk · X drive · Y fly · RB motorbike",
+                        13.,
+                        Color32::WHITE,
+                    )
+                });
+        }
         if map {
             self.annotate(ctx)
         }

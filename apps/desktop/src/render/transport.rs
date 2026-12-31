@@ -10,8 +10,7 @@ pub(super) struct Transport {
     lamps: w::Buffer,
     lights: Vec<Lamp>,
     groups: Vec<(Vec3, Vec3, std::ops::Range<u32>)>,
-    pipeline: w::RenderPipeline,
-    group: w::BindGroup,
+    pipelines: [(w::RenderPipeline, w::BindGroup); 2],
     pub bytes: usize,
     pub area: [f32; 4],
 }
@@ -190,51 +189,56 @@ impl Transport {
             dst_factor: w::BlendFactor::One,
             operation: w::BlendOperation::Add,
         };
-        let pipeline = device.create_render_pipeline(&w::RenderPipelineDescriptor {
-            label: Some("Depth-tested lamp cores"),
-            layout: None,
-            vertex: w::VertexState {
-                module: shader,
-                entry_point: Some("lamp_vertex"),
-                compilation_options: Default::default(),
-                buffers: &[w::VertexBufferLayout {
-                    array_stride: 12,
-                    step_mode: w::VertexStepMode::Instance,
-                    attributes: &w::vertex_attr_array![0=>Float32x3],
+        let pipelines = [COLOR, HDR].map(|format| {
+            let pipeline = device.create_render_pipeline(&w::RenderPipelineDescriptor {
+                label: Some("Depth-tested lamp cores"),
+                layout: None,
+                vertex: w::VertexState {
+                    module: shader,
+                    entry_point: Some("lamp_vertex"),
+                    compilation_options: Default::default(),
+                    buffers: &[w::VertexBufferLayout {
+                        array_stride: 12,
+                        step_mode: w::VertexStepMode::Instance,
+                        attributes: &w::vertex_attr_array![0=>Float32x3],
+                    }],
+                },
+                primitive: Default::default(),
+                multisample: Default::default(),
+                depth_stencil: Some(w::DepthStencilState {
+                    format: DEPTH,
+                    depth_write_enabled: false,
+                    depth_compare: w::CompareFunction::GreaterEqual,
+                    stencil: Default::default(),
+                    bias: Default::default(),
+                }),
+                fragment: Some(w::FragmentState {
+                    module: shader,
+                    entry_point: Some("lamp_fragment"),
+                    compilation_options: Default::default(),
+                    targets: &[Some(w::ColorTargetState {
+                        format,
+                        blend: Some(w::BlendState {
+                            color: add,
+                            alpha: w::BlendComponent::REPLACE,
+                        }),
+                        write_mask: w::ColorWrites::RED
+                            | w::ColorWrites::GREEN
+                            | w::ColorWrites::BLUE,
+                    })],
+                }),
+                multiview: None,
+                cache: None,
+            });
+            let group = device.create_bind_group(&w::BindGroupDescriptor {
+                label: None,
+                layout: &pipeline.get_bind_group_layout(0),
+                entries: &[w::BindGroupEntry {
+                    binding: 0,
+                    resource: camera.as_entire_binding(),
                 }],
-            },
-            primitive: Default::default(),
-            multisample: Default::default(),
-            depth_stencil: Some(w::DepthStencilState {
-                format: DEPTH,
-                depth_write_enabled: false,
-                depth_compare: w::CompareFunction::GreaterEqual,
-                stencil: Default::default(),
-                bias: Default::default(),
-            }),
-            fragment: Some(w::FragmentState {
-                module: shader,
-                entry_point: Some("lamp_fragment"),
-                compilation_options: Default::default(),
-                targets: &[Some(w::ColorTargetState {
-                    format: COLOR,
-                    blend: Some(w::BlendState {
-                        color: add,
-                        alpha: w::BlendComponent::REPLACE,
-                    }),
-                    write_mask: w::ColorWrites::RED | w::ColorWrites::GREEN | w::ColorWrites::BLUE,
-                })],
-            }),
-            multiview: None,
-            cache: None,
-        });
-        let group = device.create_bind_group(&w::BindGroupDescriptor {
-            label: None,
-            layout: &pipeline.get_bind_group_layout(0),
-            entries: &[w::BindGroupEntry {
-                binding: 0,
-                resource: camera.as_entire_binding(),
-            }],
+            });
+            (pipeline, group)
         });
         Self {
             view,
@@ -242,8 +246,7 @@ impl Transport {
             lamps,
             lights,
             groups,
-            pipeline,
-            group,
+            pipelines,
             bytes: data.len() + heads.len() * 12,
             area,
         }
@@ -261,9 +264,10 @@ impl Transport {
             })
             .flat_map(|(_, _, r)| &self.lights[r.start as usize..r.end as usize])
     }
-    pub fn draw(&self, pass: &mut w::RenderPass, eye: Vec3, frustum: &Frustum) {
-        pass.set_pipeline(&self.pipeline);
-        pass.set_bind_group(0, &self.group, &[]);
+    pub fn draw(&self, pass: &mut w::RenderPass, eye: Vec3, frustum: &Frustum, hdr: bool) {
+        let (pipeline, group) = &self.pipelines[hdr as usize];
+        pass.set_pipeline(pipeline);
+        pass.set_bind_group(0, group, &[]);
         pass.set_vertex_buffer(0, self.lamps.slice(..));
         for (centre, extent, range) in &self.groups {
             if frustum.visible(*centre - eye, *extent) {

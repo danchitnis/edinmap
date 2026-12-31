@@ -14,6 +14,7 @@ pub(super) struct Transmission {
     elapsed: f32,
     hold: f32,
     reverse: bool,
+    pub shift_rpm: f32,
 }
 
 fn road_rpm(speed: f32, ratio: f32) -> f32 {
@@ -21,6 +22,10 @@ fn road_rpm(speed: f32, ratio: f32) -> f32 {
 }
 
 impl Transmission {
+    pub fn shifting(&self) -> bool {
+        self.previous != self.selected && self.elapsed < SHIFT_TIME
+    }
+
     pub fn gear(&self) -> i8 {
         if self.reverse {
             -1
@@ -29,7 +34,8 @@ impl Transmission {
         }
     }
 
-    fn engage(&mut self, next: usize) {
+    fn engage(&mut self, next: usize, speed: f32) {
+        self.shift_rpm = road_rpm(speed, RATIOS[next] - RATIOS[self.selected]);
         self.previous = self.selected;
         self.selected = next;
         self.elapsed = 0.;
@@ -44,7 +50,7 @@ impl Transmission {
             .saturating_add_signed(direction.signum() as isize);
         if let Some(&ratio) = RATIOS.get(next) {
             if next != self.selected && (1100.0..LIMIT).contains(&road_rpm(speed, ratio)) {
-                self.engage(next);
+                self.engage(next, speed);
                 self.hold = 3.;
             }
         }
@@ -94,9 +100,9 @@ impl Transmission {
             let up = rpm >= LIMIT - 150. || (auto && throttle > 0. && rpm > 2120. + 2180. * demand);
             let down = rpm < 1050. || (auto && rpm < 1180. + 1390. * demand);
             if up && self.selected + 1 < RATIOS.len() {
-                self.engage(self.selected + 1);
+                self.engage(self.selected + 1, speed);
             } else if down && self.selected > 0 {
-                self.engage(self.selected - 1);
+                self.engage(self.selected - 1, speed);
             }
         }
         // Torque in N·m at the crank. Model throttle response and clutch

@@ -86,7 +86,7 @@ fn rotate(v:vec2f, angle:f32) -> vec2f {
     let world=ride.position.xyz+(model*vec4f(p,0.)).xyz;
     return Out(ride.projection*vec4f(world,1.),vec4f(paint.rgb/255.,part),(model*vec4f(n,0.)).xyz);
 }
-@fragment fn fragment(in:Out)->@location(0) vec4f {
+fn vehicleColour(in:Out)->vec4f {
     if in.paint.w<0. {
         let uv=in.paint.xy;
         return vec4f(.025,.03,.045,.48*pow(1.-saturate(dot(uv,uv)),2.));
@@ -97,3 +97,5 @@ fn rotate(v:vec2f, angle:f32) -> vec2f {
     let rim=pow(1.-abs(n.z),4.)*.055;
     return vec4f((in.paint.rgb*diffuse+rim)*(.52+.48*day),1.);
 }
+
+@fragment fn fragment(in:Out)->@location(0) vec4f {return vehicleColour(in);}

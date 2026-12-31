@@ -486,6 +486,22 @@ impl City {
             .as_ref()?
             .height(p)
     }
+    // Prefer the modelled top at the tyre's level, then the existing land raster.
+    pub fn road_cover(&self, loaded: &HashMap<i32, Tile>, p: Vec2, height: f32) -> u8 {
+        let Some(tile) = self.grid.tile(p).and_then(|id| loaded.get(&id)) else {
+            return 3;
+        };
+        if let Some((y, kind)) = tile.collision.street.as_ref().and_then(|s| s.surface(p)) {
+            if (y - height).abs() > 0.5 {
+                return 3;
+            }
+            return if matches!(kind, 1 | 5) { 3 } else { 4 };
+        }
+        let q = (p - tile.origin).floor().as_uvec2();
+        tile.land
+            .get(q.y as usize * self.grid.span + q.x as usize)
+            .map_or(3, |v| v & 7)
+    }
     pub fn floor(&self, loaded: &HashMap<i32, Tile>, p: Vec2, last: Option<f32>) -> Option<f32> {
         let y = self.support(loaded, p, last)?;
         if loaded.values().any(|tile| {

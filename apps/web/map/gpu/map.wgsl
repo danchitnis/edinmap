@@ -8,6 +8,7 @@ struct Opening { centerAxis:vec4f, extentCell:vec4f }
 // distance cutoff. Each lamp uses two vectors (position/weight and mask).
 // layer: slope, satellite, aerial blend, exposure.
 // viewport: drawing-buffer dimensions city cell span and signal clock.
+// outputRange.x: 0 legacy, 1 tone-mapped SDR, above 1 extended sRGB.
 struct Scene {
  projection:mat4x4f, ray:mat4x4f, shadow:mat4x4f,
  eye:vec4f, solar:vec4f, lunar:vec4f, sun:vec4f, map:vec4f,
@@ -15,7 +16,7 @@ struct Scene {
  lamps:array<vec4f,64>,
  bounds:vec4f, land:vec4f, cutout:vec4f, streets:vec4f,
  mosaic:vec4f, satellite:vec4f, transform:array<vec4f,3>,
- layer:vec4f, viewport:vec4f, padding:vec4f, openings:array<Opening,OPENINGS>, vehicle:vec4f, travel:vec4f
+ layer:vec4f, viewport:vec4f, outputRange:vec4f, openings:array<Opening,OPENINGS>, vehicle:vec4f, travel:vec4f
 }
 @group(0) @binding(0) var<uniform> scene:Scene;
 @group(0) @binding(1) var depth:texture_depth_2d;
@@ -262,7 +263,14 @@ fn paving(world:vec3f,base:vec3f,footprint:vec2f)->vec3f {
  if fade<1. || scene.solar.w>0.{c=mix(facade(v,n,view,pixel),c,fade);}
  return lightSurface(v,n,view,c,false);
 }
+fn presentLight(c:vec3f)->vec4f {
+ if scene.outputRange.x>0. {return vec4f(sqrt(toneMap(c,scene.outputRange.x)),1.);}
+ return vec4f(c,1.);
+}
 fn lightSurface(v:Output,normal:vec3f,view:vec3f,base:vec3f,leaf:bool)->vec4f {
+ return presentLight(surfaceColour(v,normal,view,base,leaf));
+}
+fn surfaceColour(v:Output,normal:vec3f,view:vec3f,base:vec3f,leaf:bool)->vec3f {
  var n=normal;
  if finish.y>0. {n=normalize(n+relief);}
  let d=length(v.relative);
@@ -299,12 +307,17 @@ fn lightSurface(v:Output,normal:vec3f,view:vec3f,base:vec3f,leaf:bool)->vec4f {
   }
  }
  let fog=mix(vec3f(.073,.105,.18),vec3f(.75,.81,.84),day());
- if scene.map.w==0. {return vec4f(c*lighting(n),1.);}
+ if scene.map.w==0. {return c*lighting(n);}
  if scene.solar.w>0. && v.kind != -20 {lit+=albedo*wash(v.world,n);}
  lit+=albedo*vehicleLight(v.world,n);
- let color=display((lit+room*vec3f(1.16,.58,.19))*scene.layer.w);
- if scene.map.z==0. {return vec4f(color,1.);}
- return vec4f(mix(color,fog,smoothstep(.15,1.,d/scene.eye.w)),1.);
+ let light=(lit+room*vec3f(1.16,.58,.19))*scene.layer.w;
+ if scene.outputRange.x>0. {
+    let haze=scene.map.z*smoothstep(.15,1.,d/scene.eye.w);
+    return mix(light,authoredLight(fog),haze);
+ }
+ let color=display(light);
+ if scene.map.z==0. {return color;}
+ return mix(color,fog,smoothstep(.15,1.,d/scene.eye.w));
 }
 struct Sky { @builtin(position) pos:vec4f, @location(0) ray:vec3f }
 @vertex fn sky(@builtin(vertex_index) i:u32)->Sky {
@@ -316,7 +329,8 @@ struct Sky { @builtin(position) pos:vec4f, @location(0) ray:vec3f }
  let dir=normalize(v.ray);
  var rgb=skyColor(dir);
  if baked() && scene.quality.y>=2. {rgb=cloudSky(dir,rgb);}
- return vec4f(rgb,1.);}
+ if scene.outputRange.x>0. {rgb=authoredLight(rgb);}
+ return presentLight(rgb);}
 
 struct Installation {lo:vec4f, hi:vec4f, tint:vec4f, special:vec4f}
 struct Projector {aperture:vec4f, aim:vec4f}
@@ -362,5 +376,6 @@ struct Sprite { @builtin(position) pos:vec4f, @location(0) uv:vec2f }
 }
 @fragment fn glow(s:Sprite)->@location(0) vec4f{
  let t=dot(s.uv,s.uv);
- return vec4f(1.,.91,.72,scene.solar.w*(.92*exp(-35.*t)+.18*exp(-4.*t)));
+ let strength=select(1.,sqrt(min(2.5,scene.outputRange.x)),scene.outputRange.x>1.);
+ return vec4f(vec3f(1.,.91,.72)*strength,scene.solar.w*(.92*exp(-35.*t)+.18*exp(-4.*t)));
 }

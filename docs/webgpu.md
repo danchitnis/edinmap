@@ -27,6 +27,14 @@ With the [Blender assets](blender-materials.md) installed, Balanced and Ultra dr
 
 High uses Cinematic material, reflection, sky, foliage, lamp and indirect-light settings. Shadow level 4 packs a 350 m and a 1,400 m light-space view into one 4096 × 2048 texture. Both update in the same cached depth pass. The shader blends between them near the inner edge. The atlas uses 32 MiB, 28 MiB more than Ultra. Reducing Shadows to 3 releases the second cascade. The web version retains the existing geometry budgets, so dense neighbourhoods can reach the memory limit before 750 m. The aerial map selects cells by zoom. The walking camera and idle Ultra views boost reflection and indirect lighting quality.
 
+## HDR lighting
+
+Open **Stats** or press **F3** to see the current output. **HDR ON · Extended** requires both a high dynamic range display reported by the browser and an extended WebGPU canvas. **HDR OFF · Tone-mapped SDR** preserves HDR lighting on standard output. **HDR OFF · SDR** uses standard lighting and output. The browser does not report the panel’s instantaneous brightness.
+
+Ultra, Cinematic and High apply [the shared tone curve](../shared/shaders/output.wgsl) to the 3D scene. Lighting and fog stay in linear colour until the fragment shader writes the final pixel. Standard displays need no extra full-screen colour buffer. The browser uses a floating-point canvas only if it reports a high dynamic range display and accepts extended tone mapping. Thematic maps, reflection probes and photo readback keep 8-bit targets.
+
+On dense displays, a four-sample floating-point colour buffer can outweigh the rest of the frame. Above 128 MiB for that attachment alone, the renderer uses one sample per physical pixel for extended output. Photos retain four samples. Test profile changes and display transitions with [the GPU suite](../tests/gpu.spec.ts).
+
 ## Validation
 
 Run from the repository root with the local Edinburgh release, the offline LiDAR inputs and Chrome installed.

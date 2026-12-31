@@ -194,6 +194,28 @@ main:not([data-drone]) #flight-panel {
 #preferences {
   right: var(--pad);
 }
+#preferences .expand-settings,
+#walk-settings .expand-settings,
+#render-ui .expand-settings {
+  display: block;
+  margin-left: auto;
+  border-radius: 5px;
+  padding: 5px 9px;
+  color: var(--accent);
+  background: #deefff1c;
+  font-size: 12px;
+}
+#walk-settings .expand-settings,
+#render-ui .expand-settings {
+  margin-bottom: 6px;
+}
+#preferences[data-expanded],
+#render-ui #render-settings[data-expanded],
+#walk-settings[data-expanded] {
+  width: min(520px, calc(100% - 2 * var(--pad)));
+  right: var(--pad);
+  max-height: calc(100dvh - 2 * var(--pad) - var(--diameter) - 15px);
+}
 #preferences .heading {
   justify-content: space-between;
 }

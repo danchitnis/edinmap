@@ -26,7 +26,24 @@ pub struct Pose {
     pub pitch: f32,
 }
 #[derive(Clone, Copy, Default)]
+pub struct DriveTelemetry {
+    /// Normalised engine load after the throttle cut.
+    pub load: f32,
+    /// Requested tyre force divided by the available friction limit.
+    pub grip_demand: f32,
+    /// Change in shaft RPM on an accepted shift, consumed once per tick.
+    pub shift_rpm: f32,
+    /// Clutch handover or motorbike ignition cut is still in progress.
+    pub shifting: bool,
+    /// Peak vertical tyre velocity relative to the road tangent, left and right (m/s).
+    pub road_velocity: Vec2,
+    /// Sprung mass vertical acceleration (m/s²) where suspension is modelled.
+    pub heave_accel: f32,
+    pub motorcycle: bool,
+}
+#[derive(Clone, Copy, Default)]
 pub struct Frame {
+    pub drive: DriveTelemetry,
     pub body: Pose,
     pub eye: Pose,
     pub blocked: bool,

@@ -175,6 +175,15 @@ fn building(point:vec3<f32>,packed:u32,uv:vec2<f32>)->Output{
  }
  return v;
 }
+// Reflection probes and SDR profiles keep their original display encoding.
+fn sceneLight(c:vec3f)->vec3f {
+ if scene.screen.z>=2. {return authoredLight(c);}
+ return c;
+}
+fn surfaceLight(c:vec3f)->vec3f {
+ if scene.screen.z>=2. {return max(c,vec3f(0.));}
+ return display(c);
+}
 fn airlight(c:vec3<f32>,dir:vec3<f32>,d:f32,height:f32)->vec3<f32>{
  // Integral of a decaying density along the sightline. Above the lower
  // atmosphere a downward view should not turn into a flat opaque blanket.
@@ -188,7 +197,7 @@ fn airlight(c:vec3<f32>,dir:vec3<f32>,d:f32,height:f32)->vec3<f32>{
  let optical=d*air*(.000044+mist*.00009)*scene.spare.x;
  let veil=(1.-exp(-optical))*(.68+.25*day());
  let fog=mix(horizon(dir),vec3(1.,.78,.58),mist*.21);
- let lit=mix(c,fog,veil);
+ let lit=mix(c,sceneLight(fog),veil);
  // The last strip of surveyed coastline and water must share the same
  // extinction or islands appear to float above the sea. Keep map extents exact.
  if scene.map.x>0. || scene.grid.z==0. || d<=850. {return lit;}
@@ -196,7 +205,7 @@ fn airlight(c:vec3<f32>,dir:vec3<f32>,d:f32,height:f32)->vec3<f32>{
  let edge=min(uv,scene.grid.zw-uv);
  let rim=min(min(edge.x,edge.y),scene.eye.w-length(dir.xz)*d);
  let fringe=(1.-smoothstep(0.,min(1450.,scene.eye.w*.16),rim))*smoothstep(850.,3000.,d);
- return mix(lit,horizon(dir),fringe*min(1.,scene.spare.x));
+ return mix(lit,sceneLight(horizon(dir)),fringe*min(1.,scene.spare.x));
 }
 @vertex fn distant(@location(0) pos:vec3<f32>,@location(1) packed:u32)->Output{
  var v:Output;
@@ -338,7 +347,7 @@ fn seaLight(pos:vec3<f32>,n:vec3<f32>,dir:vec3<f32>,d:f32)->vec3<f32>{
  let sun=pow(max(dot(reflected,scene.sun.xyz),0.),140.)*beam()*.54;
  let ripple=.017*day()*cos(.31*pos.x+.51*pos.z)*sin(.44*pos.z+sin(.33*pos.x))*(1.-smoothstep(170.,510.,d));
  let c=mix(base,sky,.21+.57*grazing)+sun+ripple+wave+bridgeReflection(pos,reflected,grazing);
- return airlight(c,dir,d,pos.y);
+ return airlight(sceneLight(c),dir,d,pos.y);
 }
 // Keep large-scale weathering continuous across tile and horizon transitions.
 // Use explicit mip levels here, since not all cells contain painted roads.
@@ -370,7 +379,7 @@ fn landVariation(p:vec2<f32>,d:f32)->f32{
     let accent=architecture(v.world,n,-dir,base*base,.87,false,true);
     c+=accent.rgb+accent.w*distantRooms(v,n,d);
  }
- return vec4(airlight(display(c*scene.screen.w),dir,d,v.world.y),1.);
+ return vec4(airlight(surfaceLight(c*scene.screen.w),dir,d,v.world.y),1.);
 }
 // Metal traces the first intersection of each projector ray at packaging.
 // Filter depth comparisons, never average depths across a silhouette.
@@ -512,7 +521,7 @@ fn illuminate(v:Output,n:vec3<f32>,view:vec3<f32>,base:vec3<f32>,leaf:f32,d:f32)
     c+=rooms*fade*distantRooms(v,n,d);
  }
  let alpha=select(1.,1.-reflectivity,scene.screen.z>.5);
- return vec4(airlight(display(c*scene.screen.w),-view,d,v.world.y),alpha);
+ return vec4(airlight(surfaceLight(c*scene.screen.w),-view,d,v.world.y),alpha);
 }
 // Negative alpha requests a cutout. Keep derivatives before that decision.
 // The solid entry point never discards, so hidden fragments can be rejected
@@ -536,7 +545,14 @@ fn shadeSurface(v:Output,solid:bool)->vec4<f32>{
  // so that edge-on walls and subpixel windows fade out without shimmer.
  let wallPixel=length(vec2(dpdx(v.uv.x),dpdy(v.uv.x)));
  let floorPixel=length(vec2(dpdx(v.uv.y),dpdy(v.uv.y)));
- if v.kind<= -21 && v.kind>= -24 {return vec4f(fixtureColour(v,scene.signals.x),1.);}
+ if v.kind<= -21 && v.kind>= -24 {
+   var light=sceneLight(fixtureColour(v,scene.signals.x));
+   // A lit diffuser emits above paper white. Its support stays reflective.
+   if v.kind == -21 && scene.screen.z>=2. {
+     light*=1.+1.5*scene.solar.w*min(1.,scene.quality.z);
+   }
+   return vec4f(light,1.);
+ }
  let buildingMap=scene.map.x==1.;
  let limit=mix(72.,120.,clamp(scene.quality.w-2.,0.,1.));
  let detailed=hasCity && scene.quality.w>1. && d<limit && scene.map.x<2.;
@@ -896,7 +912,7 @@ fn lampCore(uv:vec2<f32>)->f32{
    let dir=normalize((scene.inverse_view*vec4(v.world.xy,1.,1.)).xyz);
    let sky=skyColor(dir);
    if scene.quality.w>1. && hasCity && scene.map.x<2. {
-     return vec4(cloudSky(dir,sky),1.);
+     return vec4(sceneLight(cloudSky(dir,sky)),1.);
    }
-   return vec4(sky,1.);
+   return vec4(sceneLight(sky),1.);
  }

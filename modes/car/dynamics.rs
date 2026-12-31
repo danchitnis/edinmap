@@ -17,6 +17,7 @@ pub(super) struct Dynamics {
     pub yaw_rate: f32,
     pub acceleration: Vec2,
     pub downforce: f32,
+    pub grip_demand: f32,
 }
 
 // Project each wheel's requested force onto its friction circle. Apply
@@ -93,6 +94,11 @@ impl Dynamics {
             92000. * slip_r,
         );
         let blend = ((u.abs() - 2.) / 4.).clamp(0., 1.);
+        // Use the same axle requests and normal loads as the tyre model.
+        let front_demand = (82000. * slip_f * blend).abs() / (1.06 * front_load).max(1.);
+        let rear_demand =
+            input.drive.hypot(92000. * slip_r * blend) / (1.06 * (normal - front_load)).max(1.);
+        self.grip_demand = front_demand.max(rear_demand);
         let rolling_yaw = u * input.steer.tan() / FOOTPRINT.wheelbase;
         let ax = (rear.x + f.x + blend * (front.x - f.x) + aero.x) / MASS;
         let ay = (front.y + rear.y + aero.y) / MASS;

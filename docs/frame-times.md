@@ -27,7 +27,7 @@ The isolated Safari automation window measured 800 × 600 CSS pixels at 2×. The
 | Drone |               33 / 43 |              17 / 18 |               639 / 648 |                  7 / 9 |               6 / 8 |
 | Car   |               43 / 50 |              17 / 18 |               806 / 812 |                 8 / 19 |              7 / 12 |
 
-The two-frame queue experiment reduced the Castle completion median to 100 ms but left submissions 50 ms apart. Rendering directly to a high-density canvas made the larger difference. Three frames can now be outstanding. Performance and Balanced draw directly. Full-scale Ultra keeps 4× multisampling on low-density screens. Photos, Cinematic and High keep it on dense displays as well. The mirror cameras retain their own multisampled targets. The direct path can show more aliasing on fine edges.
+The two-frame queue experiment reduced the Castle completion median to 100 ms but left submissions 50 ms apart. Rendering directly to a high-density canvas made the larger difference. Three frames can now be outstanding. Performance and Balanced draw directly. Full-scale Ultra keeps 4× multisampling on low-density screens. Photos keep it on dense displays as well. Cinematic and High do the same unless the extended colour attachment would exceed [128 MiB](webgpu.md#hdr-lighting). The mirror cameras retain their own multisampled targets. The direct path can show more aliasing on fine edges.
 
 ## Native Mac viewer
 

@@ -4,6 +4,8 @@ import { defineConfig } from '@playwright/test';
 if (process.argv.some((arg) => arg.endsWith('frame-time.spec.ts')))
   process.env.EDINMAP_FRAME_TEST = '1';
 
+const offline = process.env.EDINMAP_OFFLINE === '1';
+
 export default defineConfig({
   testDir: './tests',
   testMatch: '*.spec.ts',
@@ -15,17 +17,21 @@ export default defineConfig({
   use: {
     baseURL: 'http://127.0.0.1:4387',
     channel: 'chrome',
-    ...(process.env.EDINMAP_OFFLINE === '1'
-      ? {
-          serviceWorkers: 'block' as const,
-          launchOptions: {
+    ...(offline ? { serviceWorkers: 'block' as const } : {}),
+    launchOptions: {
+      // Playwright's default sRGB override hides physical HDR displays.
+      ...(process.env.EDINMAP_HDR_DISPLAY === '1'
+        ? { ignoreDefaultArgs: ['--force-color-profile=srgb'] }
+        : {}),
+      ...(offline
+        ? {
             args: [
               '--disable-background-networking',
               '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1',
             ],
-          },
-        }
-      : {}),
+          }
+        : {}),
+    },
     viewport: { width: 1440, height: 900 },
     screenshot: 'only-on-failure',
   },

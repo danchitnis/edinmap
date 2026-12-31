@@ -124,7 +124,7 @@ fn screen(p:vec2f)->vec3f {
     if abs(p.y-.807)<.001 {return vec3f(.32,.38,.43);}
     return vec3f(.025,.049,.081)+.08*smoothstep(.738,.85,p.y);
 }
-@fragment fn fragment(in:Output)->@location(0) vec4f {
+fn vehicleColour(in:Output)->vec4f {
     let part=round(in.paint.w);
     let p=in.local;
     if part<0. {
@@ -248,3 +248,5 @@ fn screen(p:vec2f)->vec3f {
     }
     return vec4f(colour,1.);
 }
+
+@fragment fn fragment(in:Output)->@location(0) vec4f {return vehicleColour(in);}

@@ -69,7 +69,12 @@ pub fn run(city: &City, mode: &str, mut args: impl Iterator<Item = String>) -> R
     if low {
         renderer.effects = [0.; 4];
     }
-    let frame = Frame::new(&renderer.device, size);
+    let frame = Frame::with_output(
+        &renderer.device,
+        size,
+        settings.profile.hdr() && !low,
+        false,
+    );
     println!("Rendering on {} · {}×{}", renderer.gpu, size[0], size[1]);
     if batch {
         std::fs::create_dir(file.as_ref().unwrap())?;

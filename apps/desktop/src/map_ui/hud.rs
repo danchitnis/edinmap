@@ -95,6 +95,15 @@ impl Game {
                 if self.collapsed {
                     return;
                 }
+                let hdr = crate::display::status(
+                    self.frame.hdr,
+                    self.frame.extended,
+                    self.renderer.headroom,
+                );
+                ui.label(egui::RichText::new(hdr).size(11.).color(Color32::WHITE))
+                    .on_hover_text(
+                        "Display output · EDR shows available brightness relative to SDR white",
+                    );
                 if gpu.is_none() {
                     ui.small("GPU timing unavailable");
                 }
@@ -147,7 +156,7 @@ impl Game {
                         };
                     }
                     if index == 8 {
-                        response.on_hover_text("Reflections and indirect light");
+                        response.on_hover_text("Reflections, indirect light and bloom");
                     } else if index == 4 {
                         response.on_hover_text(format!(
                             "Last update {:.2} ms",
@@ -233,7 +242,11 @@ pub(super) fn travel(g: &Game, ctx: &Context) {
                 Stroke::NONE,
             ));
         }
-        UI.flight_hint.as_str()
+        if g.gamepad.connected {
+            "Sticks fly / look · RT/LT altitude · LB boost · Y forward · B map"
+        } else {
+            UI.flight_hint.as_str()
+        }
     } else {
         let profile = crate::walking::profile(c.pos, c.forward(), |q, y| {
             g.city.floor(&g.tiles, q, Some(y))
@@ -253,7 +266,11 @@ pub(super) fn travel(g: &Game, ctx: &Context) {
             origin + vec2(110., 69.),
             &profile.heights.map(|y| y.map(|v| v as f32 - c.pos.y)),
         );
-        UI.walk_hint.as_str()
+        if g.gamepad.connected {
+            "Sticks move / look · LB run · B map"
+        } else {
+            UI.walk_hint.as_str()
+        }
     };
     if ctx.screen_rect().width() > 850. {
         area("movement-hint", Align2::LEFT_BOTTOM, 24., -52.)

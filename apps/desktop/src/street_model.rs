@@ -68,6 +68,9 @@ impl StreetModel {
         Ok(())
     }
     pub fn height(&self, p: Vec2) -> Option<f32> {
+        self.surface(p).map(|(h, _)| h)
+    }
+    pub fn surface(&self, p: Vec2) -> Option<(f32, usize)> {
         let mut seam = None;
         let mut nearest = 1e-6;
         for &n in self.cells.get(&(key(p.x), key(p.y)))? {
@@ -81,7 +84,7 @@ impl StreetModel {
             }
             let (m, t) = (q.perp_dot(v) / d, u.perp_dot(q) / d);
             if m >= -1e-5 && t >= -1e-5 && m + t <= 1.00001 {
-                return Some(a[1] + m * (b[1] - a[1]) + t * (c[1] - a[1]));
+                return Some((a[1] + m * (b[1] - a[1]) + t * (c[1] - a[1]), kind));
             }
             // Match surfaceAt for rounded joins between ramp and road triangles.
             if kind != 1 || m < -0.01 || t < -0.01 || m + t > 1.01 {
@@ -92,7 +95,7 @@ impl StreetModel {
             let d2 = (u * (mb - m) + v * (tc - t)).length_squared();
             if d2 < nearest {
                 nearest = d2;
-                seam = Some(a[1] + mb * (b[1] - a[1]) + tc * (c[1] - a[1]));
+                seam = Some((a[1] + mb * (b[1] - a[1]) + tc * (c[1] - a[1]), kind));
             }
         }
         seam

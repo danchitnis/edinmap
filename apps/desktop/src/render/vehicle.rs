@@ -10,6 +10,7 @@ struct Mesh {
 }
 pub(super) struct Vehicle {
     pub(super) model: Model,
+    pub(super) extended: bool,
     pipeline: w::RenderPipeline,
     group: w::BindGroup,
     params: w::Buffer,
@@ -20,17 +21,31 @@ pub(super) struct Vehicle {
     probe: Option<Probe>,
 }
 impl Vehicle {
-    pub(super) fn new(device: &w::Device, model: Model) -> Self {
+    pub(super) fn new(device: &w::Device, model: Model, extended: bool) -> Self {
+        let (source, input) = match model {
+            Model::Cycling => (
+                include_str!("../../../../shared/shaders/cycling.wgsl"),
+                "Out",
+            ),
+            Model::Motorbike => (
+                include_str!("../../../../shared/shaders/motorbike.wgsl"),
+                "Out",
+            ),
+            Model::Car => (edinmap_travel::car::SHADER, "Output"),
+        };
+        // The body is drawn over the resolved street, after tone mapping.
+        let code = if extended {
+            let transfer = include_str!("../../../../shared/shaders/output.wgsl");
+            format!("{source}\n{transfer}\n@fragment fn linear_vehicle(in:{input})->@location(0) vec4f {{
+                let c=vehicleColour(in);
+                return vec4f(srgbLinear(max(c.rgb,vec3f(0.))),c.a);
+            }}").into()
+        } else {
+            source.into()
+        };
         let module = device.create_shader_module(w::ShaderModuleDescriptor {
             label: Some("Travel model"),
-            source: w::ShaderSource::Wgsl(
-                match model {
-                    Model::Cycling => include_str!("../../../../shared/shaders/cycling.wgsl"),
-                    Model::Motorbike => include_str!("../../../../shared/shaders/motorbike.wgsl"),
-                    Model::Car => edinmap_travel::car::SHADER,
-                }
-                .into(),
-            ),
+            source: w::ShaderSource::Wgsl(code),
         });
         let pipeline = device.create_render_pipeline(&w::RenderPipelineDescriptor {
             label: Some("Travel model"),
@@ -47,10 +62,14 @@ impl Vehicle {
             },
             fragment: Some(w::FragmentState {
                 module: &module,
-                entry_point: Some("fragment"),
+                entry_point: Some(if extended {
+                    "linear_vehicle"
+                } else {
+                    "fragment"
+                }),
                 compilation_options: Default::default(),
                 targets: &[Some(w::ColorTargetState {
-                    format: COLOR,
+                    format: if extended { super::HDR } else { COLOR },
                     blend: Some(w::BlendState::ALPHA_BLENDING),
                     write_mask: w::ColorWrites::ALL,
                 })],
@@ -124,6 +143,7 @@ impl Vehicle {
         };
         Self {
             model,
+            extended,
             pipeline,
             probe,
             params,

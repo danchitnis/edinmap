@@ -34,8 +34,8 @@ impl Scene<'_> {
     }
     fn render(&mut self, s: &Settings) -> Result<Vec<u8>> {
         let size = [1280., 800.].map(|n| (n * s.scale) as u32);
-        if size != self.frame.size {
-            self.frame = Frame::new(&self.gpu.device, size);
+        if size != self.frame.size || self.frame.hdr != s.profile.hdr() {
+            self.frame = Frame::with_output(&self.gpu.device, size, s.profile.hdr(), false);
         }
         self.gpu.atmosphere = s.atmosphere;
         let mut encoder = self.gpu.device.create_command_encoder(&Default::default());
@@ -69,7 +69,9 @@ fn check_same(label: &str, a: &[u8], b: &[u8]) -> Result<()> {
 }
 pub fn run(city: &City) -> Result<()> {
     let adapter = adapter(&wgpu::Instance::default(), None)?;
-    let gpu = pollster::block_on(Renderer::new(&adapter, city))?;
+    let mut gpu = pollster::block_on(Renderer::new(&adapter, city))?;
+    gpu.check_output()?;
+    gpu.check_bloom()?;
     ensure!(
         gpu.has_city_lighting(),
         "Use the Edinburgh light field for this check"

@@ -11,6 +11,10 @@ type Exports = {
   start: (id: number) => void;
   view: () => void;
   shift: (direction: number) => void;
+  reset_feedback: () => void;
+  drive_feedback: (dt: number, controlling: number) => number;
+  walk_feedback: (dt: number, distance: number, blocked: number, running: number) => number;
+  fly_feedback: (dt: number, speed: number) => number;
   motorbike_tone: (p: number) => number;
   tone: (p: number) => number;
   pace: (g: number) => number;
@@ -18,11 +22,13 @@ type Exports = {
 const module = new WebAssembly.Module(Uint8Array.from(atob(encoded), (c) => c.charCodeAt(0)));
 export function travelRuntime(
   surface: (x: number, z: number, previous?: number) => number | undefined,
+  roadCover: (x: number, z: number, height: number) => number = () => 3,
 ) {
   let sample: Surface = surface;
   let driving = false;
   const wasm = new WebAssembly.Instance(module, {
     map: {
+      road_cover: roadCover,
       surface: (x: number, z: number, y: number) =>
         (Number.isNaN(y) ? surface(x, z) : sample(x, z, y)) ?? NaN,
     },
@@ -48,6 +54,10 @@ export function travelRuntime(
     },
     view: wasm.view,
     shift: wasm.shift,
+    resetFeedback: wasm.reset_feedback,
+    driveFeedback: wasm.drive_feedback,
+    walkFeedback: wasm.walk_feedback,
+    flyFeedback: wasm.fly_feedback,
     tone: wasm.tone,
     motorbikeTone: wasm.motorbike_tone,
     pace: wasm.pace,

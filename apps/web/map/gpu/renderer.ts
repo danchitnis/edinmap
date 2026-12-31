@@ -13,6 +13,7 @@ import {
   type InterleavedBufferAttribute,
 } from 'three';
 import { skyAt } from '../../../../shared/daylight.ts';
+import outputShader from '../../../../shared/shaders/output.wgsl?raw';
 import shared from '../../../../shared/shaders/city.wgsl?raw';
 import web from './map.wgsl?raw';
 import terrain from './ground.wgsl?raw';
@@ -25,17 +26,18 @@ import { markLight, lampSide } from './lightGrid.ts';
 import { installations, cones, siteGrid } from '../floodlights.ts';
 import { maps, resources, uploadBuffer } from './resources.ts';
 import { sceneBuffer, mapState, openings } from './scene.ts';
-import { requestedMaterials, type Timing } from '../graphics.ts';
+import { requestedMaterials, type DisplayMode, type Timing } from '../graphics.ts';
 import { blender } from './blender.ts';
 import { readFrame } from './capture.ts';
 import { timestamps } from './timing.ts';
 
+type Sampling = 'single' | 'multi' | 'extended' | 'extendedMulti';
 type Draw = {
   buffers: GPUBuffer[];
   index?: GPUBuffer;
   format: GPUIndexFormat;
   count: number;
-  pipeline: { single: GPURenderPipeline; multi: GPURenderPipeline };
+  pipeline: Record<Sampling, GPURenderPipeline>;
   cell: number;
   dispose: () => void;
 };
@@ -95,13 +97,43 @@ async function setup(
   refresh: () => void,
 ) {
   const format = navigator.gpu.getPreferredCanvasFormat();
-  ctx.configure({
+  const standard: GPUCanvasConfiguration = {
     device,
     format,
     alphaMode: 'premultiplied',
     usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC,
-  });
-  const code = ['const OPENINGS = ' + openings.length + 'u;', web, terrain, shared].join('\n');
+  };
+  ctx.configure(standard);
+  const screenRange = matchMedia('(dynamic-range: high)');
+  let extended = false;
+  let supported = typeof ctx.getConfiguration === 'function';
+  function configureDisplay(request: boolean) {
+    if (extended === (request && supported)) return;
+    releaseFrame();
+    if (request && supported) {
+      // A browser can silently ignore unknown dictionary members. Check the
+      // negotiated mode before drawing extended values into its canvas.
+      try {
+        ctx.configure({ ...standard, format: 'rgba16float', toneMapping: { mode: 'extended' } });
+        if (ctx.getConfiguration()?.toneMapping?.mode === 'extended') {
+          extended = true;
+          return;
+        }
+      } catch {
+        /* Fall back to the same HDR lighting mapped to SDR. */
+      }
+      supported = false;
+    }
+    ctx.configure(standard);
+    extended = false;
+  }
+  const code = [
+    'const OPENINGS = ' + openings.length + 'u;',
+    web,
+    terrain,
+    shared,
+    outputShader,
+  ].join('\n');
   const module = device.createShaderModule({ code });
   const errors = (await module.getCompilationInfo()).messages.filter((x) => x.type === 'error');
   if (errors.length) throw Error(errors.map((x) => x.lineNum + ' ' + x.message).join('\n'));
@@ -172,31 +204,40 @@ async function setup(
           alpha: { srcFactor: 'one', dstFactor: 'one-minus-src-alpha' },
         }
       : undefined;
-    const create = (count: number) =>
-      device.createRenderPipelineAsync({
-        label: entryPoint,
-        layout: shadow ? 'auto' : entryPoint === 'survey' ? ground : main,
-        // Only the survey and water grids have consistent outward winding.
-        primitive: {
-          cullMode: entryPoint === 'survey' || entryPoint === 'coast' ? 'back' : 'none',
-        },
-        vertex: { module, entryPoint, buffers },
-        fragment: {
-          module,
-          entryPoint: fragment,
-          targets: shadow ? [] : [blend ? { format, blend } : { format }],
-        },
-        depthStencil: {
-          format: 'depth32float',
-          depthCompare: shadow ? 'less-equal' : 'greater-equal',
-          depthWriteEnabled: entryPoint !== 'sky' && !sprite,
-        },
-        multisample: { count },
-      });
-    const single = create(1);
-    const multi = shadow ? single : create(4);
+    const descriptor = (count: number, format: GPUTextureFormat): GPURenderPipelineDescriptor => ({
+      label: entryPoint,
+      layout: shadow ? 'auto' : entryPoint === 'survey' ? ground : main,
+      // Only the survey and water grids have consistent outward winding.
+      primitive: {
+        cullMode: entryPoint === 'survey' || entryPoint === 'coast' ? 'back' : 'none',
+      },
+      vertex: { module, entryPoint, buffers },
+      fragment: {
+        module,
+        entryPoint: fragment,
+        targets: shadow ? [] : [blend ? { format, blend } : { format }],
+      },
+      depthStencil: {
+        format: 'depth32float',
+        depthCompare: shadow ? 'less-equal' : 'greater-equal',
+        depthWriteEnabled: entryPoint !== 'sky' && !sprite,
+      },
+      multisample: { count },
+    });
+    const single = device.createRenderPipelineAsync(descriptor(1, format));
+    const multi = shadow ? single : device.createRenderPipelineAsync(descriptor(4, format));
     const [direct, antialiased] = await Promise.all([single, multi]);
-    return { single: direct, multi: antialiased };
+    let hdr: GPURenderPipeline | undefined, hdrMulti: GPURenderPipeline | undefined;
+    return {
+      single: direct,
+      multi: antialiased,
+      get extended() {
+        return (hdr ??= device.createRenderPipeline(descriptor(1, 'rgba16float')));
+      },
+      get extendedMulti() {
+        return (hdrMulti ??= device.createRenderPipeline(descriptor(4, 'rgba16float')));
+      },
+    };
   }
   const packedModel: GPUVertexAttribute[] = [
     { shaderLocation: 0, offset: 0, format: 'float32x3' },
@@ -270,7 +311,7 @@ async function setup(
           sampleCount: samples,
           usage: GPUTextureUsage.RENDER_ATTACHMENT,
         });
-      if (samples > 1) color = target(format);
+      if (samples > 1) color = target(extended ? 'rgba16float' : format);
       depth = target('depth32float');
     }
     if (!shadow || shadow.width !== shadowSize * cascades || shadow.height !== shadowSize) {
@@ -359,7 +400,7 @@ async function setup(
     pass: GPURenderPassEncoder,
     m: Mesh,
     bounds: Frustum,
-    sampling: 'single' | 'multi',
+    sampling: Sampling,
     cascade?: number,
   ) {
     const draw = upload(m);
@@ -403,6 +444,7 @@ async function setup(
       refresh();
     })
     .catch(() => console.warn('Lamp export unavailable'));
+  screenRange.addEventListener('change', refresh);
   let inFlight = 0;
   let exposure = 1,
     previousTime = performance.now();
@@ -418,6 +460,9 @@ async function setup(
       await Promise.all(pending);
     },
     dispose() {
+      screenRange.removeEventListener('change', refresh);
+      releaseFrame();
+      shadow?.destroy();
       for (const draw of cache.values()) draw.dispose();
       model?.dispose();
       detail.dispose();
@@ -433,7 +478,7 @@ async function setup(
       images.bytes() +
       detail.textures() +
       (shadow ? 4 * shadow.width * shadow.height : 0) +
-      (color ? 32 : 4) * canvas.width * canvas.height,
+      (color ? (extended ? 48 : 32) : depth ? 4 : 0) * canvas.width * canvas.height,
     draw(
       scene: Scene,
       camera: PerspectiveCamera,
@@ -442,8 +487,9 @@ async function setup(
       levels: number[],
       active: boolean,
       freeze: boolean,
+      hdr: boolean,
       measure?: Timing,
-    ) {
+    ): DisplayMode {
       const { sun, moon, phase, lamps, homes, theta, eventDate } = skyAt(utc);
       // Level 4 packs both cascades into one atlas and one timed render pass.
       const shadowSize = [1, 512, 1024, 2048, 2048][levels[4]!]!;
@@ -454,13 +500,27 @@ async function setup(
       // multiple physical pixels per CSS pixel. Reserve the extra 4x
       // multisampled attachments for photos, premium quality and 1x screens.
       const dense = canvas.clientWidth > 0 && canvas.width >= canvas.clientWidth * 1.5;
-      const sampling =
-        freeze || (levels[0]! > 85 && (!dense || levels[2]! >= 3)) ? 'multi' : 'single';
+      // Photo readback always requests 8-bit SDR. Tone map in the fragment
+      // shader so even a 4x SDR frame needs no extra HDR colour attachment.
+      const lighting = active && hdr;
+      configureDisplay(lighting && !freeze && screenRange.matches);
+      // A 4x FP16 colour attachment alone would cost 281 MiB at 3840x2400.
+      // At high pixel density let the display samples smooth fine edges once
+      // that attachment would exceed 128 MiB. Keep full photo and 1x quality.
+      const largeHDR = extended && canvas.width * canvas.height > 4 * 1024 * 1024;
+      const multi = freeze || (levels[0]! > 85 && (!dense || (levels[2]! >= 3 && !largeHDR)));
+      const sampling: Sampling = extended
+        ? multi
+          ? 'extendedMulti'
+          : 'extended'
+        : multi
+          ? 'multi'
+          : 'single';
       const { color, depth, shadow, group } = targets(
         shadowSize,
         cascades,
         materials,
-        sampling === 'multi' ? 4 : 1,
+        multi ? 4 : 1,
       );
       const dir = sun.y > 0 ? sun : moon;
       const shadowOn = active && shadowSize > 1 && dir.y > 0 && (sun.y > 0 || phase > 0.08);
@@ -563,6 +623,7 @@ async function setup(
       if (nearby.count) device.queue.writeBuffer(lampBins, 0, lampGrid);
       mapState(data, canvas, exposure, active);
       data[387] = (now / 1000) % 40;
+      data[388] = extended ? 4 : lighting ? 1 : 0;
       const frame = vehicle.frame;
       data.fill(0, -8);
       if (frame && !vehicle.visual?.cycling) {
@@ -670,6 +731,7 @@ async function setup(
         pending.add(task);
         void task.finally(() => pending.delete(task));
       }
+      return extended ? 'extended' : lighting ? 'tone-mapped' : 'standard';
     },
   };
 }

@@ -11,6 +11,7 @@ pub struct Car {
     transmission: Transmission,
     dynamics: Dynamics,
     suspension: Suspension,
+    road: crate::haptics::WheelTravel,
     steering: f32,
     spin: f32,
     cabin: bool,
@@ -23,7 +24,7 @@ pub fn wind(speed: f32, from_degrees: f32) -> Vec2 {
     -direction(from_degrees.to_radians()) * speed.clamp(0., 30.)
 }
 
-const FOOTPRINT: Footprint = Footprint {
+pub(crate) const FOOTPRINT: Footprint = Footprint {
     half_width: 0.80,
     wheelbase: 2.348,
     step: 0.38,
@@ -63,6 +64,7 @@ impl TravelMode for Car {
     }
     fn tick(&mut self, mut pose: Pose, i: Input, floor: &Floor) -> Frame {
         let mut blocked = false;
+        let mut road_velocity = Vec2::ZERO;
         let mut grade = pose.pitch.tan();
         let elapsed = i.dt.clamp(0., 0.1);
         let steps = (elapsed * 120.).ceil() as u32;
@@ -109,6 +111,8 @@ impl TravelMode for Car {
                 blocked = true;
                 break;
             };
+            road_velocity =
+                road_velocity.max(self.road.sample(&FOOTPRINT, &contact, pose, distance, dt));
             p.y = contact.height;
             grade = contact.grade;
             let pitch = grade.atan();
@@ -170,6 +174,15 @@ impl TravelMode for Car {
         let load = (demand * (0.78 + grade * 2.2 * drive.signum())).clamp(0., 1.);
         Frame {
             body: pose,
+            drive: DriveTelemetry {
+                load,
+                grip_demand: self.dynamics.grip_demand,
+                shift_rpm: std::mem::take(&mut self.transmission.shift_rpm),
+                shifting: self.transmission.shifting(),
+                road_velocity,
+                heave_accel: self.suspension.vertical_accel,
+                motorcycle: false,
+            },
             suspension,
             wheels: self.suspension.wheels,
             settling: receding || self.suspension.settling(),
