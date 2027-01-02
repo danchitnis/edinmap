@@ -18,7 +18,7 @@ The [web release restore](city.md#restore-a-published-release) reads the three r
 
 A live website serves compressed WebGPU assets. Use an extracted release for the original files. Older archives and source checkouts without the bakes use procedural graphics. Keep the original files outside the public directory and Git. The release script checks the runtime files against [blender.json](../cities/edinburgh/pipeline/blender.json).
 
-The separate `blender-sources.zip` holds the six city projects, `Forth.blend`, `Cyclist.blend`, `Motorbike.blend` and credits. Extract all nine files into `data/edinburgh/blender/`. The web and Mac viewers use the exported models. Git tracks their generators, text meshes and reviewed scene hashes. The editable files stay in the artist archive.
+The separate `blender-sources.zip` holds the six original city projects, [`cityLandmarks.blend`](landmark-audit.md), [`Nucleus.blend`](landmark-audit.md#kings-buildings), `Forth.blend`, `Cyclist.blend`, `Motorbike.blend` and credits. Extract all eleven .blend files into `data/edinburgh/blender/`. The web and Mac viewers use the exported models. Git tracks their generators, text meshes and reviewed scene hashes. The editable files stay in the artist archive.
 
 ### Regenerate
 

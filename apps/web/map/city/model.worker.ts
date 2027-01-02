@@ -93,7 +93,7 @@ async function decks(data: Tile, missing: string[]) {
   if (!data.d.length) return;
   const pending = (spans ??= compressed<Span[]>('spans.dat').then(spanIndex));
   try {
-    fitSpans(data.d, await pending);
+    fitSpans(data.d, await pending, data.w, data.grade?.street);
   } catch {
     if (pending === spans) spans = undefined;
     missing.push('spans.dat');
@@ -198,7 +198,7 @@ async function load(
   if (signal.aborted) return;
   if (missing.length) console.warn('City detail unavailable', id, missing.join(', '));
   if (detail === 'skyline') {
-    const packed = skyline(id, data, extras, webBuilding(id), plans);
+    const packed = skyline(id, data, extras, webBuilding(id, false), plans);
     self.postMessage({ id, serial, detail, source, skyline: packed, missing } satisfies Result, {
       transfer: [packed.plain.buffer, packed.facades.buffer],
     });

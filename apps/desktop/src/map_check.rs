@@ -189,6 +189,8 @@ impl Check {
     pub fn capture(&self) -> Option<PathBuf> {
         let label = if self.site.as_deref() == Some("howden") {
             ["opening", "approach", "past-trees"][self.step]
+        } else if self.site.as_deref() == Some("gamepad") {
+            ["opening", "overhead", "selected", "car"][self.step]
         } else if self.site.as_deref() == Some("motorbike") {
             [
                 "opening", "chase", "cockpit", "moving", "turn", "car", "braking", "map",
@@ -221,8 +223,10 @@ impl Check {
             VIEWS[self.step],
             g.notice
         );
-        if !matches!(self.site.as_deref(), Some("motorbike" | "cycling"))
-            && VIEWS[self.step] == "pan"
+        if !matches!(
+            self.site.as_deref(),
+            Some("motorbike" | "cycling" | "gamepad")
+        ) && VIEWS[self.step] == "pan"
             && !self.pan.tick(g)?
         {
             return Ok(false);
@@ -234,6 +238,53 @@ impl Check {
             if g.pending.is_none() && g.nav.landing.is_none() && !g.street_worker.pending() {
                 self.settled += 1;
             }
+            return Ok(false);
+        }
+        if self.site.as_deref() == Some("gamepad") {
+            // Feed the Mac controller channels through the real map and landing code.
+            let goal = Vec2::new(3280.596, -2125.237);
+            let yaw = -0.575;
+            let mut pad = gamepad::Adapter::default();
+            pad.read([0.; 8], 0);
+            let mut input =
+                |g: &mut Game, axes, buttons| g.update_map(0.02, pad.read(axes, buttons));
+            match self.step {
+                0 => {
+                    g.nav.orbit.distance = 100.;
+                    g.nav.orbit.yaw = yaw;
+                    g.nav.orbit.flat = true;
+                    g.select(goal + g.nav.orbit.right().xz().perp() * 11.);
+                }
+                1 => {
+                    for _ in 0..10 {
+                        input(g, [0., 1., 0., 0., 0., 0., 0., 0.], 0);
+                    }
+                    ensure!(g.target().distance(goal) < 0.01, "Pan missed the road");
+                    for _ in 0..10 {
+                        input(g, [0., 0., 1., 1., 0., 0., 0., 1.], 0);
+                    }
+                    let orbit = g.nav.orbit;
+                    ensure!(!orbit.flat && (orbit.tilt - 0.2).abs() < 0.001);
+                    ensure!((orbit.yaw - yaw - 0.34).abs() < 0.001 && orbit.distance < 70.);
+                    for _ in 0..10 {
+                        input(g, [0., 0., -1., 0., 1., 0., 0., 0.], 0);
+                    }
+                    ensure!((g.nav.orbit.distance - 100.).abs() < 0.01);
+                }
+                2 => input(g, [1., 0., 1., 1., 0., 0., 0., 0.], 32),
+                _ => {
+                    let car = g
+                        .renderer
+                        .vehicle_frame
+                        .context("X did not start the car")?;
+                    ensure!(g.driving.is_some() && g.renderer.model == Model::Car);
+                    ensure!(car.body.position.xz().distance(goal) < 0.5);
+                    ensure!((car.body.yaw - yaw).abs() < 0.001 && car.speed == 0.);
+                    return Ok(true);
+                }
+            }
+            self.step += 1;
+            self.settled = 0;
             return Ok(false);
         }
         if self.site.as_deref() == Some("howden") {

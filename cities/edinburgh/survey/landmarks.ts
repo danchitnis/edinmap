@@ -1,3 +1,4 @@
+import { architecture } from './architecture.ts';
 // Local additions to the mapped shells. Dimensions in metres are
 // approximations from the footprint, surface survey and credited views.
 // Keep these out of the housing classifier.
@@ -269,7 +270,8 @@ function vessel(m: Batch, b: Building) {
   box(0, 6.75, -15, 3.6, 0.095, 0.095, wood);
 }
 
-export function landmark(m: Batch, b: Building, info?: Detail) {
+export function landmark(m: Batch, b: Building, info?: Detail, detail = true) {
+  if (architecture(m, b, detail)) return true;
   const [id, base] = b;
   if (id === 197929214 || id === 199944828 || id === 210524754) {
     vessel(m, b);

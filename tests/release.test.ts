@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { spawnSync } from 'node:child_process';
+import { checksumList } from '../tools/release-pack.ts';
 import { writeTar } from '../tools/release-archives.ts';
 import { ReleaseUI, bar, size } from '../tools/release-ui.ts';
 import { createHash } from 'node:crypto';
@@ -35,6 +36,8 @@ await test('the separate Blender archive includes all reviewed city and travel s
     'Cyclist.blend',
     'Forth.blend',
     'Motorbike.blend',
+    'Nucleus.blend',
+    'cityLandmarks.blend',
     'facades.blend',
     'foliage.blend',
     'joinery.blend',
@@ -139,6 +142,17 @@ function packageFixture(dir: string, commit: string, tag: string) {
   });
   writeFileSync(join(dir, 'SHA256SUMS'), checks.join('\n') + '\n');
 }
+
+await test('snapshot checksums match when the size inventory is written last', async (t) => {
+  const dir = mkdtempSync('.release-test-');
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const names = ['source.txt', 'web-v1.tar', 'sizes.txt'];
+  for (const name of names) writeFileSync(join(dir, name), name);
+  const sums = await checksumList(dir, names);
+  assert.equal(sums, await checksumList(dir, [...names].sort()));
+  writeFileSync(join(dir, 'sizes.txt'), 'changed');
+  assert.notEqual(sums, await checksumList(dir, names));
+});
 
 await test('preflight checks the exact files, source, tag, checksums and part sequence', async (t) => {
   const dir = mkdtempSync('.release-test-');

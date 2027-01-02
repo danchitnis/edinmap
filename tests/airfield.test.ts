@@ -4,7 +4,12 @@ import test from 'node:test';
 import { readFileSync } from 'node:fs';
 import { Batch } from '../shared/geometry.ts';
 import { airfield } from '#city/survey/airport.ts';
-import { decode } from '#city/data.ts';
+import { airportScene, airportObstacles } from '#city/survey/airside.ts';
+import { airportApproaches } from '#city/streetRoutes.ts';
+import { stands } from '#city/survey/aircraft.ts';
+import lights from '#city/survey/airfieldLights.json' with { type: 'json' };
+import { obstacles, floorAt, type Cell } from '#city/collision.ts';
+import { decode, tileAt } from '#city/data.ts';
 import { royalBuilding } from '#city/survey/royal.ts';
 
 await test('The runway surface and centre line continue through the tile seam', () => {
@@ -51,5 +56,67 @@ await test('The tower cab and kirk spire reach the heights missing from the aver
     assert.ok(royalBuilding(mesh, b, cell, part));
     const heights = mesh.finish().positions.filter((_, j) => j % 3 === 1);
     assert.ok(Math.abs(Math.max(...heights) - b[1] / 10 - top) < 0.05);
+  }
+});
+
+await test('Each surveyed airfield light has one lens at both detail levels', () => {
+  const points = new Set<string>(),
+    colours = new Set<number>();
+  for (const [key, lamps] of Object.entries(lights)) {
+    const id = Number(key);
+    assert.equal(lamps.length % 4, 0);
+    for (let k = 0; k < lamps.length; k += 4) {
+      const x = lamps[k]! / 10,
+        z = lamps[k + 1]! / 10;
+      assert.equal(tileAt(x, z), id);
+      assert.ok(lamps[k + 2]! > 2000 && lamps[k + 2]! < 4500);
+      const point = x + ',' + z;
+      assert.ok(!points.has(point));
+      points.add(point);
+      colours.add(lamps[k + 3]!);
+    }
+    for (const detail of [true, false]) {
+      const mesh = airportScene(id, detail)!;
+      assert.ok(mesh.positions.every(Number.isFinite));
+      assert.ok(mesh.attributes.every(Number.isFinite));
+      const lens = mesh.attributes.filter((a, i) => i % 5 === 2 && a === -25);
+      assert.equal(lens.length, (lamps.length / 4) * 6);
+    }
+  }
+  assert.deepEqual(colours, new Set([0, 1, 2, 3, 4]));
+  assert.ok(points.size > 1500);
+  assert.equal(airportScene(384, true), undefined);
+  assert.deepEqual(airportObstacles(384), []);
+});
+
+await test('Airport vehicles occupy their stands but leave room for cars on the approaches', async () => {
+  const cells = new Map<number, Cell>();
+  for (const id of [367, 368, 407, 408]) {
+    const data = await decode(new Response(readFileSync('public/city/v1/' + id + '.bin')), id);
+    cells.set(id, { data, near: obstacles(data, id) });
+  }
+  const floor = (x: number, z: number) => floorAt(cells, x, z, 30, 30, 1.5);
+  assert.equal(stands.length, 6);
+  for (const [n, x, , z] of stands) {
+    assert.equal(floor(x, z), undefined);
+    for (const [other, u, , v] of stands) if (other !== n) assert.ok(Math.hypot(x - u, z - v) > 36);
+  }
+  assert.equal(floor(-7590, -1122.4), undefined);
+  assert.equal(floor(-7327, -1082), undefined);
+  // Short chords follow the mapped bend at Jubilee Road. Exercise a
+  // 1.84 m vehicle footprint at half-metre intervals through each turn.
+  for (const route of Object.values(airportApproaches)) {
+    for (let j = 1; j < route.length; j++) {
+      const [x, z] = route[j - 1]!,
+        [u, v] = route[j]!,
+        d = Math.hypot(u - x, v - z),
+        steps = Math.ceil(d * 2);
+      for (let i = 0; i <= steps; i++)
+        for (const offset of [-0.92, 0, 0.92]) {
+          const a = x + ((u - x) * i) / steps - ((v - z) * offset) / d,
+            b = z + ((v - z) * i) / steps + ((u - x) * offset) / d;
+          assert.equal(floor(a, b), 30, 'Blocked approach at ' + a + ',' + b);
+        }
+    }
   }
 });

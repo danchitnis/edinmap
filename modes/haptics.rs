@@ -1,4 +1,4 @@
-//! Motion feedback shared by native and WebAssembly. Motor magnitudes are
+//! Car and motorbike feedback shared by native and WebAssembly. Motor magnitudes are
 //! perceptual gains, derived from the same physics steps as the displayed frame.
 use crate::{direction, Contact, Footprint, Frame, Pose, Vec2};
 use glam::Vec3Swizzles;
@@ -93,9 +93,6 @@ pub struct Feedback {
     slipping: bool,
     road: Option<Vec2>,
     road_recovery: f32,
-    stride: f32,
-    flying: bool,
-    boosted: bool,
 }
 
 impl Feedback {
@@ -195,49 +192,6 @@ impl Feedback {
             ));
         }
         None
-    }
-
-    pub fn walk(
-        &mut self,
-        _dt: f32,
-        distance: f32,
-        blocked: bool,
-        running: bool,
-    ) -> Option<Output> {
-        let hit = blocked && !self.blocked;
-        self.blocked = blocked;
-        if blocked {
-            self.stride = 0.;
-            return hit.then_some(output(80, 52, 190));
-        }
-        self.stride += distance;
-        let step = if running { 1.15 } else { 0.8 };
-        if self.stride < step {
-            return None;
-        }
-        self.stride %= step;
-        Some(if running {
-            output(68, 46, 150)
-        } else {
-            output(55, 37, 140)
-        })
-    }
-
-    pub fn fly(&mut self, _dt: f32, speed: f32) -> Option<Output> {
-        let moving = speed > if self.flying { 0.5 } else { 2. };
-        let boosted = speed > if self.boosted { 27. } else { 32. };
-        let effect = if boosted && !self.boosted {
-            Some(output(55, 35, 110))
-        } else if moving && !self.flying {
-            Some(output(32, 22, 85))
-        } else if !moving && self.flying {
-            Some(output(0, 0, 0))
-        } else {
-            None
-        };
-        self.flying = moving;
-        self.boosted = boosted;
-        effect
     }
 }
 
@@ -414,26 +368,5 @@ mod tests {
             Some(output(90, 70, 145))
         );
         assert_eq!(f.drive(0.02, &frame, true, asphalt), None);
-    }
-
-    #[test]
-    fn footsteps_follow_distance_and_flight_tracks_speed() {
-        for fps in [30, 60, 120] {
-            let mut f = Feedback::default();
-            let dt = 1. / fps as f32;
-            assert_eq!(
-                (0..fps)
-                    .filter(|_| f.walk(dt, 2.6 * dt, false, false).is_some())
-                    .count(),
-                3
-            );
-        }
-        let mut f = Feedback::default();
-        assert_eq!(f.fly(0.05, 0.), None);
-        let climb = f.fly(0.05, 24.).unwrap();
-        let boost = f.fly(0.05, 110.).unwrap();
-        assert!(boost.strong > climb.strong && climb.ms < 100);
-        assert!(f.fly(0.1, 110.).is_none());
-        assert_eq!(f.fly(0.01, 0.), Some(output(0, 0, 0)));
     }
 }

@@ -1,9 +1,13 @@
+import { quarterPaint } from '#city/survey/quarterGround.ts';
+import { fuelPaint } from '#city/survey/fuel.ts';
+import { airportArrows } from '#city/survey/forecourt.ts';
 import { airfield } from '#city/survey/airport.ts';
+import { bridgePaint } from '#city/bridgePaint.ts';
 import { drawCell } from '#city/streets.ts';
 import { CanvasTexture, Vector3 } from 'three';
 import { origin, span, type Tile } from '#city/data.ts';
 
-// Ground and elevated decks share a small, moving plan of the actual streets.
+// Only ground surfaces sample the moving street plan. Decks carry their own markings.
 // Colour is the base material, with surface grain added at fragment resolution.
 const plan = { value: null as CanvasTexture | null };
 const planArea = { value: new Vector3() };
@@ -55,10 +59,13 @@ function brush(textureSlot: typeof plan, area: typeof planArea) {
       ctx.beginPath();
       ctx.rect(corner.x, corner.z, span, span);
       ctx.clip();
-      drawCell(ctx, data.s, x, z, size);
+      drawCell(ctx, bridgePaint(data.s, data.d).ground, x, z, size);
       ctx.restore();
       any = true;
     }
+    quarterPaint(ctx, x, z, size);
+    fuelPaint(ctx, x, z, size);
+    airportArrows(ctx, x, z, size);
     area.value.set(x, z, any ? size : 0);
     textureSlot.value!.needsUpdate = true;
   };

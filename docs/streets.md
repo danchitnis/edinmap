@@ -100,3 +100,41 @@ The Mac viewer checks the five return walks plus a separate return walk through 
 | Fleshmarket Close | 2,044,254 B | 2,204,942 B | +7.9% | 2.13 → 2.68 s | 16.7 → 16.8 ms |
 
 Each column reports the median of three local Chrome trials with the offline test fixtures before the tram and council detail expansion. Bytes count distinct city binary, mesh and data files requested on the walk. Page assets and external services are excluded. Fleshmarket Close took longer to load despite meeting the transfer and frame thresholds. Dense overlays and long walks need further profiling.
+
+### Check bridge approaches across the map
+
+Run the survey after preparing the complete street feature cache and tracks. The fitter follows the lower way and searches both sides for supported ground up to 65 m away. It can join the grades across parallel decks and split a curved corridor into shorter overlapping sections. Generic road, pavement and terrain repairs share these sections. Bespoke arches and station ramps keep their own height rules.
+
+```sh
+mkdir -p build/checks/bridges
+.city-cache/venv/bin/python cities/edinburgh/pipeline/underpasses.py build/checks/bridges/levels.csv --check
+node tools/check-crossings.ts build/staging/desktop/NAME build/checks/bridges/levels.routes.json build/checks/bridges/NAME
+```
+
+Replace `NAME` with the stage. To regenerate the survey, omit `--check`, then run `cities/edinburgh/pipeline/access.py` with the same Python environment before packing. Passage inference joins split ways at building entrances on lower routes.
+
+The CSV covers all mapped intersections. The screen uses the packed street surface or bilinear terrain at one-metre intervals up to 20 m on either side. It writes replay paths for steps above 0.5 m with at least 5 m of approach on both sides and a crossing more than 1 m from the end of the upper way. Lower railway lines are included in the inventory and excluded from walking probes. Inspect partial coverage near the map edge separately.
+
+Replay a flagged path with `build/desktop/target/release/edinmap build/staging/desktop/NAME --walk-route build/checks/bridges/NAME/INDEX.json`. For comparisons run the same JSON on both packs. Check both directions and the upper deck. Count records separately from bridges, as divided roads and parallel tracks can share a structure. Stairs, trees, entrances, and a start directly above another route can affect a walk. Dedicated bridge geometry takes precedence over the underlying raster.
+
+Run `node tools/walk-crossings.ts build/staging/desktop/NAME build/checks/bridges/NAME` to walk each flagged lower route out and back in a single continuous native simulation. Append a baseline report directory from the same survey to include previously flagged approaches even after their height changes are resolved. The command records the starting end in `walks.csv`, saves route files and logs under `walks/`, and fails if neither starting end completes a round trip.
+
+### Check bridge surfaces and markings
+
+Run `CITY_STREET_STAGE=build/staging/web/NAME node tools/check-bridge-paint.ts` for the staged street edition. The check decodes every cell, applies the same custom bridge replacements as the viewers, then inspects ordinary deck meshes for ground texture sampling. It also probes the ground plan at three points per section for parallel road strokes. The JSON lists unmatched strips for review. Wide unmatched decks, invalid geometry and repeated road strokes fail the check.
+
+Both viewers split the survey paths before painting the ground. Raised surfaces carry their own material and lane markings. Where two nearby carriageways follow the same grade, the shoulders meet across the narrow gap. Adjoining footways move the guardrail to the outer edge. The inferred rails are visual details. Surveyed parapets retain their own material and collision geometry. Regenerate the proposed-way exclusion list with the span survey in `cities/edinburgh/pipeline/spans.py`.
+
+Compare the Biggar Road oblique, deck and lower views in `tests/underpasses.spec.ts`. Check that the lower median continues between the two bypass carriageways and that road markings follow only their own level. Inspect Gogar for broad junction polygons and Murrayburn for the position of the rail relative to the pavement.
+
+### Check ground contact across the map
+
+The street check runs `tools/check-grounding.ts` after the height check. It reads the packed half-metre ground, including neighbouring cells and fitted cuttings. It compares the resulting adjustments with `cities/edinburgh/survey/grounding.json`, checks each cell's grounding digest and compares the shared footway heights with native deck records. The native walking checks include both directions on the Calton courtyard and West Approach Road stairs.
+
+After changing terrain or survey inputs, generate the sparse adjustments from a matching, height-checked pack. Use a fresh build for the result.
+
+```sh
+CITY_STREET_STAGE=build/staging/web/NAME node tools/check-grounding.ts build/staging/desktop/NAME --write
+```
+
+The survey records decimetres. It samples along boundaries at intervals of at most 60 cm and moves a façade baseline only when the middle half of a face has a consistent lower grade. A supported upper level and a dedicated retaining structure take precedence. The model infers the placement of piers at raised ends and bends, excluding mapped traffic corridors. Rails and piers are visual details. The stair slab supplies continuous walking contact beneath the visible treads. For visual checks use the native review views `Calton courtyard`, `Calton walkway` and `Cutting fence`.

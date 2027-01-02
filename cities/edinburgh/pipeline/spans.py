@@ -129,7 +129,29 @@ def fit(s, surface, ground):
     return s * slope + offset
 
 
+def proposed_spans():
+    """Exclude planned ways already present in older outline tiles."""
+    proposed = set()
+    for line in (cache / "street-features.jsonl").open():
+        if '"proposed"' in line:
+            oid, tags, _ = json.loads(line)
+            if isinstance(tags, dict) and tags.get("highway") == "proposed":
+                proposed.add(oid)
+    edges = []
+    for line in (cache / "outline.jsonl").open():
+        if '"bridge"' not in line:
+            continue
+        kind, oid, _, wkb = json.loads(line)
+        if kind == "bridge" and oid in proposed:
+            xy = sh.get_coordinates(sh.from_wkb(wkb).segmentize(5))
+            points = np.rint((xy - [322500, 672500]) * [10, -10]).astype(int).tolist()
+            edges.extend([*a, *b] for a, b in zip(points, points[1:]))
+    path = Path(__file__).resolve().parents[1] / "survey" / "proposedSpans.json"
+    path.write_text(json.dumps(sorted(edges), separators=(",", ":")) + "\n")
+
+
 def generate():
+    proposed_spans()
     index = sections()
     work = []
     stats = Counter()

@@ -1,3 +1,4 @@
+import { fuelScene } from './survey/fuel.ts';
 import { origin, type Tile } from './data.ts';
 import { Batch, type Buffers, type V } from '../../shared/geometry.ts';
 import { building, type BuildingOverride } from './mesh.ts';
@@ -43,6 +44,8 @@ export function skyline(
   // the façade shader entirely for roofs, trees and unadorned surfaces.
   const { x, z } = origin(id);
   const buffers = [batch.finish(), ...landmarks];
+  const station = fuelScene(id, false);
+  if (station) buffers.push(station);
   let count = 0,
     walls = 0;
   for (const { attributes } of buffers) {

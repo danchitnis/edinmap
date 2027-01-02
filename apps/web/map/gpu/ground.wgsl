@@ -126,7 +126,10 @@ fn litGround(world:vec3f,n:vec3f,c:vec3f)->vec4f{
    if all(abs(localXY)<o.extentCell.xy)&&textureLoad(resident,vec2i(o.extentCell.zw),0).r>.5{discard;}
   }
  }
- if dynamic && !raised && scene.cutout.z>0.{
+ // The street stencil and the water raster are plan views. Draping
+ // either over a near-vertical bank cuts holes or paints waterfalls.
+ let bank=dynamic && !raised && abs(n.y)<.45;
+ if dynamic && !raised && !bank && scene.cutout.z>0.{
   let coord=(p-scene.cutout.xy)/scene.cutout.z;
   if inside(coord)&&nearest(cutout,coord).a>.96{discard;}
  }
@@ -164,7 +167,8 @@ fn litGround(world:vec3f,n:vec3f,c:vec3f)->vec4f{
    if turf{let grass=orthophoto(p);soil+=.08*(noise(floor(p*8.))-.5)+.15*grass.a*(grass.rgb-.4);}
    let weight=select(1.-smoothstep(.46,.5,max(edge.x,edge.y)),1.,scene.map.z>0.);
    let dist=distance(g.world,scene.eye.xyz);
-   if baked() && dist<2.5*reach() && code!=2u {
+   if bank && (code==2u || wet>.27){soil=colors[0];}
+   if baked() && dist<2.5*reach() && (code!=2u || bank) {
     let rock=abs(n.y)<.73;
     let grass=turf || (soil.g>soil.r*1.045 && soil.g>soil.b*1.17);
     let layer=select(select(19,20,grass),21,rock);
@@ -177,7 +181,7 @@ fn litGround(world:vec3f,n:vec3f,c:vec3f)->vec4f{
     let tint=select(vec3f(.91,.9,.88)+vec3f(.23,.18,.1)*(stain.r-.5),vec3f(.8,.88,.81)+vec3f(.5,.32,-.12)*(stain.g-.5),grass);
     soil*=mix(vec3f(1.),tint*mix(1.,sample,.83),amount);
    }
-   c=mix(c,paving(g.world,soil,footprint),weight);
+   if bank {c=soil;}else{c=mix(c,paving(g.world,soil,footprint),weight);}
   }
  }
  if satellite && !dynamic && !raised && scene.road.z>0. && g.edge.y==0. {
@@ -191,7 +195,11 @@ fn litGround(world:vec3f,n:vec3f,c:vec3f)->vec4f{
    c=mix(c,ink.rgb,ink.a*select(select(.93,.52,satellite),select(.8,.32,ink.r>.7),slope));
   }
  }
- if wet>.27 && g.edge.y==0.{c=lake(p,distance(scene.eye.xz,p));}
+ if wet>.27 && !bank && g.edge.y==0.{
+  c=lake(p,distance(scene.eye.xz,p));
+  // The coarse water mask also covers roads above culverts.
+  if dynamic && loaded && !raised {c=paving(g.world,c,footprint);}
+ }
  if g.edge.z>0.{c=mix(c*.45,vec3f(.02,.065,.1),sqrt(g.edge.z));}
  return litGround(g.world,n,c);
 }

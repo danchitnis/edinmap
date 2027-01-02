@@ -2,6 +2,7 @@
 // depth. Roof and tower profiles use the Phase 5 point cloud, not the mean
 // building height. Small reliefs and figures are silhouette approximations.
 import { type Batch, masonryStyle, type V } from '../../../shared/geometry.ts';
+import type { Opening } from '../access.ts';
 import type { Building } from '../data.ts';
 import { building } from '../mesh.ts';
 import { local } from './frame.ts';
@@ -483,7 +484,12 @@ function north(m: Batch, b: Building) {
   }
 }
 
-export type StudyDesign = [number, number, string, (m: Batch, b: Building, y: number) => void];
+export type StudyDesign = [
+  number,
+  number,
+  string,
+  (m: Batch, b: Building, y: number, openings?: Opening[]) => void,
+];
 export const newTownDesigns = new Map<number, StudyDesign>([
   [124130020, [383, 2, '', west]],
   [618407350, [383, 671, '', memorial]],

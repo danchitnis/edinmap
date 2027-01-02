@@ -3,12 +3,13 @@ type Circle = [number, number, number];
 // Index obstacle bounds once. Coordinates inside the index are decimetres.
 type Shape = {
   rings?: number[][];
+  openings?: [number[], number[], number, number, number[]?][] | undefined;
   edge?: Edge;
   passage?: boolean;
   tree?: [number, number, number];
 };
 export function spatialIndex(
-  tile: BaseTile,
+  tile: BaseTile & { openings?: Record<number, NonNullable<Shape['openings']>> },
   landmarks: ReadonlyMap<string, Circle[]> = new Map(),
   fixtures: readonly Circle[] = [],
 ) {
@@ -41,10 +42,10 @@ export function spatialIndex(
   for (const point of fixtures) circle(...point);
   for (const [x, z, , h, , , , , , aspect] of tile.t)
     if (aspect !== 0) circle(x, z, Math.min(5.3, h * 0.021) + 3);
-  for (const [, , , , , name, rings] of tile.b) {
+  for (const [index, [, , , , , name, rings]] of tile.b.entries()) {
     const circles = landmarks.get(name);
     if (circles) for (const point of circles) circle(...point);
-    else insert({ rings }, 0, rings[0]!);
+    else insert({ rings, openings: tile.openings?.[index] }, 0, rings[0]!);
   }
   const walls = tile.w,
     decks = tile.d;
@@ -63,6 +64,8 @@ export function surfaceHeight(
   z: number,
   ground: number,
   previous?: number,
+  headroom = 0,
+  street = ground,
 ) {
   const land = cover[Math.floor(z - o.z) * span + Math.floor(x - o.x)];
   const px = x * 10,
@@ -78,8 +81,16 @@ export function surfaceHeight(
         const [a, b, r] = s.tree;
         if (Math.hypot(px - a, pz - b) < r) trunk = true;
       } else if (s.rings) {
-        if (s.rings.reduce((inRing, ring) => inRing !== contains(ring, px, pz), false))
-          building = true;
+        if (!s.rings.reduce((inRing, ring) => inRing !== contains(ring, px, pz), false)) continue;
+        if (s.openings) {
+          // Only this building can grant access through its own shell.
+          if (
+            !s.openings.some(
+              ([outline, , top]) => contains(outline, px, pz) && top / 10 >= street + headroom,
+            )
+          )
+            wall = true;
+        } else building = true;
       } else if (s.edge) {
         const { dist, height } = edgePoint(s.edge, px, pz);
         if (s.passage) {
@@ -91,7 +102,11 @@ export function surfaceHeight(
             (previous === undefined || Math.abs(previous - height) < 0.8)
           )
             deck = Math.max(deck ?? -Infinity, height);
-        } else if (dist < 3.5) wall = true;
+        } else if (dist < 3.5) {
+          if (s.edge[6] === 0 && previous !== undefined && Math.abs(previous - height) < 0.8)
+            return;
+          if (s.edge[6] !== 0 || height < street + Math.max(1.9, headroom)) wall = true;
+        }
       }
     }
   }

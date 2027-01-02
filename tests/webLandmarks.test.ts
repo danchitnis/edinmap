@@ -42,9 +42,23 @@ await test('Web models match the surveyed footprints once and retire only matchi
   const expected = new Set([
     ...royalSites.keys(),
     ...campusSites.keys(),
+    687800498,
+    1525307852,
+    1525307854,
+    1525307856,
+    1708873394,
+    2574644776,
     60951780,
     123784434,
     58265424,
+    934453366,
+    3186066754,
+    579457452,
+    577848354,
+    47629872,
+    261399754,
+    12351298,
+    47629842,
   ]);
   const replaced = new Set<string>();
   for (const id of cells) {

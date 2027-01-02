@@ -6,7 +6,7 @@ const git = (...args: string[]) =>
   execFileSync('git', args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
 const objects = new Map<string, string>();
 function add(id: string, name: string) {
-  if (/\.(?:dat|mesh|tile|bin|tar(?:\.[a-z]+)?|zip|bundle)$/i.test(name))
+  if (/\.(?:dat|mesh|tile|bin|tar(?:\.[a-z]+)?|zip|bundle|blend\d*)$/i.test(name))
     throw Error('Generated asset in Git: ' + name);
   objects.set(id, name);
 }
@@ -22,6 +22,12 @@ for (const record of git('ls-files', '--stage', '-z').split('\0')) {
   if (!record) continue;
   const match = /^\d+ ([0-9a-f]+) 0\t(.+)$/s.exec(record);
   if (!match) throw Error('Resolve index conflicts before checking files.');
+  if (
+    /^(?:build|backups|data|dist|\.review|\.survey-input|\.city-cache|test-results|playwright-report)\//.test(
+      match[2]!,
+    )
+  )
+    throw Error('Local output or input in Git index: ' + match[2]);
   add(match[1]!, match[2]!);
 }
 // Batches keep memory bounded even when checking large histories.

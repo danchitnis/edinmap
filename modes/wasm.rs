@@ -445,11 +445,3 @@ pub extern "C" fn drive_feedback(dt: f32, controlling: bool) -> u32 {
         })
     })
 }
-#[no_mangle]
-pub extern "C" fn walk_feedback(dt: f32, distance: f32, blocked: bool, running: bool) -> u32 {
-    effect(|f| f.walk(dt, distance, blocked, running))
-}
-#[no_mangle]
-pub extern "C" fn fly_feedback(dt: f32, speed: f32) -> u32 {
-    effect(|f| f.fly(dt, speed))
-}

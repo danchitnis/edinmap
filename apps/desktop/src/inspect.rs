@@ -93,7 +93,7 @@ pub fn run(city: &City, mode: &str, mut args: impl Iterator<Item = String>) -> R
         Some("Car North Bridge") => Some(([3370.9275, 67.89, -1429.5247], -0.253822, 0.)),
         Some("Car Liberton") => Some(([4866.5, 106., 3017.], 2.82, 0.)),
         Some("Car downhill") => Some(([3280.596, 35.178, -2125.237], -0.575, 0.)),
-        Some("Car chase" | "Car driver") => {
+        Some("Car chase" | "Car driver" | "Driver left" | "Driver right") => {
             let start = edinmap_travel::demo("car").unwrap();
             Some((start.position.to_array(), start.yaw, start.pitch))
         }
@@ -104,6 +104,93 @@ pub fn run(city: &City, mode: &str, mut args: impl Iterator<Item = String>) -> R
         Some("Nicolson map") => Some(([3674.68, 0., -453.61], 0., 0.)),
         Some("Leith map") => Some(([3927., 0., -2451.], 0., 0.)),
         Some("Pylon map") => Some(([500.31, 0., 4488.46], 0., 0.)),
+        Some("Raeburn Mews") => Some(([1807.3, 0., -2189.], 0.162, 0.06)),
+        Some("Raeburn inside") => Some(([1809.5, 0., -2203.], 0.162, 0.)),
+        Some("Raeburn return") => Some(([1811.8, 0., -2216.], -2.98, 0.03)),
+        Some("Mount Grange") => Some(([2908.2, 0., 619.], -0.215, 0.02)),
+        Some("Footway") => Some(([1835.4, 0., -2058.], -0.064, 0.065)),
+        Some("Quarter skyline") => Some(([3210.0, 149.0, -1514.0], 0.83, -0.295)),
+        Some("St James Square") => Some(([3329.0, 0.0, -1651.0], 0.72, 0.48)),
+        Some("Elder entrance") => Some(([3262.0, 0.0, -1719.0], 1.28, 0.21)),
+        Some("Galleria curve") => Some(([3311.0, 0.0, -1731.0], 1.68, 0.27)),
+        Some("Leith entrance") => Some(([3383.0, 0.0, -1560.0], 0.27, 0.27)),
+        Some("Roomzzz") => Some(([3470.0, 0.0, -1618.0], -1.02, 0.32)),
+        Some("John Lewis") => Some(([3498.0, 0.0, -1792.0], -2.65, 0.26)),
+        Some("New Eidyn") => Some(([3274.0, 108.0, -1816.0], 2.39, -0.32)),
+        Some("Ribbon") => Some(([3304.0, 110.0, -1631.0], 0.78, -0.11)),
+        Some("St James roof") => Some(([3412.0, 238.0, -1569.0], -0.35, -0.89)),
+        Some("Costco approach") => Some(([4671.512, 0.0, 6602.55], 2.22537, 0.165)),
+        Some("Costco aerial") => Some(([4651.882, 167.11, 6605.133], 1.76862, -0.4706)),
+        Some("Shell forecourt") => Some(([558.887, 0.0, 4333.818], 2.85653, 0.165)),
+        Some("Tesco forecourt") => Some(([-9664.589, 0.0, -5106.549], -0.83053, 0.165)),
+        Some("Asda pumps") => Some(([-458.652, 0.0, 1613.022], -0.71814, 0.165)),
+        Some("Asda east") => Some(([8511.981, 46.1, 184.628], 2.62884, -0.3999)),
+        Some("Dalkeith Tesco") => Some(([9542.976, 80.62, 6591.885], -0.06185, -0.2815)),
+        Some("Morrisons pumps") => Some(([864.109, 0.0, -3355.765], 2.9697, 0.087)),
+        Some("BP forecourt") => Some(([-2869.663, 0.0, 1751.412], -0.21084, 0.165)),
+        Some("Tesco canopy") => Some(([-3213.376, 0.0, -119.251], 1.77246, 0.165)),
+        Some("BP south") => Some(([3908.559, 80.21, 617.636], 1.38467, -0.286)),
+        Some("Sainsburys pumps") => Some(([15.7, 0.0, 56.3], 0.71409, 0.0808)),
+        Some("Airport buses") => Some(([-7396.0, 0.0, -1084.0], -1.03, 0.046)),
+        Some("Airport taxi") => Some(([-7305.0, 0.0, -1033.0], -0.43, 0.03)),
+        Some("Airport parking") => Some(([-7499.0, 57.0, -901.0], -0.06, -0.46)),
+        Some("Airport plaza") => Some(([-7402.0, 61.0, -1022.0], -0.51, -0.44)),
+        Some("Terminal gates") => Some(([-7775.0, 72.0, -1103.0], 2.31, -0.57)),
+        Some("Stand three") => Some(([-7704.0, 0.0, -1034.0], -0.3, 0.107)),
+        Some("Eastern gates") => Some(([-7309.0, 69.0, -1203.0], 2.17, -0.45)),
+        Some("Runway lights") => Some(([-7063.0, 77.0, -1953.0], -2.095, -0.146)),
+        Some("Taxiway lights") => Some(([-7537.0, 128.0, -1291.0], -0.49, -0.52)),
+        Some("Airport overview") => Some(([-7084.0, 288.0, -1454.0], -2.31, -0.53)),
+        Some("Terminal passage") => Some(([-7391.0, 0., -1301.8], 1.1, 0.08)),
+        Some("Car park passage") => Some(([-7439.9, 0., -1005.3], 0.52, 0.07)),
+        Some("Chambers lower") => Some(([3245.0, 0., -1194.0], 2.97, 0.24)),
+        Some("Chambers arcade") => Some(([3270.0, 0., -1116.0], 0.2, 0.18)),
+        Some("Sloping gate") => Some(([3398.92, 0., -758.47], -0.72, -0.21)),
+        Some("Garden gate") => Some(([2784.86, 0., 489.35], 2.184, -0.18)),
+        Some("Calton courtyard") => Some(([3494.0, 60.2, -1462.0], -1.763, -0.17)),
+        Some("Calton walkway") => Some(([3471.0, 55.2, -1456.0], -1.22, -0.12)),
+        Some("Cutting fence") => Some(([1234.0, 68.5, 29.0], -0.71, -0.3)),
+        Some("Cameron west") => Some(([4953.0, 65.0, 1248.0], 0.77, -0.4)),
+        Some("Western underpass") => Some(([4968.0, 49.5, 1233.0], 0.72, 0.03)),
+        Some("Cameron east") => Some(([5059.8, 49.3, 1239.2], 2.52, 0.04)),
+        Some("Market Street") => Some(([3376.0, 60.3, -1278.6], 1.82, 0.052)),
+        Some("Station tracks") => Some(([3442.0, 78.0, -1300.0], -1.32, -0.38)),
+        Some("North Bridge deck") => Some(([3408.0, 80.0, -1247.0], -0.26, -0.25)),
+        Some("North Ramp") => Some(([3184.0, 63.7, -1352.0], 1.31, -0.14)),
+        Some("South Ramp") => Some(([3192.0, 62.5, -1307.4], 1.32, -0.126)),
+        Some("Waverley approach") => Some(([3142.0, 110.0, -1300.0], 1.43, -0.54)),
+        Some("Nucleus") => Some(([4259.0, 79.0, 1940.0], -0.6, 0.12)),
+        Some("Nucleus roof") => Some(([4261.0, 120.0, 1947.0], -0.55, -0.53)),
+        Some("Nucleus terrace") => Some(([4224.0, 76.0, 1925.0], -0.21, 0.34)),
+        Some("Garden divisions") => Some(([4377.0, 62.0, 1013.0], 0.24, -0.48)),
+        Some("Timber") => Some(([4616.0, 59.4, 1060.0], -2.97, -0.28)),
+        Some("Stonework") => Some(([2670.0, 93.0, 206.0], -0.38, -0.33)),
+        Some("Garden hedge") => Some(([4026.9, 66.4, 1156.8], 2.55, -0.68)),
+        Some("Hedge wall") => Some(([4271.0, 89.3, 74.0], -1.0, -0.337)),
+        Some("Roadside hedge") => Some(([4617.0, 60.5, 1129.2], 2.6, -0.55)),
+        Some("Green boundary") => Some(([4325.0, 67.7, 1394.6], -0.46, -0.33)),
+        Some("Campus fence") => Some(([4068., 0., 1753.], -2.83, -0.42)),
+        Some("Ashworth entrance") => Some(([4326.4, 0.0, 1761.4], -2.62, 0.235)),
+        Some("Ashworth") => Some(([4270.0, 0.0, 1754.0], 2.96, 0.2)),
+        Some("Zoology") => Some(([4321.95, 0.0, 1769.1], -2.62, 0.38)),
+        Some("Ashworth stone") => Some(([4334.7, 0.0, 1747.0], -2.56, -0.01)),
+        Some("East crest") => Some(([4344.2, 0.0, 1756.9], 2.88, -0.06)),
+        Some("KB approach") => Some(([4347.0, 0.0, 1736.0], -2.53, 0.11)),
+        Some("Sanderson") => Some(([4401.4, 0.0, 1863.5], -2.11, 0.21)),
+        Some("Sanderson rear") => Some(([4311.0, 108.0, 1916.0], 1.14, -0.45)),
+        Some("Engineering doors") => Some(([4394.22, 0.0, 1867.7], -2.12, 0.32)),
+        Some("Murray Library") => Some(([4138.0, 0.0, 1924.0], 0.91, 0.226)),
+        Some("Library entrance") => Some(([4177.0, 0.0, 1928.0], -0.28, 0.29)),
+        Some("Engineering approach") => Some(([4025., 0., 2007.], -0.63, 0.19)),
+        Some("Engineering yard") => Some(([4361., 0., 1949.1], -0.88, 0.21)),
+        Some("Engineering Forum") => Some(([4029., 0., 1990.], -0.28, 0.24)),
+        Some("SMC wing") => Some(([4014.0, 0.0, 1960.0], -2.47, 0.276)),
+        Some("Microelectronics") => Some(([4008.0, 0.0, 2010.0], -0.55, 0.3)),
+        Some("SMC sign") => Some(([4013.0, 0.0, 1950.0], -1.94, 0.096)),
+        Some("Museum") => Some(([3293., 82., -852.], 2.36, 0.33)),
+        Some("Museum west") => Some(([3189., 0., -832.], 2.33, 0.22)),
+        Some("Scotsman") => Some(([3394., 72., -1322.], -2.85, 0.22)),
+        Some("Scotsman steps") => Some(([3341., 50.59, -1302.], 2.44, 0.46)),
         Some("Royal Mile setts") => Some(([3357., 82., -1135.55], 0.19, -0.43)),
         Some("Princes Street paving") => Some(([3065., 66.8, -1434.], 1.14, -0.31)),
         Some("Garden bench") => Some(([2520.1, 48.75, -1169.4], 0.19, -0.42)),
@@ -320,25 +407,44 @@ pub fn run(city: &City, mode: &str, mut args: impl Iterator<Item = String>) -> R
         }
         if matches!(
             view.label.as_str(),
-            "Car chase" | "Car driver" | "Car downhill" | "Car Liberton" | "Car North Bridge"
+            "Car chase"
+                | "Car driver"
+                | "Driver left"
+                | "Driver right"
+                | "Car downhill"
+                | "Car Liberton"
+                | "Car North Bridge"
         ) {
             let mut car = edinmap_travel::car::Car::default();
-            let cabin = matches!(view.label.as_str(), "Car driver" | "Car Liberton");
+            let cabin = matches!(
+                view.label.as_str(),
+                "Car driver"
+                    | "Car Liberton"
+                    | "Driver left"
+                    | "Driver right"
+                    | "Car North Bridge"
+                    | "Car downhill"
+            );
             if cabin {
                 car.change_view();
             }
             let start = edinmap_travel::car::landing(cam.pos.xz(), cam.yaw, |p, last| {
-                city.floor(&loaded, p, last)
+                city.floor_with_clearance(&loaded, p, last, 1.38)
             })
             .context("Car start is obstructed")?;
             anyhow::ensure!(
                 start.position.xz() == cam.pos.xz() && start.yaw == cam.yaw,
                 "Car moved off the selected map pose"
             );
-            let floor = |p, y| city.floor(&loaded, p, Some(y));
+            let floor = |p, y| city.floor_with_clearance(&loaded, p, Some(y), 1.38);
             let f = car.tick(
                 start,
                 Input {
+                    turn: match view.label.as_str() {
+                        "Driver left" => -1.,
+                        "Driver right" => 1.,
+                        _ => 0.,
+                    },
                     dt: 0.016,
                     ..Default::default()
                 },

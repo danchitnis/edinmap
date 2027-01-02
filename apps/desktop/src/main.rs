@@ -430,6 +430,9 @@ impl Game {
         self.gamepad.feedback = Default::default();
     }
     fn leave_vehicle(&mut self) {
+        if self.vibration_active {
+            self.stop_vibration();
+        }
         self.bike.close();
         self.renderer.model = Model::Car;
         self.gamepad = Default::default();
@@ -531,11 +534,7 @@ impl Game {
             Default::default()
         };
         if self.nav.active {
-            if let Some(mode) = pad.select {
-                self.start_travel(mode);
-            } else {
-                self.update_map(dt);
-            }
+            self.update_map(dt, pad);
             return;
         }
         if pad.map {
@@ -589,6 +588,11 @@ impl Game {
         };
         let c = &mut self.camera;
         let before = c.pos;
+        let car_clearance = if self.driving.is_some() && self.renderer.model == Model::Car {
+            1.38
+        } else {
+            0.
+        };
         let mode: &mut dyn TravelMode = if let Some(mode) = self.driving.as_deref_mut() {
             mode
         } else if c.fly {
@@ -603,49 +607,32 @@ impl Game {
                 pitch: c.pitch,
             },
             input,
-            &|p, y| self.city.floor(&self.tiles, p, Some(y)),
+            &|p, y| {
+                self.city
+                    .floor_with_clearance(&self.tiles, p, Some(y), car_clearance)
+            },
         );
         c.pos = frame.body.position;
         c.pitch = frame.body.pitch;
         c.yaw = frame.body.yaw;
         self.speed = frame.speed;
-        if self.vibration_active && self.gamepad.connected {
-            let feedback = &mut self.gamepad.feedback;
-            let effect = if self.driving.is_some() {
+        if self.driving.is_some() {
+            if self.vibration_active && self.gamepad.connected {
                 let controlling = pad.lift != 0.
                     || pad.forward != 0.
                     || pad.steer != 0.
                     || pad.brake
                     || pad.shift != 0;
-                feedback.drive(dt, &frame, controlling, |p, h| {
-                    self.city.road_cover(&self.tiles, p, h)
-                })
-            } else if flying {
-                let moving = pad.forward != 0. || pad.steer != 0. || pad.lift != 0.;
-                let speed = if moving && dt > 0. {
-                    c.pos.distance(before) / dt
-                } else {
-                    0.
-                };
-                feedback.fly(dt, speed)
-            } else {
-                let stepping = pad.forward != 0. || pad.steer != 0.;
-                feedback.walk(
-                    dt,
-                    if stepping {
-                        c.pos.xz().distance(before.xz())
-                    } else {
-                        0.
-                    },
-                    stepping && frame.blocked,
-                    pad.fast,
-                )
-            };
-            if let Some(output) = effect {
-                self.gamepad.play(output, self.settings.vibration_strength);
+                let effect = self
+                    .gamepad
+                    .feedback
+                    .drive(dt, &frame, controlling, |p, h| {
+                        self.city.road_cover(&self.tiles, p, h)
+                    });
+                if let Some(output) = effect {
+                    self.gamepad.play(output, self.settings.vibration_strength);
+                }
             }
-        }
-        if self.driving.is_some() {
             self.renderer.vehicle_frame = Some(frame);
             #[cfg(target_os = "macos")]
             if let Some(engine) = &self.engine {
@@ -730,12 +717,12 @@ impl Game {
             }
         });
         let s = &mut self.settings;
-        ui.checkbox(&mut s.controller_vibration, "Controller vibration");
-        #[cfg(target_os = "macos")]
-        if s.controller_vibration {
-            gamepad::strength_control(ui, &mut s.vibration_strength);
-        }
         if self.driving.is_some() {
+            ui.checkbox(&mut s.controller_vibration, "Controller vibration");
+            #[cfg(target_os = "macos")]
+            if s.controller_vibration {
+                gamepad::strength_control(ui, &mut s.vibration_strength);
+            }
             ui.collapsing("Driving wind", |ui| {
                 ui.add(
                     egui::Slider::new(&mut s.wind_speed, 0.0..=30.0)
@@ -833,8 +820,10 @@ impl Game {
         let still = now.duration_since(self.motion).as_millis() > 350;
         self.effects.settle(&self.settings, &mut self.scale, still);
         let focused = interactive && !self.occluded && self.window.has_focus();
-        let allow =
-            focused && self.settings.controller_vibration && self.settings.vibration_strength > 0;
+        let allow = self.driving.is_some()
+            && focused
+            && self.settings.controller_vibration
+            && self.settings.vibration_strength > 0;
         if allow != self.vibration_active {
             gamepad::set_enabled(allow);
             self.vibration_active = allow;
@@ -881,7 +870,8 @@ impl Game {
         // resolution in the same draw as the effect uniforms.
         // Apply opt-out and level changes before returning from the UI frame.
         // The Test button also owns output when the gameplay adapter is idle.
-        if previous.controller_vibration != self.settings.controller_vibration
+        if (self.vibration_active && self.driving.is_none())
+            || previous.controller_vibration != self.settings.controller_vibration
             || previous.vibration_strength != self.settings.vibration_strength
         {
             self.stop_vibration();

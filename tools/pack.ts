@@ -1,3 +1,6 @@
+import { quarterBuilding } from '#city/survey/quarter.ts';
+import { quarterPaint } from '#city/survey/quarterGround.ts';
+import { fuelScene, fuelRoof, fuelObstacles, fuelPaint } from '#city/survey/fuel.ts';
 import { publicFiles } from './public-files.ts';
 import {
   attachStreets,
@@ -7,13 +10,16 @@ import {
   nativeStreets,
 } from '#city/streetModel.ts';
 import { cityWeb, cityInputs, desktopPack } from './paths.ts';
+import { airportScene, airportObstacles } from '#city/survey/airside.ts';
+import { airportArrows } from '#city/survey/forecourt.ts';
 import { airfield } from '#city/survey/airport.ts';
+import { siteObstacles } from '#city/survey/architecture.ts';
 import { squareObstacles, squareGardens } from '#city/survey/square.ts';
 import { rossFountain, basin } from '#city/survey/gardens.ts';
 import { royalBuilding } from '#city/survey/royal.ts';
 import { royalSites } from '#city/survey/studySites.ts';
 import { surveyMap } from './survey.ts';
-import { campusBuilding } from '#city/survey/campus.ts';
+import { campusBuilding, campusSites } from '#city/survey/campus.ts';
 import {
   StreetSurvey,
   streetSources,
@@ -46,6 +52,7 @@ import { createCanvas, Path2D } from '@napi-rs/canvas';
 import { fromFile } from 'geotiff';
 import { city, streetGroup } from '#city/index.ts';
 import { tiles } from '#city/grid.ts';
+import { bridgePaint } from '#city/bridgePaint.ts';
 import { drawCell } from '#city/streets.ts';
 import { decode, origin, span } from '#city/data.ts';
 import { spanIndex, fitSpans, type Span } from '#city/spans.ts';
@@ -81,6 +88,7 @@ import { loadCorridor } from './mile.ts';
 import { planMile } from '#city/mile/index.ts';
 import { census, pilotTrees, streetFurniture } from '#city/mile/street.ts';
 import { loadRelief } from './relief.ts';
+import { anchors } from '#city/grounding.ts';
 import { fittedHeight } from '#city/grades.ts';
 
 const input = cityWeb,
@@ -197,10 +205,12 @@ const records: Record<
     streetscape?: number[][];
     evidenceDigest?: string;
     fixtures?: string;
+    grounding?: string;
   }
 > = {};
 // The additive pass reads a matching procedural build. The removal pass
 // rebuilds every cell containing relief. Both leave the original intact.
+const grounding = (id: number) => sha(Buffer.from(JSON.stringify(anchors[id] ?? null)));
 const reuse = process.env.CITY_BASE_PACK ?? process.env.CASTLE_BASE_PACK;
 const rebuild = new Set([castleCell, ...localDecks.keys(), ...mileCells]);
 let copied = 0;
@@ -228,6 +238,7 @@ if (reuse) {
     const entry = previous.tiles[id];
     if (!entry || !Array.isArray(entry.facades)) throw Error('Incomplete base export');
     if (
+      entry.grounding !== grounding(id) ||
       district?.algorithm !== previous.districts?.algorithm ||
       (district &&
         entry.fixtures !== sha(Buffer.from(JSON.stringify(district.fixtures.get(id) ?? []))))
@@ -288,7 +299,7 @@ for (const [area, tileName] of tiles.entries()) {
     const group = streetGroup(id);
     if (!groups.has(group)) groups.set(group, compressed('streets-' + group + '.dat'));
     attachStreets(tile, id, groups.get(group)!);
-    fitSpans(tile.d, spans);
+    fitSpans(tile.d, spans, tile.w, tile.grade?.street);
     if (localDecks.has(id))
       prepareDecks(tile, id, id === deanCell ? compressed<DeanData>('dean.dat') : undefined);
     if (id === castleCell) prepareCastle(tile, compressed<Castle>('castle.dat'));
@@ -298,7 +309,16 @@ for (const [area, tileName] of tiles.entries()) {
     ctx.setTransform(2, 0, 0, 2, -2 * x, -2 * z);
     ctx.clearRect(x, z, span, span);
     if (district) airfield(ctx as unknown as CanvasRenderingContext2D, x, z, span);
-    drawCell(ctx as unknown as CanvasRenderingContext2D, streets, x, z, span);
+    drawCell(
+      ctx as unknown as CanvasRenderingContext2D,
+      bridgePaint(streets, tile.d).ground,
+      x,
+      z,
+      span,
+    );
+    if (district) quarterPaint(ctx as unknown as CanvasRenderingContext2D, x, z, span);
+    if (district) fuelPaint(ctx as unknown as CanvasRenderingContext2D, x, z, span);
+    if (district) airportArrows(ctx as unknown as CanvasRenderingContext2D, x, z, span);
     const pixels = ctx.getImageData(0, 0, raster, raster).data;
     // Centimetres modulo 65536, valid range -100 m to 555.35 m.
     // Encode scanline deltas with the same modular arithmetic.
@@ -406,13 +426,22 @@ for (const [area, tileName] of tiles.entries()) {
               return scene.facade(b, part, arch);
             },
             district
-              ? (m, b, info, part) => {
-                  if (royalBuilding(m, b, id, part)) {
+              ? (m, b, info, part, openings) => {
+                  if (quarterBuilding(m, b, id, part)) return true;
+                  if (fuelRoof(b[0])) return true;
+                  if (royalBuilding(m, b, id, part, openings)) {
                     if (!royalSites.has(b[0])) throw Error('Missing study for ' + b[0]);
                     return true;
                   }
                   const note = context?.campus(b, id, part);
-                  if (!note?.campus) return surveyLandmark(m, b, info);
+                  // User-supplied references have no public street photo record.
+                  if (!note?.campus) {
+                    const campus = campusSites.get(b[0]);
+                    if (!campus || campus.cell !== id || campus.part !== part || b[5])
+                      return surveyLandmark(m, b, info);
+                    campusBuilding(m, b, info, campus);
+                    return true;
+                  }
                   campusBuilding(m, b, info, note.campus);
                   record(changes, note.id, 'campus');
                   return true;
@@ -422,6 +451,10 @@ for (const [area, tileName] of tiles.entries()) {
         ),
       ];
     if (tile.streetModel) chunks.push(vertices(streetMesh(tile.streetModel)));
+    const station = district && fuelScene(id, true);
+    if (station) chunks.push(vertices(station));
+    const airport = district && airportScene(id, true);
+    if (airport) chunks.push(vertices(airport));
     if (gardens) chunks.push(vertices(gardens.mesh));
     if (district && id === city.grid.tileAt(basin[0] / 10, basin[1] / 10)) {
       chunks.push(vertices(rossFountain(ground)));
@@ -448,18 +481,29 @@ for (const [area, tileName] of tiles.entries()) {
         }
       }
     }
+    const buildings: number[][][] = [];
+    const openings: Record<number, [number[], number][]> = {};
+    for (const [part, b] of tile.b.entries()) {
+      if (b[5] === 'scott') continue;
+      const cuts = tile.openings?.[part];
+      if (cuts) openings[buildings.length] = cuts.map(([ring, , top]) => [ring, top]);
+      buildings.push(b[6]);
+    }
     const meta = Buffer.from(
       JSON.stringify({
         streetModel: tile.streetModel && nativeStreets(tile.streetModel),
         instances: scene?.items,
-        districtObstacles: scene?.circles,
+        districtObstacles: scene
+          ? [...scene.circles, ...airportObstacles(id), ...fuelObstacles(id)]
+          : undefined,
         circles: furniture
           ? [
               ...tile.t.map(([x, z, , h]) => [x, z, Math.min(5.3, h * 0.021) + 3]),
               ...furniture.obstacles,
             ]
           : undefined,
-        buildings: tile.b.filter((b) => b[5] !== 'scott').map((b) => b[6]),
+        buildings,
+        openings: tile.openings ? openings : undefined,
         walls: tile.w.concat(tile.castle ? castleBarriers(tile.castle) : []),
         passages: tile.p,
         decks: tile.d.concat(tile.boardwalk ?? [], id === terraceCell ? terraceEdges : []),
@@ -483,6 +527,7 @@ for (const [area, tileName] of tiles.entries()) {
     writeFileSync(join(output, id + '.tile'), bytes);
     records[id] = {
       hash: sha(bytes),
+      grounding: grounding(id),
       buildings: tile.b.length,
       streets: streets.length,
       ids: sha(Buffer.from(JSON.stringify([tile.b.map((b) => b[0]), streets]))),
@@ -576,7 +621,7 @@ writeFileSync(
       pilot,
       grid: city.grid,
       extension: city.northExtension,
-      obstacles: district ? [...monument, basin, ...squareObstacles] : monument,
+      obstacles: district ? [...monument, basin, ...squareObstacles, ...siteObstacles] : monument,
       clearances: routeLimits(compressed<Castle>('castle.dat')),
       portals,
       decks,

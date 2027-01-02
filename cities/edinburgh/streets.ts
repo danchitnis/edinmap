@@ -1,5 +1,5 @@
 import type { Street } from './data.ts';
-const palette = {
+export const palette = {
   tar: '#50555a',
   slab: '#b6ad9e',
   sett: '#88786a',

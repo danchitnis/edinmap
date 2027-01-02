@@ -25,7 +25,7 @@ With matching release inputs in `public/` and `build/desktop/release/edinburgh`,
 
 Use a full clone with a clean working tree on `main`. Install Node 24 or 26 and the dependencies with `npm ci`. Use LF line endings for the checked map data on every platform. Have the [web data and previews](city.md#rebuild-the-assets), [full desktop pack](desktop.md) in `build/desktop/edinburgh` and an offline Cargo cache ready. The verifier needs a Rust toolchain and native build dependencies. Node creates the TAR and ZIP files on all three platforms. The CLI can verify existing packages without Cargo. The signed Mac viewer still requires macOS.
 
-Restore the [reviewed rendering files](blender-materials.md) in `data/edinburgh/blender/`. The Mac archive includes `materials.bin` and `landmarks.bin`. The web archive also includes `facades.bin`. Preparation requires the nine reviewed editable scenes for a separate artist download. Packaging builds the verifier offline and checks the existing city data. Rebuild changed data before packaging.
+Restore the [reviewed rendering files](blender-materials.md) in `data/edinburgh/blender/`. The Mac archive includes `materials.bin` and `landmarks.bin`. The web archive also includes `facades.bin`. Preparation requires the eleven reviewed editable scenes for a separate artist download. Packaging builds the verifier offline and checks the existing city data. Rebuild changed data before packaging.
 
 ```sh
 npm run release:prepare
@@ -35,7 +35,7 @@ With no stable local tags or local release backup the first version comes from `
 
 When the installed launcher owns `build/desktop/edinburgh` through a symlink, preparation uses a separate full pack in `build/desktop/release/edinburgh`. Leave the installed app and preview running. To build that pack from the release database in `public/` with the original castle photograph available, use a fresh output directory and run `npm run city:pack -- build/desktop/release/edinburgh --castle-photo`. Keep `CITY_STREET_STAGE` unset for releases. The web manifest and the desktop pack must match. Provisional timetable previews cannot be packaged.
 
-Preparation checks the Git index and history, web manifest, previews, native index and geometry. It writes to `build/releases/<tag>.partial`, verifies checksums, then renames the directory to `build/releases/<tag>`. An existing directory is never overwritten. If preparation failed, inspect the partial output and move it aside before retrying.
+Preparation checks the Git index and history, web manifest, previews, native index, geometry, terrain anchors and lamp positions. It checks the editable projects against the [reviewed scene hashes](../cities/edinburgh/pipeline/blender-sources.json). It writes to `build/releases/<tag>.partial`, verifies checksums, then renames the directory to `build/releases/<tag>`. An existing directory is never overwritten. If preparation failed, inspect the partial output and move it aside before retrying.
 
 Use the exact version printed by preparation in place of `v0.1.0` throughout this example.
 
@@ -47,7 +47,7 @@ This local check verifies the commit and tag recorded in `source.txt`, filenames
 
 | File | Purpose |
 | --- | --- |
-| `blender-sources.zip` | Optional download of nine editable Blender projects and credits. Neither viewer requires it. |
+| `blender-sources.zip` | Optional download of eleven editable Blender projects, including the city landmarks and standalone Nucleus building, plus credits. Neither viewer requires it. |
 | `web-v1.tar` | Web cells, meshes, streets, previews, metadata and web credits |
 | `edinburgh-v1.tar.aaa`, then `.aab` etc. as needed | One complete city, split into 1,900 MiB parts for [GitHub's per-file limit](https://docs.github.com/en/repositories/releasing-projects-on-github/about-releases) |
 | `city.json`, `database-files.txt` | Native index and web city file inventory |

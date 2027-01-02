@@ -38,7 +38,34 @@ export function track(m: Batch, a: V, b: V, start: number, detailed: boolean, br
     strip(v, 0.14, v, 0.29, 0x754932);
     strip(u, 0.29, v, 0.29, 0xd6d8d6);
   }
-  if (bridge) strip(-1.86, -1.2, 1.86, -1.2, 0x595d5c);
+  if (bridge) {
+    strip(-1.86, -1.2, 1.86, -1.2, 0x474744);
+    if (detailed)
+      for (const sign of [-1, 1]) {
+        // Riveted plate girders, flange lips and stiffeners. Keep the
+        // underside at the surveyed rail clearance on skew crossings too.
+        const w = sign * 1.86;
+        strip(w, 0.24, w, -1.16, 0x4f5958);
+        for (const y of [-1.18, 0.22]) {
+          strip(w - 0.12, y, w + 0.12, y, 0x7b8079);
+          strip(w + sign * 0.12, y, w + sign * 0.12, y + 0.07, 0x303b3b);
+        }
+        const count = Math.ceil(len / 1.6);
+        for (let j = 0; j < count; j++) {
+          const t = j / count;
+          m.box(
+            a[0] + t * dx - (dz * w) / len,
+            a[1] + t * (b[1] - a[1]) - 1.17,
+            a[2] + t * dz + (dx * w) / len,
+            0.095,
+            1.43,
+            0.16,
+            0x677271,
+            Math.atan2(dz, dx),
+          );
+        }
+      }
+  }
   return start + len;
 }
 

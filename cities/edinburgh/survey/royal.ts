@@ -10,6 +10,7 @@ import { nationalLibrary, centralLibrary } from './libraries.ts';
 // Measured footprint coordinates are local metres. Heights and ornament are
 // interpretations of the views in studies.json.
 import { type Batch, type V, masonryStyle } from '../../../shared/geometry.ts';
+import type { Opening } from '../access.ts';
 import type { Building } from '../data.ts';
 import { building } from '../mesh.ts';
 const stone = 0xa0917b,
@@ -183,7 +184,7 @@ function earth(m: Batch, b: Building, y: number) {
     for (let i = -4; i <= 4; i++) f.bar([i * 7, 0, side * 15], [i * 7, 9, side * 17], 0.16, ivory);
   }
 }
-function chambers(m: Batch, b: Building, y: number) {
+function chambers(m: Batch, b: Building, y: number, openings?: Opening[]) {
   // Open the street screen while keeping the wings and inner courtyard.
   const outer = b[6][0]!,
     inner = b[6][1]!;
@@ -206,7 +207,20 @@ function chambers(m: Batch, b: Building, y: number) {
     -11279,
     ...outer.slice(end),
   ];
-  building(m, [b[0], b[1], 274, 2, 1, '', [u]], [], true, { c: 0xa3957e });
+  // The hand-built screen already spans the High Street entrances.
+  // Only line the passage that continues through the back of the U.
+  const rear = openings?.filter(([ring]) => ring.some((v, i) => i % 2 === 1 && v < -11380));
+  building(
+    m,
+    [b[0], b[1], 274, 2, 1, '', [u]],
+    [],
+    true,
+    { c: 0xa3957e },
+    undefined,
+    undefined,
+    undefined,
+    rear,
+  );
   const f = local(m, 3272.55, y + 4.35, -1126.2, -0.174);
   for (let i = 0; i <= 7; i++) {
     const x = (i - 3.5) * 3.82;
@@ -400,11 +414,17 @@ export function matchesRoyalBuilding(b: Building, cell: number, part: number) {
   const site = designs.get(b[0]);
   return !!site && site[0] === cell && site[1] === part && b[5] === site[2];
 }
-export function royalBuilding(m: Batch, b: Building, cell: number, part: number) {
+export function royalBuilding(
+  m: Batch,
+  b: Building,
+  cell: number,
+  part: number,
+  openings?: Opening[],
+) {
   const site = designs.get(b[0]);
   if (!site) return false;
   if (!matchesRoyalBuilding(b, cell, part)) throw Error('Changed Edinburgh study site ' + b[0]);
   m.anchor = b[1] / 10;
-  site[3](m, b, m.anchor);
+  site[3](m, b, m.anchor, openings);
   return true;
 }

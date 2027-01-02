@@ -425,7 +425,14 @@ impl Game {
         self.try_landing();
     }
     fn land_vehicle(&mut self, focus: Vec2, yaw: f32, model: Model) {
-        let sample = |p, last| self.city.floor(&self.tiles, p, last);
+        let sample = |p, last| {
+            self.city.floor_with_clearance(
+                &self.tiles,
+                p,
+                last,
+                if model == Model::Car { 1.38 } else { 0. },
+            )
+        };
         let (pose, id) = match model {
             Model::Car => (edinmap_travel::car::landing(focus, yaw, sample), "car"),
             Model::Motorbike => (
@@ -571,14 +578,34 @@ impl Game {
         }
         self.nav.active = false;
     }
-    pub fn update_map(&mut self, dt: f32) {
+    pub fn update_map(&mut self, dt: f32, pad: crate::gamepad::Controls) {
+        // Land at the displayed centre, without moving it on the button frame.
+        if let Some(mode) = pad.select {
+            self.start_travel(mode);
+            return;
+        }
         let held = |k| i32::from(self.keys.contains(&k)) as f32;
+        let arrows = Vec2::new(
+            held(Key::ArrowRight) - held(Key::ArrowLeft),
+            held(Key::ArrowUp) - held(Key::ArrowDown),
+        );
         let orbit = self.nav.orbit;
-        let right = orbit.right().xz();
-        let delta = right * (held(Key::ArrowRight) - held(Key::ArrowLeft))
-            + right.perp() * (held(Key::ArrowDown) - held(Key::ArrowUp));
-        if delta != Vec2::ZERO {
-            self.pan_to(self.target() + delta * orbit.distance * 0.45 * dt)
+        let stick = Vec2::new(pad.steer, pad.forward).clamp_length_max(1.);
+        let pan = arrows * 0.45 + stick * 0.55;
+        if pan != Vec2::ZERO {
+            let right = orbit.right().xz();
+            let delta = right * pan.x - right.perp() * pan.y;
+            self.pan_to(self.target() + delta * orbit.distance * dt);
+        }
+        self.nav.orbit.yaw += pad.look * dt * 1.7;
+        if pad.pitch != 0. && (!orbit.flat || pad.pitch > 0.) {
+            // Leave the overhead view gradually instead of restoring the old tilt.
+            let tilt = if orbit.flat { 0. } else { orbit.tilt };
+            self.nav.orbit.flat = false;
+            self.nav.orbit.tilt = (tilt + pad.pitch * dt).clamp(0.01, 1.25);
+        }
+        if pad.lift != 0. {
+            self.zoom(self.size() * 0.5, (-pad.lift * dt * 1.8).exp());
         }
         self.try_landing();
     }

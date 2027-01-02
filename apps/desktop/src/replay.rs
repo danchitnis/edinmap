@@ -18,13 +18,29 @@ pub fn compare(city: &City, path: &str) -> Result<()> {
     let samples: Vec<Sample> = serde_json::from_slice(&std::fs::read(path)?)?;
     ensure!(!samples.is_empty(), "Empty walking replay");
     let mut tiles = HashMap::new();
-    for s in &samples {
-        if let Some(id) = city.grid.tile(Vec2::new(s.x, s.z)) {
+    let mut load = |p: Vec2| -> Result<()> {
+        if let Some(id) = city.grid.tile(p) {
             if let std::collections::hash_map::Entry::Vacant(e) = tiles.entry(id) {
                 let mut tile = city.load(id)?;
                 tile.vertices = Vec::new();
                 tile.texture = Vec::new();
                 e.insert(tile);
+            }
+        }
+        Ok(())
+    };
+    for s in &samples {
+        let start = Vec2::new(s.x, s.z);
+        load(start)?;
+        if let Some(end) = s.drive {
+            // A tyre or bumper can be on the adjoining tile even when both
+            // route endpoints are inside this one. Match the live map halo.
+            for p in [start, Vec2::from_array(end)] {
+                for dx in [-3., 3.] {
+                    for dz in [-3., 3.] {
+                        load(p + Vec2::new(dx, dz))?;
+                    }
+                }
             }
         }
     }
@@ -57,8 +73,10 @@ pub fn compare(city: &City, path: &str) -> Result<()> {
             use edinmap_travel::{car, Input, TravelMode};
             let delta = Vec2::from_array(end) - p;
             let yaw = delta.x.atan2(-delta.y);
-            let mut pose = car::landing(p, yaw, |q, last| city.floor(&tiles, q, last))
-                .ok_or_else(|| anyhow::anyhow!("{} cannot place car at {p}", s.label))?;
+            let mut pose = car::landing(p, yaw, |q, last| {
+                city.floor_with_clearance(&tiles, q, last, 1.38)
+            })
+            .ok_or_else(|| anyhow::anyhow!("{} cannot place car at {p}", s.label))?;
             ensure!(pose.position.xz() == p, "{} start displaced", s.label);
             let mut vehicle = car::Car::default();
             let input = Input {
@@ -67,7 +85,9 @@ pub fn compare(city: &City, path: &str) -> Result<()> {
                 ..Default::default()
             };
             for _ in 0..360 {
-                let frame = vehicle.tick(pose, input, &|q, y| city.floor(&tiles, q, Some(y)));
+                let frame = vehicle.tick(pose, input, &|q, y| {
+                    city.floor_with_clearance(&tiles, q, Some(y), 1.38)
+                });
                 ensure!(!frame.blocked, "{} blocked at {}", s.label, pose.position);
                 pose = frame.body;
                 if pose.position.xz().distance(p) >= delta.length() {

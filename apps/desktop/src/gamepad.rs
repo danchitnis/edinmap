@@ -100,7 +100,7 @@ impl Adapter {
         Controls::default()
     }
 
-    fn read(&mut self, axes: [f32; 8], buttons: i32) -> Controls {
+    pub(super) fn read(&mut self, axes: [f32; 8], buttons: i32) -> Controls {
         if buttons < 0 {
             *self = Self::default();
             return Controls::default();

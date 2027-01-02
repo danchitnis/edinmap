@@ -1,9 +1,12 @@
+import { faceLevel } from './grounding.ts';
+import { barrier, faceCuts, linePassages, type Opening } from './access.ts';
 import { spacing } from './survey/housing.ts';
 import type { Surface } from './frontages.ts';
 import { crownOffset } from './crown.ts';
 import { castleBuildings } from './castle.ts';
 import { castleMesh } from './castleMesh.ts';
 import { stationCell } from './dean.ts';
+import { bridgePaint } from './bridgePaint.ts';
 import { spanMeshes } from './spans.ts';
 import { deckMeshes } from './deanMesh.ts';
 import { arches, boardwalk, shopfronts, terraceWalk } from './arches.ts';
@@ -102,6 +105,7 @@ export function building(
   grade?: Grade,
   reliefEdge?: ReadonlySet<number>,
   finish?: Surface,
+  openings?: Opening[],
 ) {
   const [id, base, height, kind, , name, rings] = b;
   if (openModels.includes(name)) return;
@@ -155,6 +159,7 @@ export function building(
   }
   if (
     !name &&
+    !openings &&
     Array.isArray(extra?.parts) &&
     extra.parts.length &&
     extra.parts.every(
@@ -185,6 +190,7 @@ export function building(
   const y = shops ? 86.94 : arcade ? 87 : base / 10;
   m.anchor = y;
   const h = shops ? 0 : name === 'balmoral' ? 29 : (profile?.[1] ?? height) / 10 + (base / 10 - y);
+  if (openings) linePassages(m, openings, detail);
   const color = finish?.color ?? extra?.c ?? stone[kind]! - (id % 8) * 0x020202;
   const contours = rings.map((r) => {
     const points: Vector2[] = [];
@@ -307,12 +313,14 @@ export function building(
       if (length < 0.01) continue;
       const mx = (a.x + end.x) / 2,
         mz = (a.y + end.y) / 2;
+      const local = ring === outer && !name ? faceLevel(b, i) : undefined;
       const street =
-        ring === outer && !name
+        local ??
+        (ring === outer && !name
           ? grade
             ? fittedHeight(grade, mx, mz, frontage(mx, mz, y))
             : frontage(mx, mz, y)
-          : y;
+          : y);
       const selected = ring === outer && reliefEdge?.has(i);
       const skin = selected ? undefined : finish;
       const rise = eave - street;
@@ -384,7 +392,9 @@ export function building(
       const near = passages.length
         ? passages.filter((e) => edgePoint(e, a.x * 10, a.y * 10).dist < length * 10 + 22)
         : [];
-      if (near.length) for (let k = 1; k < length; k++) cuts.push(k / length);
+      const portals = openings ? faceCuts(openings, a, end) : [];
+      for (const { lo, hi } of portals) cuts.push(lo, hi);
+      if (!openings && near.length) for (let k = 1; k < length; k++) cuts.push(k / length);
       cuts.sort((a, b) => a - b);
       for (let k = 1; k < cuts.length; k++) {
         const lo = cuts[k - 1]!,
@@ -392,8 +402,12 @@ export function building(
         if (hi - lo < 0.000001) continue;
         const p = a.clone().lerp(end, lo),
           q = a.clone().lerp(end, hi);
-        const gap = near.some((e) => edgePoint(e, (p.x + q.x) * 5, (p.y + q.y) * 5).dist < 14);
-        const floor = gap ? street + 3.6 : y - 20;
+        const portal = portals.find(
+          ({ lo: l, hi: r }) => (lo + hi) * 0.5 >= l && (lo + hi) * 0.5 <= r,
+        );
+        const gap =
+          !openings && near.some((e) => edgePoint(e, (p.x + q.x) * 5, (p.y + q.y) * 5).dist < 14);
+        const floor = portal ? Math.min(portal.top, eave) : gap ? street + 3.6 : y - 20;
         const u = roof(p),
           v = roof(q);
         const top = Math.min(eave, u[1], v[1]);
@@ -460,11 +474,22 @@ export function building(
         if (pitch) m.quad([p.x, top, p.y], [q.x, top, q.y], v, u, color);
       }
       if (shops) continue;
-      if (skin && entry && length / bays >= 1.9 && rise / rows > 2.5) {
+      if (
+        !portals.some(
+          (p) =>
+            entry &&
+            (entry.bay + 0.5) / bays >= p.lo - 0.8 / length &&
+            (entry.bay + 0.5) / bays <= p.hi + 0.8 / length,
+        ) &&
+        skin &&
+        entry &&
+        length / bays >= 1.9 &&
+        rise / rows > 2.5
+      ) {
         const at = a.clone().lerp(end, (entry.bay + 0.5) / bays);
         if (!near.some((e) => edgePoint(e, at.x * 10, at.y * 10).dist < 18)) {
           const angle = Math.atan2(end.y - a.y, end.x - a.x);
-          const sill = grade ? fittedHeight(grade, at.x, at.y, y) : street;
+          const sill = local ?? (grade ? fittedHeight(grade, at.x, at.y, street) : street);
           const height = Math.max(2.45, (rise / rows) * 0.84);
           m.anchor = sill;
           // Cover the procedural window with a stone reveal and transom.
@@ -493,11 +518,15 @@ export function building(
       }
       if (ring === outer && extra?.d && h > 2.4)
         for (const [edge, dm] of extra.d) {
+          if (
+            portals.some((p) => dm / 10 >= length * p.lo - 0.65 && dm / 10 <= length * p.hi + 0.65)
+          )
+            continue;
           if (edge !== i || dm < 5 || dm > length * 10 - 5) continue;
           const centre = a.clone().lerp(end, dm / (10 * length));
           if (near.some((e) => edgePoint(e, centre.x * 10, centre.y * 10).dist < 18)) continue;
           const angle = Math.atan2(end.y - a.y, end.x - a.x);
-          const sill = grade ? fittedHeight(grade, centre.x, centre.y, y) : street;
+          const sill = local ?? (grade ? fittedHeight(grade, centre.x, centre.y, street) : street);
           m.anchor = sill;
           m.box(centre.x, sill - 0.15, centre.y, 1.25, 2.5, 0.19, 0x383129, angle);
           if (detail) {
@@ -533,6 +562,7 @@ export function building(
         );
         if (
           h > 5 &&
+          !portals.some(({ top }) => top > (skin ? street + rise / rows : y + 3.35)) &&
           (!skin ||
             skin.family === 'ashlar' ||
             skin.family === 'tenement' ||
@@ -638,6 +668,7 @@ export type BuildingOverride = (
   b: Building,
   info: Detail | undefined,
   part: number,
+  openings?: Opening[],
 ) => boolean;
 export function geometry(
   tile: Tile,
@@ -648,7 +679,10 @@ export function geometry(
 ) {
   const m = new Batch();
   for (const [index, b] of tile.b.entries())
-    if ((!tile.castle || !castleBuildings.has(b[0])) && !override?.(m, b, tile.f?.[index], index))
+    if (
+      (!tile.castle || !castleBuildings.has(b[0])) &&
+      !override?.(m, b, tile.f?.[index], index, tile.openings?.[index])
+    )
       building(
         m,
         b,
@@ -658,6 +692,7 @@ export function geometry(
         tile.grade,
         reliefEdges?.get(index),
         finishes?.(b, index),
+        tile.openings?.[index],
       );
   if (tile.castle) castleMesh(m, tile.castle, detail);
   for (const t of tile.t) if (t[9] !== 0) plant(m, t, detail);
@@ -676,7 +711,7 @@ export function geometry(
       ]);
     }
   }
-  spanMeshes(m, tile.d, tile.metalWalk);
+  spanMeshes(m, tile.d, tile.metalWalk, bridgePaint(tile.s ?? [], tile.d).decks, tile.w, detail);
   m.followElevation = true;
   for (const [x, z, u, v, y, h] of tile.retaining ?? []) {
     m.quad(
@@ -689,16 +724,11 @@ export function geometry(
     );
   }
   m.followElevation = false;
-  if (detail)
-    for (const [x, z, u, v, y, h] of tile.w) {
-      m.anchor = (y + h) / 20;
-      m.quad(
-        [x / 10, y / 10 - 1, z / 10],
-        [u / 10, h / 10 - 1, v / 10],
-        [u / 10, h / 10 + 1.2, v / 10],
-        [x / 10, y / 10 + 1.2, z / 10],
-        0x978574,
-      );
-    }
+  for (const edge of tile.w) {
+    const [, , , , y, h] = edge;
+    m.anchor = (y + h) / 20;
+    // Unmatched and historical tiles still get a capped, solid wall.
+    barrier(m, edge, tile.barriers?.get(edge) ?? 612, detail);
+  }
   return m.finish();
 }

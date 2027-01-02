@@ -98,6 +98,7 @@ export function travelController({
   const notices = imagery.parentElement!;
   const retryLabel = imagery.textContent;
   function travelSettings(active: boolean) {
+    syncVibration();
     const label = driving ? 'Driving settings' : flying ? 'Drone settings' : 'Walk settings';
     document.querySelector<HTMLElement>('#car-wind')!.hidden = !active || !driving;
     adjust.title = label;
@@ -129,7 +130,7 @@ export function travelController({
   const chartImage = chart.querySelector('.walk-chart')!;
   const imageLabel = chartImage.getAttribute('aria-label')!;
   const surface = (x: number, z: number, previous?: number) =>
-    city.floor(x, z, ground(x, z), previous);
+    city.floor(x, z, ground(x, z), previous, driving === 'car' ? 1.38 : 0);
   // Wheel contacts stop at the first failed probe. Chase-camera probes
   // later in the same tick must not overwrite the reason for that stop.
   const blockedHint = 'Blocked · Reverse or steer away';
@@ -151,14 +152,13 @@ export function travelController({
     // Storage is optional in private sessions.
   }
   function syncVibration() {
-    vibration.strength = vibrationOption.checked ? strength.valueAsNumber : 0;
-    vibrationControls.hidden = !vibrationOption.checked;
-    vibrationTest.disabled =
-      !vibration.available || !vibrationOption.checked || !strength.valueAsNumber;
+    vibration.strength = driving && vibrationOption.checked ? strength.valueAsNumber : 0;
+    document.querySelector<HTMLElement>('#vibration-option')!.hidden = !driving;
+    vibrationControls.hidden = !driving || !vibrationOption.checked;
+    vibrationTest.disabled = !vibration.available || !vibration.strength;
   }
   vibration.onAvailability = syncVibration;
   vibrationTest.onclick = () => vibration.test();
-  syncVibration();
   function saveVibration() {
     vibration.stop();
     syncVibration();
@@ -505,8 +505,8 @@ export function travelController({
     delete vehicle.visual;
     audio?.close();
     audio = undefined;
-    travelSettings(false);
     driving = false;
+    travelSettings(false);
     delete main.dataset.car;
     returning = ready = false;
     clear();
@@ -664,14 +664,6 @@ export function travelController({
       refresh();
       return;
     }
-    const feedback =
-      vibrationOption.checked &&
-      vibration.strength > 0 &&
-      vibration.armed &&
-      vibration.available &&
-      !returning &&
-      !waitForNeutral &&
-      blend === 1;
     if (driving) {
       const { f, s } = walkingInput(
         keys,
@@ -693,7 +685,14 @@ export function travelController({
         windSpeed.valueAsNumber,
         windFrom.valueAsNumber,
       );
-      if (feedback) {
+      if (
+        vibration.strength > 0 &&
+        vibration.armed &&
+        vibration.available &&
+        !returning &&
+        !waitForNeutral &&
+        blend === 1
+      ) {
         const controlling = !!(
           controller.triggers ||
           controller.y ||
@@ -753,9 +752,6 @@ export function travelController({
         blend === 1 && !returning ? dt : 0,
         controller,
       );
-      const startX = target.x,
-        startZ = target.z,
-        startAltitude = altitude;
       heading = delta.yaw;
       yaw += delta.turn;
       pitch = MathUtils.clamp(pitch + delta.pitch, -1.5, 1.5);
@@ -763,14 +759,6 @@ export function travelController({
       target.z = MathUtils.clamp(target.z + delta.dz, region.top + 1, region.south - 1);
       target.y = ground(target.x, target.z) ?? target.y;
       altitude = MathUtils.clamp(altitude + delta.dy, Math.max(1, target.y + 1), ui.flight.ceiling);
-      if (feedback) {
-        const moving = controller.x || controller.y || controller.triggers;
-        const speed =
-          moving && dt > 0
-            ? Math.hypot(target.x - startX, target.z - startZ, altitude - startAltitude) / dt
-            : 0;
-        vibration.play(runtime.flyFeedback(dt, speed));
-      }
       instruments.show(altitude - target.y, heading, yaw);
       if (keys.size || forward || side) refresh();
     } else {
@@ -786,15 +774,12 @@ export function travelController({
       const dirZ = input ? (-f * cos - s * sin) / input : -cos;
       const fromX = target.x,
         fromZ = target.z;
-      let stopped = false;
       if (input && blend === 1 && !returning) {
         const base =
           speed.valueAsNumber * (sprint || controller.fast ? 2.5 / Number(speed.defaultValue) : 1);
         const frame = runtime.tick(target, -yaw, pitch, dt, f, s, keys, base);
         target.fromArray(frame.position);
-        const blocked = frame.blocked;
-        stopped = blocked;
-        const note = blocked
+        const note = frame.blocked
           ? (city.floorNotice ?? 'Route blocked · Try another direction')
           : hint();
         if (tip.textContent !== note) tip.textContent = note;
@@ -808,13 +793,6 @@ export function travelController({
       )
         target.y = floor;
       if (blend === 1 && !returning) {
-        if (feedback) {
-          const stepping = !!(controller.x || controller.y);
-          const distance = stepping ? Math.hypot(target.x - fromX, target.z - fromZ) : 0;
-          vibration.play(
-            runtime.walkFeedback(dt, distance, +(stepping && stopped), +controller.fast),
-          );
-        }
         const profile = walkProfile(target, dirX, dirZ, surface);
 
         overlay.show(profile, dt ? Math.hypot(target.x - fromX, target.z - fromZ) / dt : 0);

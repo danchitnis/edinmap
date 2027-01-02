@@ -5,7 +5,13 @@ import { gunzipSync } from 'node:zlib';
 import { join } from 'node:path';
 import { cityPython, desktopPack, installedStage, webStage } from './paths.ts';
 import { createHash } from 'node:crypto';
-import { merchantStreet, streetRoutes, streetSamples } from '#city/streetRoutes.ts';
+import {
+  accessWalks,
+  courtyardRoutes,
+  merchantStreet,
+  streetRoutes,
+  streetSamples,
+} from '#city/streetRoutes.ts';
 
 const [mode, name, archive] = process.argv.slice(2);
 if (!mode || !name || !/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,48}$/.test(name))
@@ -43,6 +49,10 @@ function routes() {
   const file = join(work, 'replay.json');
   run(process.execPath, 'tools/routes.ts', file);
   viewer('--replay', file);
+  run('tools/travel.sh');
+  const stations = join(work, 'fuel-drives.json');
+  run(process.execPath, 'tools/fuel-routes.ts', stations);
+  viewer('--replay', stations);
   for (const [i, route] of streetRoutes.entries()) {
     const samples = streetSamples(route);
     const path = join(work, 'route-' + i + '.json');
@@ -56,6 +66,16 @@ function routes() {
     JSON.stringify([merchantStreet(0), merchantStreet(50), merchantStreet(0)]),
   );
   viewer('--walk-route', merchant);
+  for (const [name, points] of Object.entries(accessWalks)) {
+    const file = join(work, name + '.json');
+    writeFileSync(file, JSON.stringify([...points, ...points.slice(0, -1).reverse()]));
+    viewer('--walk-route', file);
+  }
+  for (const [i, { start, end }] of courtyardRoutes.entries()) {
+    const file = join(work, 'courtyard-' + i + '.json');
+    writeFileSync(file, JSON.stringify([start, end, start]));
+    viewer('--walk-route', file);
+  }
 }
 switch (mode) {
   case 'fetch':
@@ -116,7 +136,9 @@ switch (mode) {
       throw Error('Web lamp positions or masks differ from this street pack. Re-export lamps.bin.');
     run(process.execPath, 'tools/street-audit.ts');
     routes();
+    run(process.execPath, 'tools/check-bridge-paint.ts', join(work, 'bridge-paint.json'));
     run(process.execPath, 'tools/check-heights.ts', pack);
+    run(process.execPath, 'tools/check-grounding.ts', pack);
     viewer('--walk-route', 'cities/edinburgh/mile/route.json');
     run(process.execPath, 'tools/check-districts.ts', pack);
     break;

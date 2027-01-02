@@ -88,16 +88,31 @@ fn packedCity(p:vec4i,cell:u32)->Output{
  v.uv=vec2f(style.yz)*.1;
  return v;
 }
-struct Shadow { @builtin(position) pos:vec4f, @location(0) world:vec3f, @location(1) @interpolate(flat) kind:i32 }
+// UV.x counts pickets, UV.y is the fraction of the fence's height.
+fn ironGap(uv:vec2f)->bool {
+ let bar=abs(fract(uv.x+.5)-.5);
+ if uv.y>1.25 {
+   let h=uv.y-2.;
+   let post=abs(fract(uv.x/13.+.5)-.5)<.025;
+   let rail=min(abs(h-.18),abs(h-.78))<.039;
+   return !post && !rail && (bar>.28 || h>.94-max(0.,bar-.13)*.23 || h<.015);
+ }
+ let rail=min(abs(uv.y-.14),abs(uv.y-.87));
+ let finial=uv.y>.9 && bar<.17*(1.-abs(uv.y-.95)*20.);
+ return uv.y<.02 || (bar>.084 && rail>.022 && !finial);
+}
+struct Shadow { @location(2) uv:vec2f, @builtin(position) pos:vec4f, @location(0) world:vec3f, @location(1) @interpolate(flat) kind:i32 }
 // The right half of the High atlas covers 1.4 km in light space.
 fn districtClip(p:vec4f)->vec4f {
  return p*vec4f(.25,.25,.5,1.);
 }
-@vertex fn caster(@location(0) p:vec3f,@location(1) info:vec3f,@builtin(instance_index) cascade:u32)->Shadow {
+@vertex fn caster(@location(0) p:vec3f,@location(1) info:vec3f,@location(2) uv:vec2f,@builtin(instance_index) cascade:u32)->Shadow {
  let q=scene.shadow*vec4f(p,1.);
- return Shadow(clip(select(q,districtClip(q),cascade==1u)),p,i32(ceil(info.z)));
+ return Shadow(uv,clip(select(q,districtClip(q),cascade==1u)),p,i32(ceil(info.z)));
 }
 @fragment fn cut(v:Shadow) {
+ if v.kind == -25 {discard;}
+ if v.kind == -14 && ironGap(v.uv){discard;}
  if v.kind == -1 && canopy(v.world) {discard;}
 }
 fn daylightVisibility(p:vec3f,n:vec3f)->f32 {
@@ -175,6 +190,10 @@ fn paving(world:vec3f,base:vec3f,footprint:vec2f)->vec3f {
  let pixel=fwidth(v.uv);
  let grain=fwidth(v.world.xz);
  let span=fwidth(v.world);
+ if v.kind == -25 {
+   if dot(v.uv,v.uv)>1. {discard;}
+   return vec4f(airfieldLens(v),1.);
+ }
  if v.kind<= -21 && v.kind>= -24 {return vec4f(fixtureColour(v,scene.viewport.w),1.);}
  let heightPixel=span.y;
  let d=length(v.relative);
@@ -184,6 +203,10 @@ fn paving(world:vec3f,base:vec3f,footprint:vec2f)->vec3f {
  let range=reach()+45.;
  let foliage=select(0.,1.-smoothstep(.62*range,range,d),baked() && scene.quality.x>=2.);
  var c=v.color;
+ if v.kind == -14 {
+  if ironGap(v.uv){discard;}
+  c*=1.25-.55*fract(v.uv.x+.5);
+ }
  if v.kind == -16 {
   let facing=abs(dot(view,n));
   if foliage<=0. || facing<.42 {discard;}
@@ -195,7 +218,16 @@ fn paving(world:vec3f,base:vec3f,footprint:vec2f)->vec3f {
   n=normalize(up*.82+n*.42+vec3f(rgb.r-.4,0.,rgb.g-.38)*.78);
   return lightSurface(v,n,view,c,true);
  }
- if leaf && (canopy(v.world) || foliage>=1. || leafNoise(v.world*5.)<foliage){discard;}
+ // Hedges have no crown coordinates or replacement spray instances.
+ // Keep their outer leaves when nearby tree crowns switch to sprites.
+ let hedge=leaf && v.uv.x==0. && v.uv.y< -3.9;
+ if leaf && (canopy(v.world) || (!hedge && (foliage>=1. || leafNoise(v.world*5.)<foliage))){discard;}
+ if hedge {
+   let cluster=leafNoise(v.world*2.4);
+   let fleck=leafNoise(v.world*13.);
+   c*=.55+.48*cluster+.54*fleck;
+   n=normalize(n+vec3f(cluster-.5,fleck-.24,.5-cluster)*.6);
+ }
  if v.kind>0 {
   let fade=smoothstep(.25,.9,max(pixel.x,pixel.y));
   if fade<1. || scene.solar.w>0. {c=mix(dressedWall(v,n,view,pixel,amount,fade),c,fade);}

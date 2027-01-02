@@ -1,3 +1,6 @@
+import { quarterBuilding } from './survey/quarter.ts';
+import { fuelScene, fuelRoof } from './survey/fuel.ts';
+import { airportScene } from './survey/airside.ts';
 import { streetMesh } from './streetModel.ts';
 import { castleCell, prepareCastle, type Castle } from './castle.ts';
 import { deanCell, prepareDecks, localDecks, type DeanData } from './dean.ts';
@@ -41,15 +44,17 @@ export async function prepareLocal(
 }
 // Match both the source footprint and its tile slot before replacing a model.
 // The skyline and the two near levels share the same silhouette.
-export function webBuilding(id: number): BuildingOverride {
-  return (m, b, info, part) => {
-    if (matchesRoyalBuilding(b, id, part)) return royalBuilding(m, b, id, part);
+export function webBuilding(id: number, detail = true): BuildingOverride {
+  return (m, b, info, part, openings) => {
+    if (quarterBuilding(m, b, id, part, detail)) return true;
+    if (fuelRoof(b[0])) return true;
+    if (matchesRoyalBuilding(b, id, part)) return royalBuilding(m, b, id, part, openings);
     const site = campusSites.get(b[0]);
     if (site && site.cell === id && site.part === part && !b[5]) {
-      campusBuilding(m, b, info, site);
+      campusBuilding(m, b, info, site, detail);
       return true;
     }
-    return landmark(m, b, info);
+    return landmark(m, b, info, detail);
   };
 }
 export function landmarkNeeded(id: number, data: Tile, b: Building, part: number) {
@@ -69,10 +74,14 @@ export function webGeometry(id: number, data: Tile, detail: boolean, plans?: Fro
       detail,
       undefined,
       (_, part) => surface(plans?.[part]),
-      webBuilding(id),
+      webBuilding(id, detail),
     ),
   ];
   if (data.streetModel) buffers.push(streetMesh(data.streetModel));
+  const station = fuelScene(id, detail);
+  if (station) buffers.push(station);
+  const airport = airportScene(id, detail);
+  if (airport) buffers.push(airport);
   if (gardens) buffers.push(gardens.mesh);
   if (id === fountainCell) buffers.push(rossFountain());
   return buffers;

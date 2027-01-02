@@ -1,8 +1,12 @@
+import { linePassages, faceCuts, type Opening } from '../access.ts';
 import { ShapeUtils, Vector2 } from 'three';
 // Edinburgh airfield. Source geometry in grid decimetres, rebuilt by
 // pipeline/airfield.py. Keep paint separate from navigation and walkable grade.
 import type { Batch } from '../../../shared/geometry.ts';
 import type { Building } from '../data.ts';
+import { stands } from './aircraft.ts';
+import { forecourtPaint } from './forecourt.ts';
+import { letters } from './architecture.ts';
 import { local } from './frame.ts';
 import field from './airfield.json' with { type: 'json' };
 
@@ -85,9 +89,43 @@ function strip(
   );
 }
 
+// Clip the panels, beams and uprights to the same opening, including
+// portals which turn a corner between two short perimeter segments.
+function panels(
+  m: Batch,
+  f: ReturnType<typeof local>,
+  x: number,
+  y: number,
+  z: number,
+  dx: number,
+  dz: number,
+  openings?: Opening[],
+) {
+  const length = Math.hypot(dx, dz);
+  const cuts = openings ? faceCuts(openings, new Vector2(x, z), new Vector2(x + dx, z + dz)) : [];
+  return (u: number, h: number, w: number, rise: number, depth: number, color: number) => {
+    if (!cuts.length) return strip(f, u, h, w, rise, depth, color, m);
+    const stations = [
+      u,
+      u + w,
+      ...cuts.flatMap(({ lo, hi }) => [lo * length, hi * length]).filter((v) => v > u && v < u + w),
+    ].sort((a, b) => a - b);
+    for (let i = 1; i < stations.length; i++) {
+      const a = stations[i - 1]!,
+        b = stations[i]!;
+      const t = (a + b) / (2 * length);
+      const portal = cuts.find(({ lo, hi }) => t >= lo && t <= hi);
+      const bottom = portal ? Math.max(h, portal.top - y) : h;
+      if (b - a > 0.001 && bottom < h + rise)
+        strip(f, a, bottom, b - a, h + rise - bottom, depth, color, m);
+    }
+  };
+}
+
 // The open decks have continuous cream edge beams wrapping the two curved
 // ramps. Follow every edge of the mapped outline, including the short chords.
-export function airportParking(m: Batch, b: Building, y: number) {
+export function airportParking(m: Batch, b: Building, y: number, openings?: Opening[]) {
+  if (openings) linePassages(m, openings, true);
   const ring = b[6][0]!,
     h = b[2] / 10;
   for (let i = 0; i < ring.length; i += 2) {
@@ -99,12 +137,11 @@ export function airportParking(m: Batch, b: Building, y: number) {
       w = Math.hypot(dx, dz);
     if (w < 0.05) continue;
     const f = local(m, x, y, z, Math.atan2(dz, dx));
-    strip(f, 0, -1, w, h + 1, 0, 0x323639, m);
-    for (let j = 0; j <= 5; j++)
-      strip(f, -0.06, (j * h) / 5 - 0.57, w + 0.12, 0.72, 0.09, 0xd7d2c1, m);
+    const panel = panels(m, f, x, y, z, dx, dz, openings);
+    panel(0, -1, w, h + 1, 0, 0x323639);
+    for (let j = 0; j <= 5; j++) panel(-0.06, (j * h) / 5 - 0.57, w + 0.12, 0.72, 0.09, 0xd7d2c1);
     const bays = Math.ceil(w / 7.5);
-    for (let j = 0; j < bays; j++)
-      strip(f, (w * j) / bays - 0.17, -0.5, 0.34, h + 1, 0.13, 0xb9b6a9, m);
+    for (let j = 0; j < bays; j++) panel((w * j) / bays - 0.17, -0.5, 0.34, h + 1, 0.13, 0xb9b6a9);
   }
   // Use the original footprint for a flat, closed top.
   flatRoof(m, b, y + h, 0x777976);
@@ -124,7 +161,8 @@ function flatRoof(m: Batch, b: Building, y: number, colour: number) {
 
 // Dark window ribbons on the apron side. Preserve the inset courts and
 // long narrow piers. The landside entrance faces across the short-stay deck.
-export function airportTerminal(m: Batch, b: Building, y: number) {
+export function airportTerminal(m: Batch, b: Building, y: number, openings?: Opening[]) {
+  if (openings) linePassages(m, openings, true);
   const h = b[2] / 10;
   flatRoof(m, b, y + h, 0x999da0);
   for (const ring of b[6]) {
@@ -139,8 +177,10 @@ export function airportTerminal(m: Batch, b: Building, y: number) {
       const f = local(m, x, y, z, Math.atan2(dz, dx));
       const front = ring === b[6][0] && x === -7452.8 && z === -1127.1;
       const skin = front ? 0x354351 : 0xbabbb9;
-      m.quad(f.p(0, -2, 0), f.p(w, -2, 0), f.p(w, h, 0), f.p(0, h, 0), skin);
+      panels(m, f, x, y, z, dx, dz, openings)(0, -2, w, h + 2, 0, skin);
       if (front) {
+        f.box(w / 2, h - 3.26, 0.72, w, 2.28, 0.28, 0x163456);
+        letters(m, f, 'EDINBURGH AIRPORT', w / 2, h - 2.87, 0.88, 1.54, 0xf3f3ec);
         f.box(w / 2, h - 1, 0.43, w + 1, 1.2, 1.14, 0x31363d);
         for (const u of [0, w]) f.box(u, -1, 0.4, 0.83, h + 1, 1.08, 0x32353d);
         for (let k = 0; k < 14; k++) {
@@ -168,6 +208,7 @@ export function airportTerminal(m: Batch, b: Building, y: number) {
 export function airfield(ctx: CanvasRenderingContext2D, x: number, z: number, span: number) {
   if (x + span < -9500 || x > -6000 || z + span < -2100 || z > -500) return false;
   ctx.save();
+  forecourtPaint(ctx);
   function shape(line: number[]) {
     ctx.beginPath();
     ctx.moveTo(line[0]! / 10, line[1]! / 10);
@@ -177,6 +218,17 @@ export function airfield(ctx: CanvasRenderingContext2D, x: number, z: number, sp
   for (const line of Object.values(field.apron)) {
     shape(line);
     ctx.fill();
+  }
+  for (const [, u, , v, t] of stands) {
+    ctx.save();
+    ctx.translate(u, v);
+    ctx.rotate(t);
+    ctx.fillStyle = '#e6bd45';
+    ctx.fillRect(-63, -0.24, 80, 0.48);
+    ctx.fillRect(16.6, -2, 0.4, 4);
+    ctx.fillStyle = '#dbefeb';
+    for (const side of [-1, 1]) ctx.fillRect(-24, side * 19, 42, 0.26);
+    ctx.restore();
   }
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';

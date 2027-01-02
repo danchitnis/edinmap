@@ -1,4 +1,5 @@
 import { test, expect, type Page } from './offline/browser.ts';
+import { courtyardRoutes } from '#city/streetRoutes.ts';
 import { city } from '#city/index.ts';
 import { decodeView, encodeView } from '../shared/view-link.ts';
 import fixtures from './view-links.json' with { type: 'json' };
@@ -110,6 +111,34 @@ test('Car starts at the map target and travels along its bearing', async ({ page
   expect(Math.atan2(dx, -dz)).toBeCloseTo(street.bearing, 1);
 });
 
+test('Drive through the Stockbridge footway in the driver view', async ({ page }, info) => {
+  const {
+    start: [x, z],
+    end: [u, v],
+  } = courtyardRoutes[1];
+  const bearing = Math.atan2(u - x, z - v);
+  await page.goto(
+    '/' + encodeView(city, { ...street, x, z, y: 18.38, bearing, heading: bearing, distance: 140 }),
+  );
+  await expect(page.locator('#status')).toBeHidden();
+  await page.locator('#car').click();
+  const meter = page.locator('#car-speed');
+  await expect(meter).toContainText('Brake');
+  await page.keyboard.press('v');
+  await expect(page.locator('#car-view')).toHaveText('Chase');
+  await page.keyboard.down('w');
+  await expect(meter).toHaveText(/^1[2-9] mph/);
+  await page.screenshot({ path: info.outputPath('footway-driver.png') });
+  await expect(meter).toHaveText(/^(2[5-9]|[3-9]\d) mph/);
+  await page.keyboard.up('w');
+  await page.keyboard.press('m');
+  const after = await readMap(page);
+  expect(after.z).toBeLessThan(v);
+  expect(
+    Math.abs((after.x - x) * Math.cos(bearing) + (after.z - z) * Math.sin(bearing)),
+  ).toBeLessThan(0.3);
+});
+
 test('Drive from the opening map, change view, brake and leave', async ({ page }, info) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
@@ -139,6 +168,20 @@ test('Drive from the opening map, change view, brake and leave', async ({ page }
   await expect(meter).not.toContainText('Brake');
   await page.keyboard.up('s');
   await page.screenshot({ path: info.outputPath('cabin.png') });
+  for (const [key, side] of [
+    ['q', 'left'],
+    ['e', 'right'],
+  ] as const) {
+    await page.keyboard.down(key);
+    await page.evaluate(
+      () =>
+        new Promise<void>((done) =>
+          requestAnimationFrame(() => requestAnimationFrame(() => done())),
+        ),
+    );
+    await page.screenshot({ path: info.outputPath('cabin-' + side + '.png') });
+    await page.keyboard.up(key);
+  }
   await page.locator('#car-view').click();
   await expect(page.locator('#car-view')).toHaveText('Driver');
   await page.keyboard.press('m');
@@ -311,6 +354,7 @@ test('Chrome gamepad hotplug, analogue driving, held buttons, drone and walking'
         async playEffect(effect: string, options: GamepadEffectParameters) {
           const data = document.body.dataset;
           data.rumble = effect + ':' + options.duration;
+          data.pulses = String(Number(data.pulses ?? 0) + 1);
           if (
             effect === 'dual-rumble' &&
             options.duration === 82 &&
@@ -413,7 +457,13 @@ test('Chrome gamepad hotplug, analogue driving, held buttons, drone and walking'
   await expect(body).toHaveAttribute('data-rumble', 'stopped');
   await tap(5);
   await expect(page.locator('#car-view')).toHaveText('Cockpit');
+  await page.locator('#walk-adjust').click();
+  await page.getByRole('button', { name: 'Test vibration' }).click();
+  await expect(body).toHaveAttribute('data-rumble', 'dual-rumble:160');
+  await page.locator('#walk-adjust').click();
   await tap(1);
+  await expect(body).toHaveAttribute('data-rumble', 'stopped');
+  const pulses = await body.getAttribute('data-pulses');
   await expect(help).toBeVisible();
   await tap(3);
   await expect(page.locator('#walk-hint')).toContainText('altitude');
@@ -421,14 +471,25 @@ test('Chrome gamepad hotplug, analogue driving, held buttons, drone and walking'
   const start = await alt.innerText();
   await press(7, 0.8);
   await expect(alt).not.toHaveText(start);
-  await expect(body).toHaveAttribute('data-rumble', 'dual-rumble:85');
+  await expect(body).toHaveAttribute('data-pulses', pulses!);
+  await page.locator('#walk-adjust').click();
+  await expect(page.locator('#controller-vibration')).toBeHidden();
+  await page.locator('#walk-adjust').click();
   await press(7, 0);
   await tap(1);
   await expect(help).toBeVisible();
   await tap(0);
   await expect(page.locator('#walk-hint')).toContainText('Sticks');
   await page.evaluate(() => Object.assign(navigator.getGamepads()[1]!.axes, { 1: -1 }));
-  await expect(body).toHaveAttribute('data-rumble', 'dual-rumble:140');
+  await expect(page.locator('#walk-pace span')).toHaveText(/^[1-9]/);
+  await page.waitForFunction(
+    (start) => performance.now() - start > 1000,
+    await page.evaluate(() => performance.now()),
+  );
+  await expect(body).toHaveAttribute('data-pulses', pulses!);
+  await page.locator('#walk-adjust').click();
+  await expect(page.locator('#controller-vibration')).toBeHidden();
+  await page.locator('#walk-adjust').click();
   await page.evaluate(() => {
     Object.assign(navigator.getGamepads()[1]!, { connected: false });
     window.dispatchEvent(new Event('gamepaddisconnected'));
@@ -487,7 +548,7 @@ test('Controller vibration can be disabled across reloads without losing input',
     };
     Object.defineProperty(navigator, 'getGamepads', { value: () => [pad] });
   });
-  await page.goto('/?demo=drone');
+  await page.goto('/?demo=car');
   const option = page.getByLabel('Controller vibration');
   const strength = page.locator('#vibration-strength');
   const thrust = (pressed: boolean) =>
@@ -496,7 +557,7 @@ test('Controller vibration can be disabled across reloads without losing input',
       Object.assign(navigator.getGamepads()[0]!.buttons[7]!, { value: Number(pressed), pressed });
     }, pressed);
   for (const first of [true, false]) {
-    await expect(page.locator('#walk-hint')).toContainText('altitude');
+    await expect(page.locator('#car-speed')).toContainText('mph');
     await page.locator('#walk-adjust').click();
     if (first) {
       await expect(option).toBeChecked();
@@ -516,7 +577,7 @@ test('Controller vibration can be disabled across reloads without losing input',
       await expect(page.locator('body')).toHaveAttribute('data-pulse', '0.8/160');
       await page.locator('#walk-adjust').click();
       await thrust(true);
-      await expect(page.locator('body')).toHaveAttribute('data-pulse', '0.256/85');
+      await expect(page.locator('body')).toHaveAttribute('data-pulse', /\/82$/);
       await page.locator('#walk-adjust').click();
       await expect(page.locator('body')).toHaveAttribute('data-pulse', 'stopped');
       await thrust(false);
@@ -531,10 +592,8 @@ test('Controller vibration can be disabled across reloads without losing input',
       await page.locator('#walk-adjust').click();
     }
   }
-  const altitude = page.locator('#flight-altitude');
-  const start = await altitude.innerText();
   await thrust(true);
-  await expect(altitude).not.toHaveText(start);
+  await expect(page.locator('#car-speed')).toContainText('D2');
   await expect(page.locator('body')).not.toHaveAttribute('data-pulse', /.+/);
 });
 

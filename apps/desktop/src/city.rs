@@ -503,7 +503,16 @@ impl City {
             .map_or(3, |v| v & 7)
     }
     pub fn floor(&self, loaded: &HashMap<i32, Tile>, p: Vec2, last: Option<f32>) -> Option<f32> {
-        let y = self.support(loaded, p, last)?;
+        self.floor_with_clearance(loaded, p, last, 0.)
+    }
+    pub fn floor_with_clearance(
+        &self,
+        loaded: &HashMap<i32, Tile>,
+        p: Vec2,
+        last: Option<f32>,
+        headroom: f32,
+    ) -> Option<f32> {
+        let y = self.support(loaded, p, last, headroom)?;
         if loaded.values().any(|tile| {
             tile.collision
                 .street
@@ -514,7 +523,13 @@ impl City {
         }
         Some(y)
     }
-    fn support(&self, loaded: &HashMap<i32, Tile>, p: Vec2, last: Option<f32>) -> Option<f32> {
+    fn support(
+        &self,
+        loaded: &HashMap<i32, Tile>,
+        p: Vec2,
+        last: Option<f32>,
+        headroom: f32,
+    ) -> Option<f32> {
         for portal in &self.portals {
             if let Some(h) = portal.floor(p, last) {
                 return Some(h);
@@ -627,14 +642,38 @@ impl City {
                 .circles
                 .iter()
                 .any(|&[x, z, r]| dm.distance_squared(Vec2::new(x, z)) < r * r);
-            inside |= c
-                .buildings
-                .iter()
-                .any(|rings| rings.iter().fold(false, |a, r| a ^ contains(r, dm)));
+            for (index, rings) in c.buildings.iter().enumerate() {
+                if rings.iter().fold(false, |a, r| a ^ contains(r, dm)) {
+                    if let Some(openings) = c.openings.get(&index) {
+                        blocked |= !openings.iter().any(|(r, ceiling)| {
+                            contains(r, dm) && *ceiling >= (top + headroom) * 10.
+                        });
+                    } else {
+                        inside = true;
+                    }
+                }
+            }
             let near =
                 |e: &Vec<f32>, r: f32| e.len() >= 4 && project(dm, e[0], e[1], e[2], e[3]).0 < r;
             passage |= c.passages.iter().any(|e| near(e, 13.));
-            blocked |= c.walls.iter().any(|e| near(e, 3.5));
+            for e in &c.walls {
+                if !near(e, 3.5) {
+                    continue;
+                }
+                if let [x, z, u, v, a, b, width, ..] = e.as_slice() {
+                    if *width == 0. {
+                        let (_, t) = project(dm, *x, *z, *u, *v);
+                        let height = (a + t * (b - a)) / 10.;
+                        if last.is_some_and(|y| (height - y).abs() < 0.8) {
+                            return None;
+                        }
+                        if height >= top + headroom.max(1.9) {
+                            continue;
+                        }
+                    }
+                }
+                blocked = true;
+            }
         }
         best_route
             .or(highest_deck)
@@ -673,6 +712,8 @@ struct Collision {
     district_obstacles: Vec<[f32; 3]>,
     #[serde(default)]
     circles: Vec<[f32; 3]>,
+    #[serde(default)]
+    openings: HashMap<usize, Vec<(Vec<f32>, f32)>>,
     buildings: Vec<Vec<Vec<f32>>>,
     walls: Vec<Vec<f32>>,
     passages: Vec<Vec<f32>>,
@@ -806,6 +847,7 @@ mod tests {
                 instances: vec![],
                 district_obstacles: vec![],
                 circles: vec![],
+                openings: HashMap::new(),
                 buildings: vec![],
                 walls: vec![],
                 passages: vec![],

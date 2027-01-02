@@ -4,8 +4,10 @@ import {
   deanPath,
   belford,
   bernard,
+  market,
   northBridge,
   waverley,
+  stationRamps,
   type Deck,
   localDecks,
 } from './dean.ts';
@@ -24,6 +26,29 @@ function stationSpans(m: Batch, b: Deck) {
     pitch = north ? 53 : (length - 10) / 4;
   const start = (length - pitch * spans) / 2;
   m.followElevation = true;
+  if (north) {
+    const edge = market.centre - market.edge;
+    const q = (t: number, h: number) => p(edge, t, market.level(t) + h);
+    for (let t = -18; t < 18; t += 3) {
+      for (const side of [-1, 1]) {
+        const curb = (u: number, h: number) =>
+          p(market.centre + side * market.road, u, market.level(u) + h);
+        m.quad(curb(t, 0), curb(t + 3, 0), curb(t + 3, 0.12), curb(t, 0.12), trim);
+      }
+      m.quad(q(t, -10), q(t + 3, -10), q(t + 3, 0.2), q(t, 0.2), stone, masonryStyle);
+      beam(m, q(t, 0.18), q(t + 3, 0.18), 0.25, trim);
+      beam(m, q(t, 1.18), q(t + 3, 1.18), 0.083, metal);
+      for (let j = 0; j < 12; j++) beam(m, q(t + j / 4, 0.23), q(t + j / 4, 1.18), 0.045, metal);
+      if (t % 6 === 0)
+        beam(
+          m,
+          p(market.centre, t, market.level(t) + 0.025),
+          p(market.centre, t + 2.5, market.level(t + 2.5) + 0.025),
+          0.09,
+          0xe5e4d8,
+        );
+    }
+  }
   for (let i = 0; i <= spans; i++) {
     const s = start + i * pitch;
     const a = i === 0 ? 0 : s - 1.35,
@@ -68,8 +93,16 @@ export function deckMeshes(m: Batch, id: number) {
     const main = b === deanBridge;
     const { length, half, point: p, level } = b;
     const road = b.road;
-    const station = b === northBridge || b === waverley;
-    if (station) stationSpans(m, b);
+    const ramp = stationRamps.includes(b);
+    const station = b === northBridge || b === waverley || ramp;
+    if (ramp) {
+      m.followElevation = true;
+      for (let s = 9; s < b.length - 10; s += 15)
+        for (const side of [-1, 1]) {
+          const [x, , z] = p(s, side * 2.8, 0);
+          m.box(x, 48, z, 0.56, level(s) - 48, 0.56, 0x827974);
+        }
+    } else if (station) stationSpans(m, b);
     else {
       const base = main ? 12 : b === belford ? 26 : b === bernard ? 11 : 23;
       // The council's structures report gives 27.4 m spans, 9.1 m rise,
@@ -191,6 +224,16 @@ export function deckMeshes(m: Batch, id: number) {
         }
         if (station) {
           band(w, -0.85, w, 0.18, 0x644744);
+          if (
+            b === waverley &&
+            sign === 1 &&
+            stationRamps.some((r) => {
+              const [x, , z] = p((a + end) / 2, w, 0);
+              const [s, t] = r.local(x, z);
+              return Math.abs(s) < 2 && Math.abs(t) < r.half + 1.3;
+            })
+          )
+            continue;
           beam(m, p(a, w, y + 1.24), p(end, w, h + 1.24), 0.11, 0x382f32);
           for (let j = 0; j < 6; j++) {
             const s = a + ((end - a) * j) / 6;

@@ -17,7 +17,7 @@ For the other modes, start with a demo in Edinburgh. Each mode has a Rust contro
 | [Car](car/) | `?demo=car` | Broughton Street | Accelerate with W, reverse with S, steer with A/D and brake with Space. V switches cameras. The gearbox shifts automatically. Tap [ or ] to shift down or up. |
 | [Motorbike](motorbike/) | `?demo=motorbike` | Broughton Street | Accelerate with W, steer with A/D and brake with Space. V switches between chase and cockpit. |
 
-Both viewers accept [gamepad controls](../controllers/README.md) on the map and in all four demos. Compatible controllers also provide [vibration](../controllers/README.md#controller-vibration) during travel. Press M to return to the map. The motorbike button, car button and gamepad drive shortcut use the map bearing. An initial click, key or pad gesture may be needed for browser audio.
+Both viewers accept [gamepad controls](../controllers/README.md) on the map and in all four demos. Compatible controllers also provide [vibration](../controllers/README.md#controller-vibration) only in car and motorbike modes. Press M to return to the map. The motorbike button, car button and gamepad drive shortcut use the map bearing. An initial click, key or pad gesture may be needed for browser audio.
 
 ## Build once for each target
 

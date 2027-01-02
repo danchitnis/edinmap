@@ -580,7 +580,26 @@ fn signalOn(kind:i32, a:f32, seconds:f32)->bool {
  if kind == -23 {return t<2. || (t>=16. && t<19.);}
  return t>=2. && t<16.;
 }
+// Airfield lights are depth-tested against the terrain. Keep a small
+// angular footprint after dark, reverting to physical size in daylight.
+fn airfieldLens(v:Output)->vec3f {
+ let r2=dot(v.uv,v.uv);
+ let core=exp(-6.*r2);
+ let glow=(.24+1.45*core)*(1.-smoothstep(.56,1.,r2));
+ return mix(v.color*.57,v.color*glow+vec3f(.26*core*core),scene.solar.w);
+}
 fn signalPoint(p:vec3f, kind:i32, uv:vec2f, seconds:f32)->vec3f {
+ if kind == -25 {
+   let centre=p-vec3f(uv*.09,0.);
+   let delta=scene.eye.xyz-centre;
+   let d=max(length(delta),.001);
+   let forward=delta/d;
+   var right=vec3f(1.,0.,0.);
+   if length(forward.xz)>.001 {right=normalize(vec3f(forward.z,0.,-forward.x));}
+   let up=cross(forward,right);
+   let radius=mix(.09,clamp(d*.0042,.15,3.),scene.solar.w);
+   return centre+(right*uv.x+up*uv.y)*radius;
+ }
  if kind> -22 || kind< -24 || !signalOn(kind,uv.x,seconds) {return p;}
  let side=vec3f(cos(uv.x),0.,sin(uv.x));
  let face=vec3f(-side.z,0.,side.x);

@@ -37,6 +37,8 @@ __pycache__/
 *.tar.*
 *.zip
 *.bundle
+*.blend
+*.blend[0-9]*
 *.bin
 *.bin.part
 *.tile

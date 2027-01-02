@@ -1,5 +1,5 @@
 use edinmap_travel_api::*;
-use glam::Quat;
+use glam::{Quat, Vec3Swizzles};
 mod dynamics;
 mod transmission;
 use dynamics::{Dynamics, Forces, Suspension};
@@ -38,7 +38,25 @@ pub fn landing(
     yaw: f32,
     sample: impl Fn(Vec2, Option<f32>) -> Option<f32>,
 ) -> Option<Pose> {
-    crate::place(&FOOTPRINT, focus, yaw, sample)
+    crate::place(&FOOTPRINT, focus, yaw, |p, last| {
+        let y = sample(p, last)?;
+        if last.is_none() && !bumpers_clear(p, direction(yaw), |q| sample(q, Some(y)).is_some()) {
+            return None;
+        }
+        Some(y)
+    })
+}
+
+// Probe both overhangs during placement and motion. An axle can clear
+// the corner of a narrow close while the outer bumper touches the lining.
+fn bumpers_clear(p: Vec2, dir: Vec2, clear: impl Fn(Vec2) -> bool) -> bool {
+    let side = dir.perp() * FOOTPRINT.half_width;
+    [-1.91, 1.98].into_iter().all(|offset| {
+        let centre = p + dir * offset;
+        [centre - side, centre, centre + side]
+            .into_iter()
+            .all(&clear)
+    })
 }
 #[cfg(not(target_arch = "wasm32"))]
 pub const MESH: &str = include_str!("forth.json");
@@ -102,7 +120,10 @@ impl TravelMode for Car {
             let delta =
                 dir * (distance * pose.pitch.cos()) + dir.perp() * self.dynamics.lateral * dt;
             let mut p = pose.position + Vec3::new(delta.x, 0., delta.y);
-            let Some(contact) = FOOTPRINT.support(p, yaw, floor) else {
+            let contact = FOOTPRINT
+                .support(p, yaw, floor)
+                .filter(|_| bumpers_clear(p.xz(), dir, |q| floor(q, p.y).is_some()));
+            let Some(contact) = contact else {
                 self.speed = 0.;
                 self.transmission.stop();
                 self.dynamics = Dynamics::default();
@@ -136,9 +157,13 @@ impl TravelMode for Car {
         let look = i.turn.clamp(-1., 1.);
         let mut receding = false;
         let (offset, pitch, glance) = if self.cabin {
-            let seat = Vec3::new(0.39, 1.172, 0.49);
+            let seat = Vec3::new(0.39, 1.116, 0.418);
             let sprung = Quat::from_rotation_x(dive) * Quat::from_rotation_z(roll);
-            (sprung * seat + Vec3::Y * heave, -0.226 + dive, look * 0.96)
+            (
+                sprung * seat + Vec3::Y * heave,
+                -0.18 * (1. - look.abs()) + dive,
+                look * std::f32::consts::FRAC_PI_2,
+            )
         } else {
             let angle = look * std::f32::consts::PI;
             // The car can fit even when the six-metre chase arm ends inside
@@ -190,7 +215,7 @@ impl TravelMode for Car {
             grade,
             blocked,
             speed: self.speed,
-            fov_degrees: if self.cabin { 68. } else { 59. },
+            fov_degrees: if self.cabin { 61. } else { 59. },
             animation: [
                 self.steering,
                 self.spin,
@@ -227,10 +252,10 @@ mod tests {
         }
     }
     #[test]
-    fn landing_checks_both_axles_and_only_searches_locally() {
+    fn landing_checks_both_bumpers_and_only_searches_locally() {
         let pose = landing(Vec2::ZERO, 0., |p, _| (p.y > -1.).then_some(17.)).unwrap();
         assert_eq!(pose.yaw, 0.);
-        assert!(pose.position.z > 0. && pose.position.x.hypot(pose.position.z) <= 1.01);
+        assert!(pose.position.z - 1.98 > -1. && pose.position.x.hypot(pose.position.z) <= 2.01);
         assert!(landing(Vec2::ZERO, 1., |p, _| (p.x > 12.).then_some(0.)).is_none());
     }
     #[test]
@@ -414,7 +439,59 @@ mod tests {
         assert!(orbit.eye.position.z < 0.);
         car.change_view();
         let cabin = car.tick(Pose::default(), input, &|_, _| Some(0.));
-        assert!(cabin.eye.yaw < -0.9 && cabin.body.yaw == 0.);
+        assert_eq!(cabin.eye.yaw, -std::f32::consts::FRAC_PI_2);
+        assert_eq!(cabin.body.yaw, 0.);
+        for turn in [1., 0.] {
+            let f = car.tick(Pose::default(), Input { turn, ..input }, &|_, _| Some(0.));
+            assert_eq!(f.eye.yaw, turn * std::f32::consts::FRAC_PI_2);
+            assert_eq!(f.body.yaw, 0.);
+        }
+    }
+    #[test]
+    fn wide_and_narrow_portals_and_a_tight_return() {
+        for (half, bend, fits) in [(1.2, false, true), (0.74, false, false), (1.2, true, false)] {
+            let floor = |p: Vec2, _: f32| {
+                let centre = if bend && p.y < -6. { 1.1 } else { 0. };
+                (p.y > -3. || p.y < -10. || (p.x - centre).abs() <= half).then_some(0.)
+            };
+            let mut car = Car::default();
+            let mut pose = Pose::default();
+            for _ in 0..70 {
+                let frame = car.tick(
+                    pose,
+                    Input {
+                        dt: 0.05,
+                        forward: 1.,
+                        ..Default::default()
+                    },
+                    &floor,
+                );
+                pose = frame.body;
+                if frame.blocked {
+                    break;
+                }
+            }
+            if fits {
+                assert!(pose.position.z < -12.);
+                continue;
+            }
+            let stopped = pose.position.z;
+            assert!((stopped - if bend { -4.02 } else { -1.02 }).abs() < 0.1);
+            for _ in 0..35 {
+                let frame = car.tick(
+                    pose,
+                    Input {
+                        dt: 0.05,
+                        forward: -1.,
+                        ..Default::default()
+                    },
+                    &floor,
+                );
+                assert!(!frame.blocked);
+                pose = frame.body;
+            }
+            assert!(pose.position.z > stopped + 1.);
+        }
     }
     #[test]
     fn stops_at_wall_and_reverses() {
@@ -437,7 +514,7 @@ mod tests {
                 pose = f.body;
             }
             if throttle > 0. {
-                assert!(pose.position.z < -1.7 && car.speed == 0.)
+                assert!((-1.02..-0.91).contains(&pose.position.z) && car.speed == 0.)
             }
         }
         assert!(pose.position.z > 0.);

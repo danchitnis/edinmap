@@ -11,13 +11,15 @@ The car starts with the brakes and rear brake lights on. Apply forward or revers
 | A / D or ← / → | Steer |
 | Space | Brake to a stop |
 | V | Switch between chase and right-hand driver views |
-| Q / E | Glance left / right in the cabin or look back at the nose in chase view |
+| Q / E | Look 90° left / right in the cabin or look back at the nose in chase view |
 | [ / ] | Request a downshift / upshift |
 | M | Return to the map |
 
 With a [gamepad in Chrome or the Mac app](../../controllers/README.md), steer with the left stick and drive with the triggers. Use the bottom button to brake, the top button for the camera and the right stick to look around. The clock controls the street lighting. Try 23:00 in October.
 
-The chase view looks straight along the centreline. Release the right stick to recentre after looking around. The steering keeps full lock at parking speeds and progressively reduces the available wheel angle at speed. Small analogue steering inputs have a softer response near centre.
+In the cabin, hold Q or E or move the right stick to look through either side window. Release to face forward. The chase view looks straight along the centreline. Release the right stick to recentre after looking around. The steering keeps full lock at parking speeds and progressively reduces the available wheel angle at speed. Small analogue steering inputs have a softer response near centre.
+
+On approaches to [courtyard passages](../../docs/sites.md), the car checks both bumpers as well as the wheel tracks. A mapped footpath can be wide enough to drive through. If a bend, low ceiling or post stops the car, reverse and adjust the approach.
 
 ### Handling and wind
 

@@ -1,7 +1,8 @@
+import { lowerStreets, motorCuts } from './underpasses.ts';
 import { contains, edgePoint, type Street } from '../../shared/tile.ts';
-import { Batch, deckStyle, type V } from '../../shared/geometry.ts';
+import { Batch, deckStyle, pavingStyle, type V } from '../../shared/geometry.ts';
 import { bridgeCell, crossings, regent } from './oldTown.ts';
-import { localDecks, northBridge, stationCell } from './dean.ts';
+import { localDecks, market, northBridge, stationCell, waverley } from './dean.ts';
 
 // Positions are local metres, Y is absolute. Only top faces are walkable.
 // The same triangles are drawn, measured and exported to the native pack.
@@ -605,14 +606,34 @@ export function streetMesh(s: StreetModel) {
       const [p, q] = longest;
       beam(m, [p[0], p[1] + 0.003, p[2]], [q[0], q[1] + 0.003, q[2]], 0.012, 0xcfc4ae);
     }
+    // The map paint texture combines both levels. On the terrace use
+    // the actual lower road and paving faces instead of the upper paint.
+    let style = kind === 1 || kind === 2 || kind === 5 ? deckStyle : 0;
+    if (a[0] > 3375 && a[0] < 3435 && a[2] > -1310 && a[2] < -1260) {
+      const [s, t] = northBridge.local((a[0] + b[0] + c[0]) / 3, (a[2] + b[2] + c[2]) / 3);
+      if (Math.abs(s - market.centre) < market.edge && Math.abs(t) < northBridge.half + 2)
+        style = kind === 2 ? pavingStyle : 0;
+    }
     const forward = (b[0] - a[0]) * (c[2] - a[2]) < (c[0] - a[0]) * (b[2] - a[2]);
-    m.tri(
-      a,
-      forward ? b : c,
-      forward ? c : b,
-      paint[kind]!,
-      kind === 1 || kind === 2 || kind === 5 ? deckStyle : 0,
-    );
+    // A lowered upper footway must not force its own slab colour
+    // through the lower carriageway paint. Preserve the surveyed rim.
+    let color = paint[kind]!;
+    if (kind === 2 && style === deckStyle) {
+      const x = (a[0] + b[0] + c[0]) / 3,
+        z = (a[2] + b[2] + c[2]) / 3;
+      if (
+        motorCuts(x, z).some(([u, v, dx, dz, y, slope, reach, half]) => {
+          const t = (x - u) * dx + (z - v) * dz;
+          return (
+            Math.abs(t) < reach &&
+            Math.abs((z - v) * dx - (x - u) * dz) < half &&
+            Math.abs((a[1] + b[1] + c[1]) / 3 - y - t * slope) < 0.6
+          );
+        })
+      )
+        color = paint[1]!;
+    }
+    m.tri(a, forward ? b : c, forward ? c : b, color, style);
   }
   m.followElevation = false;
   furniture(s, m);
@@ -620,11 +641,68 @@ export function streetMesh(s: StreetModel) {
   return m.finish();
 }
 
+function marketFaces(model: StreetModel, corners: V[], out: Face[]) {
+  const distance = ([x, , z]: V) => northBridge.local(x, z)[0] - market.centre;
+  // Clip in plan so lower pavements have straight edges, independent of
+  // the upper street's triangulation and the section streaming seams.
+  const clip = (points: V[], side: number, inside: boolean) => {
+    const part: V[] = [];
+    for (let i = 0; i < points.length; i++) {
+      const a = points[i]!,
+        b = points[(i + 1) % points.length]!;
+      const u = side * distance(a) - market.road,
+        v = side * distance(b) - market.road;
+      if (inside ? u <= 0 : u >= 0) part.push(a);
+      if (u * v < 0) {
+        const f = u / (u - v);
+        part.push([a[0] + f * (b[0] - a[0]), 0, a[2] + f * (b[2] - a[2])]);
+      }
+    }
+    return part;
+  };
+  function add(points: V[], kind: number) {
+    if (points.length < 3) return;
+    const first = model.vertices.length;
+    for (const [x, , z] of points) {
+      const [, t] = northBridge.local(x, z);
+      model.vertices.push([x, market.level(t) + (kind === 2 ? 0.12 : 0), z]);
+    }
+    for (let i = 2; i < points.length; i++) out.push([kind, first, first + i - 1, first + i]);
+  }
+  for (const side of [-1, 1]) add(clip(corners, side, false), 2);
+  add(clip(clip(corners, 1, true), -1, true), 1);
+}
+
 export type Section = [id: number, sha: string];
 // At the Princes Street abutment the survey falls towards the station
 // before reaching the end of the deck. Grade the upper street into the
 // deck in bridge coordinates, leaving the roads below it untouched.
-function joinNorthBridge({ vertices, faces }: StreetModel) {
+function joinNorthBridge(model: StreetModel) {
+  const { vertices, faces } = model;
+  // The council plan is two-dimensional. Deck triangles would mask the
+  // track bed below and paint the lower footways over the upper road.
+  const terrace: Face[] = [];
+  const original = vertices.length;
+  model.faces = faces.filter((face) => {
+    const [, i, j, k] = face;
+    const a = vertices[i]!,
+      b = vertices[j]!,
+      c = vertices[k]!;
+    const x = (a[0] + b[0] + c[0]) / 3,
+      z = (a[2] + b[2] + c[2]) / 3;
+    for (const bridge of [northBridge, waverley]) {
+      const [s, t] = bridge.local(x, z);
+      if (s < 4 || s > bridge.length - 3 || Math.abs(t) > bridge.half + 1.8) continue;
+      if (bridge === northBridge && Math.abs(s - market.centre) < market.edge) {
+        // The projected North Bridge kerbs run straight across the street below.
+        if (face[0] === 4) return false;
+        marketFaces(model, [a, b, c], terrace);
+        return false;
+      }
+      return false;
+    }
+    return true;
+  });
   const pavement = new Set<number>();
   const tops = new Map<string, number>();
   for (const [kind, a, b, c] of faces) {
@@ -637,9 +715,21 @@ function joinNorthBridge({ vertices, faces }: StreetModel) {
       }
     }
   }
+  model.faces.push(...terrace);
   vertices.forEach(([x, y, z], i) => {
-    if (y < 64 || y > 69.5) return;
     const [s, t] = northBridge.local(x, z);
+    if (i >= original) return;
+    if (
+      s > market.centre - 10 &&
+      (s < 165.8 || (s < 170 && Math.abs(t) > northBridge.half)) &&
+      Math.abs(t) < 29
+    ) {
+      // Override projected paint and kerb heights at the street crossing.
+      const offset = Math.abs(s - market.centre) > market.road ? 0.12 : 0;
+      vertices[i]![1] = market.level(t) + offset;
+      return;
+    }
+    if (y < 64 || y > 69.5) return;
     const weight = Math.min(1, (s + 26) / 10, (12 - s) / 7, (14 - Math.abs(t)) / 2);
     if (weight <= 0) return;
     const top = tops.get(x + ',' + z);
@@ -758,6 +848,7 @@ export async function loadSections(
       ).json()) as StreetModel;
       validateStreets(data);
       const id = Math.floor(num / 25);
+      lowerStreets(data, id);
       if (id === bridgeCell) for (const arch of crossings) joinArch(data, arch);
       if (id === stationCell) {
         joinArch(data, regent);

@@ -162,8 +162,34 @@ await test('vehicle rumble follows accepted shifts, tyre cover and the final sto
   assert.equal(shifts, 2);
   assert.ok(samples > 1000 && stopped);
 });
-await test('shared rumble drives both motors and cancels on controller replacement', async () => {
-  const runtime = travelRuntime(() => 0);
+await test('only car and motorbike modes sample the road for feedback', () => {
+  let samples = 0;
+  const runtime = travelRuntime(
+    () => 0,
+    () => {
+      samples++;
+      return 3;
+    },
+  );
+  for (const mode of ['car', 'walk', 'motorbike', 'drone'] as const) {
+    runtime.enter(mode);
+    samples = 0;
+    const driving = mode === 'car' || mode === 'motorbike';
+    if (mode !== 'drone') runtime.tick({ x: 0, y: 0, z: 0 }, 0, 0, 1 / 60, 1, 0, new Set(), 2);
+    assert.equal(runtime.driveFeedback(1 / 60, 1), 0);
+    assert.equal(samples > 0, driving, mode);
+    runtime.leave();
+    samples = 0;
+    assert.equal(runtime.driveFeedback(1 / 60, 1), 0);
+    assert.equal(samples, 0);
+  }
+});
+await test('motorbike rumble drives both motors and cancels on controller replacement', async () => {
+  let cover = 3;
+  const runtime = travelRuntime(
+    () => 0,
+    () => cover,
+  );
   const output = new ControllerVibration(runtime.resetFeedback);
   const calls: unknown[] = [];
   const motor = {
@@ -176,18 +202,20 @@ await test('shared rumble drives both motors and cancels on controller replaceme
   };
   output.bind({ vibrationActuator: motor } as unknown as Gamepad);
   runtime.enter('motorbike');
-  runtime.tick({ x: 0, y: 0, z: 0 }, 0, 0, 1 / 60, 0.75, 0, new Set());
-  output.play(runtime.driveFeedback(1 / 60, 1));
-  output.play(runtime.driveFeedback(1 / 60, 1));
+  const tick = () => {
+    runtime.tick({ x: 0, y: 0, z: 0 }, 0, 0, 1 / 60, 0.75, 0, new Set());
+    return runtime.driveFeedback(1 / 60, 1);
+  };
+  for (let i = 0; i < 60; i++) output.play(tick());
   assert.equal(calls.length, 0);
-  runtime.enter('drone');
-  output.play(runtime.flyFeedback(0.02, 24));
-  output.play(runtime.flyFeedback(0.02, 24));
+  cover = 1;
+  const impact = tick();
+  output.play(impact);
   output.strength = 80;
   output.test();
   output.bind();
   assert.deepEqual(calls.slice(), [
-    ['dual-rumble', { startDelay: 0, duration: 85, strongMagnitude: 0.32, weakMagnitude: 0.22 }],
+    ['dual-rumble', { startDelay: 0, duration: 95, strongMagnitude: 0.48, weakMagnitude: 0.48 }],
     ['dual-rumble', { startDelay: 0, duration: 160, strongMagnitude: 0.8, weakMagnitude: 0.536 }],
     'reset',
   ]);
@@ -202,10 +230,10 @@ await test('shared rumble drives both motors and cancels on controller replaceme
       },
     ],
   } as unknown as Gamepad);
-  output.play(runtime.flyFeedback(0.02, 110));
+  output.play(impact);
   output.stop();
   assert.deepEqual(calls.slice(-2), [
-    [0.55, 110],
+    [0.48, 95],
     [0, 0],
   ]);
 });

@@ -87,7 +87,7 @@ for o in (
             "hedge",
         ):
             kind = "wall"
-        elif "highway" not in o.tags:
+        elif "highway" not in o.tags or o.tags.get("highway") == "proposed":
             continue
         elif o.tags.get("bridge") not in [None, "no"]:
             kind = "bridge"

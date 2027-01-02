@@ -324,7 +324,7 @@ export function cityLayer(scene: Scene, refresh: () => void, notice: HTMLElement
     );
   }
   let missingFloorCell: number | undefined;
-  function floor(x: number, z: number, ground: number | undefined, last?: number) {
+  function floor(x: number, z: number, ground: number | undefined, last?: number, headroom = 0) {
     missingFloorCell = undefined;
     const deck = roadFloor(x, z, last);
     if (deck !== undefined) return deck;
@@ -337,7 +337,7 @@ export function cityLayer(scene: Scene, refresh: () => void, notice: HTMLElement
           return;
         }
       }
-    return floorAt(loaded, x, z, ground, last);
+    return floorAt(loaded, x, z, ground, last, headroom);
   }
   function street(x: number, z: number, lower: boolean) {
     const id = tileAt(x, z);

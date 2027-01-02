@@ -1,3 +1,4 @@
+import { architecture } from './architecture.ts';
 // Architectural rhythms reused across campus buildings. Preserve the mapped
 // footprint, entrances, fitted roof profiles and split volumes.
 import type { Building, Detail } from '../data.ts';
@@ -24,7 +25,13 @@ const finishes = {
   panel: 0xc5c9c6,
   glass: 0x475866,
 };
-export function campusBuilding(m: Batch, b: Building, extra: Detail | undefined, study: Campus) {
+export function campusBuilding(
+  m: Batch,
+  b: Building,
+  extra: Detail | undefined,
+  study: Campus,
+  detail = true,
+) {
   const style = study.facade,
     color = extra?.c ?? finishes[style];
   const classic = style === 'brick' || style === 'stone';
@@ -33,6 +40,7 @@ export function campusBuilding(m: Batch, b: Building, extra: Detail | undefined,
   const base = b[1] / 10;
   const id = b[0];
   if (id !== study.id || b[5] || b[6].length < 1) throw Error('Invalid campus footprint ' + id);
+  if (architecture(m, b, detail)) return;
   if (style === 'baronial') {
     // St Leonard’s Hall. The eastern round tower is traced in the
     // footprint. The smaller corbelled turrets begin above the lower floors.

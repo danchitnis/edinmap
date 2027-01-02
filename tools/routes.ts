@@ -1,4 +1,9 @@
-import { merchantStreet, streetRoutes, streetSamples } from '#city/streetRoutes.ts';
+import {
+  courtyardRoutes,
+  merchantStreet,
+  streetRoutes,
+  streetSamples,
+} from '#city/streetRoutes.ts';
 import {
   attachStreets,
   type StreetGroup,
@@ -31,7 +36,7 @@ const load = <T>(file: string) => JSON.parse(gunzipSync(read(file)).toString()) 
 const castle = load<Castle>('castle.dat');
 const cells = new Map<number, Cell>();
 const spans = spanIndex(load<Span[]>('spans.dat'));
-for (const id of [343, 346, 382, 383, 384, 385, 386, 387, 424, 425, 426]) {
+for (const id of [342, 504, 544, 547, 588, 343, 346, 382, 383, 384, 385, 386, 387, 424, 425, 426]) {
   const data = await decode(new Response(read(id + '.bin')), id);
   if (data.sections)
     data.streetModel = await loadSections(
@@ -43,7 +48,7 @@ for (const id of [343, 346, 382, 383, 384, 385, 386, 387, 424, 425, 426]) {
   const group = load<StreetGroup>('streets-' + streetGroup(id) + '.dat');
   attachStreets(data, id, group);
   data.t = pilotTrees(data, id);
-  fitSpans(data.d, spans);
+  fitSpans(data.d, spans, data.w, data.grade?.street);
   if (localDecks.has(id))
     prepareDecks(data, id, id === deanCell ? load<DeanData>('dean.dat') : undefined);
   if (id === castleCell) prepareCastle(data, castle);
@@ -155,7 +160,23 @@ if ([...cells.values()].some((cell) => cell.data.streetModel)) {
   for (const { data } of cells.values()) {
     if (!data.streetModel) continue;
     for (const [x, z, previous] of nativeStreets(data.streetModel).solids) {
-      const otherLevel = floorAt(cells, x, z, previous, previous);
+      // A post may stand on a bridge above the bare-earth grid. Use the
+      // modelled ground below it when the street surface has been cut away.
+      const grade = data.grade;
+      let ground = grade ? fittedHeight(grade, x, z, previous) : previous;
+      // Sparse lower-corridor samples only exist at half-metre pixel
+      // centres. Match the viewer's interpolation at off-grid post locations.
+      if (grade?.street?.lower?.size) {
+        const a = x * 2 - 0.5,
+          b = z * 2 - 0.5;
+        const i = Math.floor(a),
+          j = Math.floor(b);
+        const sample = (u: number, v: number) =>
+          fittedHeight(grade, u / 2 + 0.25, v / 2 + 0.25, previous);
+        const line = (v: number) => sample(i, v) * (1 - a + i) + sample(i + 1, v) * (a - i);
+        ground = line(j) * (1 - b + j) + line(j + 1) * (b - j);
+      }
+      const otherLevel = floorAt(cells, x, z, ground, previous);
       if (otherLevel !== undefined) {
         assert.ok(
           Math.abs(otherLevel - previous) > 0.55,
@@ -201,35 +222,77 @@ for (const [id, cell] of cells) {
   if (wall)
     checks.push({ label: 'wall', x: wall[0] / 10, z: wall[1] / 10, previous: 20, expected: null });
 }
-// Sample the local half-metre survey at Bell's Brae, using the same fitted
-// corrections and interpolation as the walking surface.
-const file = await fromFile(join(cityInputs, 'NT27SW_50CM_DTM_PHASE5.tif'));
-const raster = await file.getImage();
+// A small DTM window per route supplies the same half-metre ground and
+// street adjustments as interactive travel, including between road sections.
+async function localFloor(x0: number, z0: number) {
+  const west = x0 >= 2500 ? 2500 : -2500;
+  const sheet = west === 2500 ? 'NT27SE' : 'NT27SW';
+  const file = await fromFile(join(cityInputs, sheet + '_50CM_DTM_PHASE5.tif'));
+  const raster = await file.getImage();
+  const col = Math.floor((x0 - west) * 2) - 48,
+    row = Math.floor((z0 + 2500) * 2) - 48;
+  const heights = await raster.readRasters({
+    window: [col, row, col + 96, row + 96],
+    interleave: true,
+  });
+  await file.close();
+  return (x: number, z: number, previous: number, headroom = 0) => {
+    const a = (x - west) * 2 - col - 0.5,
+      b = (z + 2500) * 2 - row - 0.5;
+    const i = Math.floor(a),
+      j = Math.floor(b);
+    const grade = cells.get(tileAt(x, z))!.data.grade;
+    const h = (u: number, v: number) => {
+      const raw = heights[v * 96 + u]!;
+      return grade
+        ? fittedHeight(grade, (u + col + 0.5) / 2 + west, (v + row + 0.5) / 2 - 2500, raw)
+        : raw;
+    };
+    const line = (v: number) => h(i, v) * (1 - a + i) + h(i + 1, v) * (a - i);
+    return floorAt(cells, x, z, line(j) * (1 - b + j) + line(j + 1) * (b - j), previous, headroom);
+  };
+}
+// Short straight drives through the bridge throats fit in the same
+// 48-metre terrain window as the courtyard checks.
+const underpasses = [
+  { label: 'Cameron Toll west', start: [4971.52, 1228.62], end: [4987.4, 1213.6] },
+  { label: 'Cameron Toll east', start: [5068.1, 1250.4], end: [5077.31, 1269.31] },
+  { label: 'Market Street', start: [3388.2, -1281.75], end: [3421.1, -1290.28] },
+] as const;
+const drives = cells.get(385)?.data.streetModel
+  ? [...courtyardRoutes, ...underpasses]
+  : courtyardRoutes;
+for (const { label, start, end } of drives) {
+  const sample = await localFloor((start[0] + end[0]) / 2, (start[1] + end[1]) / 2);
+  for (const [from, to] of [
+    [start, end],
+    [end, start],
+  ] as const) {
+    const dx = to[0] - from[0],
+      dz = to[1] - from[1],
+      length = Math.hypot(dx, dz);
+    let previous = 0;
+    for (let k = 0; k <= 100; k++) {
+      const x = from[0] + (dx * k) / 100,
+        z = from[1] + (dz * k) / 100;
+      const expected = sample(x, z, previous, 1.38);
+      assert.ok(
+        expected !== undefined && (!k || Math.abs(expected - previous) < 0.3),
+        label + ' centre ' + k,
+      );
+      for (const side of [-0.8, 0.8])
+        assert.ok(
+          sample(x + (dz * side) / length, z - (dx * side) / length, expected, 1.38) !== undefined,
+          label + ' flank ' + k,
+        );
+      checks.push({ label, x, z, previous, expected, ...(k ? {} : { drive: [...to] }) });
+      previous = expected;
+    }
+  }
+}
 const x0 = 1695.83,
   z0 = -1436.63;
-const col = Math.floor((x0 + 2500) * 2) - 48,
-  row = Math.floor((z0 + 2500) * 2) - 48;
-const heights = await raster.readRasters({
-  window: [col, row, col + 96, row + 96],
-  interleave: true,
-});
-await file.close();
-const grade = cells.get(deanCell)!.data.grade!;
-function floor(x: number, z: number, previous: number) {
-  const a = (x + 2500) * 2 - col - 0.5,
-    b = (z + 2500) * 2 - row - 0.5;
-  const i = Math.floor(a),
-    j = Math.floor(b);
-  const h = (u: number, v: number) =>
-    fittedHeight(
-      grade,
-      (u + col + 0.5) / 2 - 2500,
-      (v + row + 0.5) / 2 - 2500,
-      heights[v * 96 + u]!,
-    );
-  const line = (v: number) => h(i, v) * (1 - a + i) + h(i + 1, v) * (a - i);
-  return floorAt(cells, x, z, line(j) * (1 - b + j) + line(j + 1) * (b - j), previous);
-}
+const floor = await localFloor(x0, z0);
 for (let i = -6; i <= 6; i++) {
   const x = x0 + i,
     z = z0 - i * 0.08,

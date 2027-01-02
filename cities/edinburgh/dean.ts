@@ -76,13 +76,38 @@ export const waverley = bridge(3198, -1263.24, 3169.54, -1375.47, 10.8, 7.4, [
   [90, 60.24],
   [116, 61.35],
 ]);
+// Coordinates along and across the upper bridge. Market Street lies on
+// the terrace between the tracks and the southern abutment.
+export const market = {
+  centre: 152.23,
+  road: 5.1,
+  edge: 6.55,
+  level: (t: number) => 58.94 - t * 0.0172,
+};
+// The station approaches start at the east kerb. The DSM here measures
+// the glazed roof. Use the bridge lip and open platform concourse instead.
+export const stationRamps = [
+  bridge(3186.04, -1352.55, 3274.92, -1376.44, 3.6, 2.35, [
+    [0, 60.35],
+    [4, 60.1],
+    [80, 50.85],
+    [89.36, 50.65],
+  ]),
+  bridge(3197.18, -1308.58, 3285.94, -1330.44, 3.6, 2.35, [
+    [0, 59.81],
+    [4, 59.7],
+    [80, 50.8],
+    [88.94, 50.62],
+  ]),
+];
 export type Deck = typeof deanBridge;
 export const bernardCell = 383,
   stationCell = 385;
 export const localDecks = new Map([
   [deanCell, [deanBridge, deanPath, belford]],
   [bernardCell, [bernard]],
-  [stationCell, [northBridge, waverley]],
+  // The ramp lips overlap the footway to avoid a gap at the deck margin.
+  [stationCell, [northBridge, ...stationRamps, waverley]],
 ]);
 
 export function bridgeFloor(id: number, x: number, z: number, previous?: number) {
@@ -117,9 +142,10 @@ function underDecks(id: number) {
     rows = station ? 421 : 141;
   const nodes = new Int32Array(cols * rows);
   for (const b of localDecks.get(id)!) {
+    if (stationRamps.includes(b)) continue;
     for (let i = 0; i < nodes.length; i++) {
       const [s, t] = b.local(x + (i % cols) * 0.5, z + Math.floor(i / cols) * 0.5);
-      const width = b === northBridge ? 25 : b === waverley ? 15 : 8;
+      const width = b === northBridge ? 25 : b === waverley ? 17.5 : 8;
       const edge = b === bernard ? Math.min(s - 25, 51 - s) : Math.min(s - 2, b.length - s - 2);
       const weight = Math.min(1, edge / 2, (width - Math.abs(t)) / (station ? 4 : 2));
       if (weight <= 0) {
@@ -133,12 +159,19 @@ function underDecks(id: number) {
         }
         continue;
       }
-      const height =
+      let height =
         b === bernard
           ? 17.05 - 3.15 * Math.min(1, Math.max(0, (s - 36) / 4))
           : b === northBridge
             ? 51.2 - 0.008 * s
             : 50.4;
+      if (b === northBridge) {
+        // Market Street is an intermediate terrace south of the railway.
+        // Its kerbs lie inside the abutment. Tie into the surveyed road.
+        const distance = Math.max(market.centre - s, 0);
+        const weight = Math.min(1, Math.max(0, (market.edge + 2.25 - distance) / 2.25));
+        height += weight * (market.level(t) - 0.045 - height);
+      }
       nodes[i] = (Math.round(height * 100) << 7) + Math.round(weight * 100);
     }
   }
@@ -194,7 +227,14 @@ export function prepareDecks(tile: Tile, id: number, dean?: DeanData) {
       const [a, b] = regent.local((x! + u!) / 20, (z! + v!) / 20);
       return Math.abs(a) > regent.length || Math.abs(b) > regent.span + 2;
     };
-    tile.d = tile.d.filter(([x, z, u, v]) => outside([x, z, u, v]));
+    tile.d = tile.d.filter(
+      ([x, z, u, v]) =>
+        outside([x, z, u, v]) &&
+        !stationRamps.some((r) => {
+          const [s, t] = r.local((x + u) / 20, (z + v) / 20);
+          return s >= -11 && s < r.length + 1 && Math.abs(t) < r.half + 1;
+        }),
+    );
     tile.w = tile.w.filter(([x, z, u, v]) => outside([x, z, u, v]));
   }
   // Suppress just the old longitudinal strips. Keep the transverse walks,

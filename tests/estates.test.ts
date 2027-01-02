@@ -69,6 +69,29 @@ await test('a small engineered grade preserves repaired street samples elsewhere
   assert.equal(pixels[index], 10);
 });
 
+await test('a district grade cannot lift a fitted lower path onto the deck', () => {
+  const grid = {
+    x: 0,
+    z: 0,
+    cols: 2,
+    rows: 2,
+    nodes: new Int32Array(4).fill((3500 << 7) + 100),
+    street: {
+      x: 0,
+      z: 0,
+      width: 4,
+      samples: new Map([
+        [0, 27],
+        [1, 28],
+      ]),
+      lower: new Set([0]),
+    },
+  };
+  assert.equal(fittedHeight(grid, 0.25, 0.25, 33), 27);
+  assert.equal(fittedHeight(grid, 0.75, 0.25, 33), 35);
+  assert.equal(fittedHeight(grid, 0.25, 0.25, -9999), -9999);
+});
+
 async function load(id: number) {
   return decode(new Response(readFileSync('public/city/v1/' + id + '.bin')), id);
 }

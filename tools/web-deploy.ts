@@ -90,6 +90,7 @@ export function checkAssets(
           '80f9a4a149886ac77c5049243b1d6a805f6d546112ae582285673b6e0eb4b760',
           '311191864f3a602c25e2d76f22d645862635ed30c6a67259938a45210e1141e7',
           '3f4bece05faabdae67bc1385e23643e80d2b6fd03ed5426ff4803865e587c1f7',
+          '95b92678d0ecdab09b4a05e21535135e71c6cfec42c97523051311c2f7c95645',
         ].includes(actual);
       if (actual !== sha && !previous) throw Error('Web city checksum mismatch for ' + path);
     }

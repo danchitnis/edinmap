@@ -52,9 +52,25 @@ struct Caster{
  let pos=placed(point,a,b);
  return Caster(scene.sun_matrix*vec4(pos,1.),pos,bitcast<i32>(packed)>>24u,uv);
 }
+// UV.x counts pickets, UV.y is the fraction of the fence's height.
+fn ironGap(uv:vec2f)->bool {
+ let bar=abs(fract(uv.x+.5)-.5);
+ if uv.y>1.25 {
+   let h=uv.y-2.;
+   let post=abs(fract(uv.x/13.+.5)-.5)<.025;
+   let rail=min(abs(h-.18),abs(h-.78))<.039;
+   return !post && !rail && (bar>.28 || h>.94-max(0.,bar-.13)*.23 || h<.015);
+ }
+ let rail=min(abs(uv.y-.14),abs(uv.y-.87));
+ let finial=uv.y>.9 && bar<.17*(1.-abs(uv.y-.95)*20.);
+ return uv.y<.02 || (bar>.084 && rail>.022 && !finial);
+}
 @fragment fn sun_fragment(v:Caster){
+ let side=cross(dpdy(v.world),dpdx(v.world));
+ if v.kind == -25 {discard;}
+ if v.kind == -14 && ironGap(v.uv){discard;}
  if v.kind == -1 && canopy(v.world){discard;}
- if v.kind == 100 && coveredGround(v.uv){discard;}
+ if v.kind == 100 && abs(side.y)>=.45*length(side) && coveredGround(v.uv){discard;}
 }
 @vertex fn sun_horizon(@location(0) p:vec3<f32>)->@builtin(position) vec4<f32>{
  return scene.sun_matrix*vec4(p,1.);
@@ -366,6 +382,7 @@ fn landVariation(p:vec2<f32>,d:f32)->f32{
  let dir=normalize(v.world-scene.eye.xyz);
  let f=field(v.world,n,d);
  var base=v.color;
+ if v.kind == -14 {base*=1.25-.55*fract(v.uv.x+.5);}
  if v.kind==100 {
    base=mapGround(v.world,n,base,true);
    if hasCity && scene.quality.w>1. && d<3400. {
@@ -528,6 +545,8 @@ fn illuminate(v:Output,n:vec3<f32>,view:vec3<f32>,base:vec3<f32>,leaf:f32,d:f32)
 // before evaluating the wall and roof materials.
 @fragment fn fragment(v:Output)->@location(0) vec4<f32>{
  let c=shadeSurface(v,false);
+ if v.kind == -25 && dot(v.uv,v.uv)>1. {discard;}
+ if v.kind == -14 && ironGap(v.uv){discard;}
  if c.a<0.{discard;}
  return c;
 }
@@ -545,6 +564,7 @@ fn shadeSurface(v:Output,solid:bool)->vec4<f32>{
  // so that edge-on walls and subpixel windows fade out without shimmer.
  let wallPixel=length(vec2(dpdx(v.uv.x),dpdy(v.uv.x)));
  let floorPixel=length(vec2(dpdx(v.uv.y),dpdy(v.uv.y)));
+ if v.kind == -25 {return vec4f(sceneLight(airfieldLens(v)),1.);}
  if v.kind<= -21 && v.kind>= -24 {
    var light=sceneLight(fixtureColour(v,scene.signals.x));
    // A lit diffuser emits above paper white. Its support stays reflective.
@@ -561,10 +581,14 @@ fn shadeSurface(v:Output,solid:bool)->vec4<f32>{
  let foliageBlend=clamp(min(scene.quality.w,scene.quality.x)-1.,0.,1.)*(1.-smoothstep(.62*foliageRange,foliageRange,d));
  let up=vec3(0.,1.,0.);
  var base=v.color;
+ if v.kind == -14 {base*=1.25-.55*fract(v.uv.x+.5);}
  var leaf=0.;
  let ground=!solid && v.kind==100;
  if scene.map.x>=2. && ground {return vec4(mapGround(v.world,normal,base,false),1.);}
- if ground && coveredGround(v.uv){return vec4(-1.);}
+ // A plan-view street mask only replaces the floor of a cutting.
+ // Keep the steep banks visible and free of road or river paint.
+ let bank=ground && abs(normal.y)<.45;
+ if ground && !bank && coveredGround(v.uv){return vec4(-1.);}
  if !solid && v.kind==101 {
    return vec4(seaLight(v.world,normal,-view,d),1.);
  }
@@ -586,7 +610,8 @@ fn shadeSurface(v:Output,solid:bool)->vec4<f32>{
    let offset=v.world.xz-scene.paint.xy;
    let extent=max(abs(offset.x),abs(offset.y));
    let paintRange=select(70.,1050.,buildingMap);
-   if scene.paint.z>0. && extent<scene.paint.z*.5 && d<paintRange {
+   if bank && base.b>base.r+.12 {base=vec3(.63,.59,.54);leaf=0.;}
+   if !bank && scene.paint.z>0. && extent<scene.paint.z*.5 && d<paintRange {
      let factor=1./scene.paint.z;
      let uv=.5+offset*factor;
      var paint=textureSampleLevel(plan,streetSampler,uv,0.);
@@ -709,11 +734,18 @@ fn shadeSurface(v:Output,solid:bool)->vec4<f32>{
   normal=normalize(up*.82+normal*.42+vec3(foliage.r-.4,0.,foliage.g-.38)*.78);
   leaf=1.;
  }else if !solid && v.kind == -1 {
-  if hasCity && scene.map.x<2. && (foliageBlend>=1. || leafNoise(v.world*5.)<foliageBlend) {return vec4(-1.);}
+  // Hedges have no crown coordinates or replacement spray instances.
+  let hedge=v.uv.x==0. && v.uv.y< -3.9;
+  if !hedge && hasCity && scene.map.x<2. && (foliageBlend>=1. || leafNoise(v.world*5.)<foliageBlend) {return vec4(-1.);}
   if canopy(v.world){return vec4(-1.);}
   leaf=1.;
   let grain=leafNoise(v.world*9.);
   let cluster=leafNoise(v.world*2.4);
+  if hedge {
+    let fleck=leafNoise(v.world*13.);
+    base*=.55+.48*cluster+.54*fleck;
+    normal=normalize(normal+vec3f(cluster-.5,fleck-.24,.5-cluster)*.6);
+  }
   if scene.quality.x>0.&&d<150. {
     let crown=vec3(v.uv.x,normal.y*.76+.12,v.uv.y);
     let variation=vec3(grain-.5,cluster-.5,leafNoise(v.world*6.)-.5);

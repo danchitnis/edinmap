@@ -1,0 +1,776 @@
+[
+  {
+    "site": 618407350,
+    "name": "Albert Memorial · Charlotte Square Gardens",
+    "model": "",
+    "overlay": "",
+    "kind": "survey",
+    "objects": 1,
+    "faces": 492
+  },
+  {
+    "site": 47629886,
+    "name": "Ashworth Building",
+    "model": "",
+    "overlay": "",
+    "kind": "survey",
+    "objects": 7,
+    "faces": 9038
+  },
+  {
+    "site": 28426099,
+    "name": "Balmoral",
+    "model": "balmoral",
+    "overlay": "Balmoral",
+    "kind": "shell",
+    "objects": 2,
+    "faces": 4180
+  },
+  {
+    "site": 562804624,
+    "name": "Bute House and the north terrace · Charlotte Square",
+    "model": "",
+    "overlay": "",
+    "kind": "survey",
+    "objects": 9,
+    "faces": 11304
+  },
+  {
+    "site": 9834960,
+    "name": "Cameron Toll Shopping Centre",
+    "model": "",
+    "overlay": "",
+    "kind": "survey",
+    "objects": 1,
+    "faces": 1361
+  },
+  {
+    "site": 82599974,
+    "name": "Castle Gatehouse",
+    "model": "gate",
+    "overlay": "Castle Gatehouse",
+    "kind": "shell",
+    "objects": 2,
+    "faces": 280
+  },
+  {
+    "site": 446420950,
+    "name": "CH Waddington Building",
+    "model": "",
+    "overlay": "",
+    "kind": "survey",
+    "objects": 1,
+    "faces": 692
+  },
+  {
+    "site": 249546112,
+    "name": "Christina Miller Teaching Laboratories, University of Edinburgh",
+    "model": "",
+    "overlay": "",
+    "kind": "survey",
+    "objects": 1,
+    "faces": 1002
+  },
+  {
+    "site": 44823498,
+    "name": "City Observatory",
+    "model": "observatory",
+    "overlay": "City Observatory",
+    "kind": "shell",
+    "objects": 2,
+    "faces": 1048
+  },
+  {
+    "site": 47629858,
+    "name": "Darwin Tower and Swann buildings at the King's Buildings campus",
+    "model": "",
+    "overlay": "",
+    "kind": "survey",
+    "objects": 1,
+    "faces": 1025
+  },
+  {
+    "site": 489808026,
+    "name": "Drum Brae Community Centre",
+    "model": "",
+    "overlay": "",
+    "kind": "survey",
+    "objects": 1,
+    "faces": 250
+  },
+  {
+    "site": 641949356,
+    "name": "Dugald Stewart Monument",
+    "model": "stewart",
+    "overlay": "Dugald Stewart Monument",
+    "kind": "profile",
+    "objects": 1,
+    "faces": 1104
+  },
+  {
+    "site": 8529151,
+    "name": "Dundas House · Royal Bank of Scotland (RBS) · St Andrew Square",
+    "model": "",
+    "overlay": "",
+    "kind": "survey",
+    "objects": 1,
+    "faces": 3474
+  },
+  {
+    "site": 51892538,
+    "name": "Dynamic Earth",
+    "model": "",
+    "overlay": "",
+    "kind": "survey",
+    "objects": 1,
+    "faces": 1114
+  },
+  {
+    "site": 629399248,
+    "name": "Earl of Hopetoun memorial · St Andrew Square",
+    "model": "",
+    "overlay": "",
+    "kind": "survey",
+    "objects": 1,
+    "faces": 264
+  },
+  {
+    "site": 106326266,
+    "name": "Edinburgh Airport · control tower",
+    "model": "",
+    "overlay": "",
+    "kind": "survey",
+    "objects": 1,
+    "faces": 4812
+  },
+  {
+    "site": 271018050,
+    "name": "Edinburgh Airport · short stay parking",
+    "model": "",
+    "overlay": "",
+    "kind": "survey",
+    "objects": 1,
+    "faces": 1395
+  },
+  {
+    "site": 45582259,
+    "name": "Edinburgh Airport · terminal and departures",
+    "model": "",
+    "overlay": "",
+    "kind": "survey",
+    "objects": 1,
+    "faces": 3297
+  },
+  {
+    "site": 4147210,
+    "name": "Edinburgh Airport • aprons, taxiways, runway and stands",
+    "model": "",
+    "overlay": "",
+    "kind": "airfield",
+    "objects": 14,
+    "faces": 83706
+  },
+  {
+    "site": 581223964,
+    "name": "Edinburgh Castle",
+    "model": "castle",
+    "overlay": "Edinburgh Castle",
+    "kind": "shell",
+    "objects": 2,
+    "faces": 569
+  },
+  {
+    "site": 82599952,
+    "name": "Edinburgh Castle • north wall",
+    "model": "",
+    "overlay": "",
+    "kind": "survey",
+    "objects": 1,
+    "faces": 405
+  },
+  {
+    "site": 84243580,
+    "name": "Edinburgh Central Library · George IV Bridge",
+    "model": "",
+    "overlay": "",
+    "kind": "survey",
+    "objects": 1,
+    "faces": 3634
+  },
+  {
+    "site": 2027991,
+    "name": "Edinburgh City Chambers",
+    "model": "",
+    "overlay": "",
+    "kind": "survey",
+    "objects": 1,
+    "faces": 2861
+  },
+  {
+    "site": 108954506,
+    "name": "Edinburgh Futures Institute",
+    "model": "",
+    "overlay": "Edinburgh Futures Institute",
+    "kind": "shell",
+    "objects": 1,
+    "faces": 1936
+  },
+  {
+    "site": 54559562,
+    "name": "Edinburgh International Conference Centre (EICC)",
+    "model": "",
+    "overlay": "",
+    "kind": "survey",
+    "objects": 1,
+    "faces": 3969
+  },
+  {
+    "site": 261399754,
+    "name": "Engineering block",
+    "model": "",
+    "overlay": "",
+    "kind": "survey",
+    "objects": 1,
+    "faces": 2754
+  },
+  {
+    "site": 12351298,
+    "name": "Engineering Forum",
+    "model": "",
+    "overlay": "",
+    "kind": "survey",
+    "objects": 1,
+    "faces": 9982
+  },
+  {
+    "site": 47629872,
+    "name": "Engineering workshops",
+    "model": "",
+    "overlay": "",
+    "kind": "survey",
+    "objects": 1,
+    "faces": 3722
+  },
+  {
+    "site": 47629884,
+    "name": "Grant Institute, University of Edinburgh",
+    "model": "",
+    "overlay": "",
+    "kind": "survey",
+    "objects": 1,
+    "faces": 1736
+  },
+  {
+    "site": 58265424,
+    "name": "Inch House",
+    "model": "",
+    "overlay": "",
+    "kind": "survey",
+    "objects": 1,
+    "faces": 324
+  },
+  {
+    "site": 639804560,
+    "name": "Inchgarvie · Forth Bridge island masonry",
+    "model": "",
+    "overlay": "",
+    "kind": "survey",
+    "objects": 1,
+    "faces": 164
+  },
+  {
+    "site": 47629852,
+    "name": "James Clerk Maxwell Building",
+    "model": "",
+    "overlay": "",
+    "kind": "survey",
+    "objects": 1,
+    "faces": 2881
+  },
+  {
+    "site": 687800498,
+    "name": "John Lewis",
+    "model": "",
+    "overlay": "",
+    "kind": "quarter",
+    "objects": 3,
+    "faces": 7218
+  },
+  {
+    "site": 47629864,
+    "name": "Joseph Black Building",
+    "model": "",
+    "overlay": "",
+    "kind": "survey",
+    "objects": 1,
+    "faces": 2965
+  },
+  {
+    "site": 210524754,
+    "name": "La Belle Esperance",
+    "model": "",
+    "overlay": "",
+    "kind": "survey",
+    "objects": 1,
+    "faces": 80
+  },
+  {
+    "site": 123784434,
+    "name": "Liberton Parish Kirk",
+    "model": "",
+    "overlay": "",
+    "kind": "survey",
+    "objects": 1,
+    "faces": 579
+  },
+  {
+    "site": 60951780,
+    "name": "Liberton Tower",
+    "model": "",
+    "overlay": "",
+    "kind": "survey",
+    "objects": 1,
+    "faces": 440
+  },
+  {
+    "site": 270906528,
+    "name": "Maybury Marriott Hotel",
+    "model": "",
+    "overlay": "",
+    "kind": "survey",
+    "objects": 1,
+    "faces": 1386
+  },
+  {
+    "site": 31496869,
+    "name": "McEwan Hall",
+    "model": "mcewan",
+    "overlay": "McEwan Hall",
+    "kind": "shell",
+    "objects": 2,
+    "faces": 1432
+  },
+  {
+    "site": 629194530,
+    "name": "Melville Monument · St Andrew Square Gardens",
+    "model": "",
+    "overlay": "",
+    "kind": "survey",
+    "objects": 1,
+    "faces": 508
+  },
+  {
+    "site": 329090888,
+    "name": "Mercat Cross and unicorn",
+    "model": "",
+    "overlay": "",
+    "kind": "survey",
+    "objects": 1,
+    "faces": 1526
+  },
+  {
+    "site": 62344274,
+    "name": "Muirhouse Mansion",
+    "model": "",
+    "overlay": "",
+    "kind": "survey",
+    "objects": 1,
+    "faces": 2279
+  },
+  {
+    "site": 150337,
+    "name": "Murrayfield Stadium",
+    "model": "stadium",
+    "overlay": "Murrayfield Stadium",
+    "kind": "shell",
+    "objects": 2,
+    "faces": 2327
+  },
+  {
+    "site": 84243582,
+    "name": "National Library of Scotland · George IV Bridge",
+    "model": "",
+    "overlay": "",
+    "kind": "survey",
+    "objects": 1,
+    "faces": 4642
+  },
+  {
+    "site": 44825688,
+    "name": "National Monument",
+    "model": "national",
+    "overlay": "National Monument",
+    "kind": "profile",
+    "objects": 1,
+    "faces": 654
+  },
+  {
+    "site": 934453366,
+    "name": "National Museum of Scotland • Chambers Street",
+    "model": "",
+    "overlay": "",
+    "kind": "survey",
+    "objects": 1,
+    "faces": 66132
+  },
+  {
+    "site": 3186066754,
+    "name": "National Museum of Scotland • modern wing",
+    "model": "",
+    "overlay": "",
+    "kind": "survey",
+    "objects": 1,
+    "faces": 2914
+  },
+  {
+    "site": 931877056,
+    "name": "Nelson Monument",
+    "model": "nelson",
+    "overlay": "Nelson Monument",
+    "kind": "profile",
+    "objects": 1,
+    "faces": 930
+  },
+  {
+    "site": 1525307856,
+    "name": "New Eidyn north",
+    "model": "",
+    "overlay": "",
+    "kind": "quarter",
+    "objects": 9,
+    "faces": 16931
+  },
+  {
+    "site": 546012204,
+    "name": "New flats, Quartermile",
+    "model": "",
+    "overlay": "",
+    "kind": "survey",
+    "objects": 1,
+    "faces": 778
+  },
+  {
+    "site": 440456888,
+    "name": "Noreen and Kenneth Murray library at the King's Buildings campus",
+    "model": "",
+    "overlay": "",
+    "kind": "survey",
+    "objects": 3,
+    "faces": 2786
+  },
+  {
+    "site": 1994071024,
+    "name": "Nucleus Building",
+    "model": "",
+    "overlay": "",
+    "kind": "survey",
+    "objects": 5,
+    "faces": 3612
+  },
+  {
+    "site": 197929214,
+    "name": "Ocean Mist",
+    "model": "",
+    "overlay": "",
+    "kind": "survey",
+    "objects": 1,
+    "faces": 1919
+  },
+  {
+    "site": 67421,
+    "name": "Old College",
+    "model": "college",
+    "overlay": "Old College",
+    "kind": "shell",
+    "objects": 2,
+    "faces": 2969
+  },
+  {
+    "site": 33538885,
+    "name": "Palace of Holyroodhouse",
+    "model": "holyrood",
+    "overlay": "Palace of Holyroodhouse",
+    "kind": "survey",
+    "objects": 1,
+    "faces": 2916
+  },
+  {
+    "site": 12526365,
+    "name": "Roger Land building at the King's Buildings campus",
+    "model": "",
+    "overlay": "",
+    "kind": "survey",
+    "objects": 1,
+    "faces": 1164
+  },
+  {
+    "site": 1525307852,
+    "name": "Roomzzz and Everyman",
+    "model": "",
+    "overlay": "",
+    "kind": "quarter",
+    "objects": 5,
+    "faces": 8569
+  },
+  {
+    "site": 124133434,
+    "name": "Ross Fountain",
+    "model": "",
+    "overlay": "",
+    "kind": "survey",
+    "objects": 1,
+    "faces": 4520
+  },
+  {
+    "site": 9887904,
+    "name": "Royal Commonwealth Pool",
+    "model": "",
+    "overlay": "",
+    "kind": "survey",
+    "objects": 1,
+    "faces": 458
+  },
+  {
+    "site": 10365490,
+    "name": "Royal Scottish Academy",
+    "model": "academy",
+    "overlay": "Royal Scottish Academy",
+    "kind": "survey",
+    "objects": 1,
+    "faces": 9156
+  },
+  {
+    "site": 47629876,
+    "name": "Sanderson Building, King's Buildings",
+    "model": "",
+    "overlay": "",
+    "kind": "survey",
+    "objects": 3,
+    "faces": 2573
+  },
+  {
+    "site": 579457452,
+    "name": "Scotsman Hotel",
+    "model": "",
+    "overlay": "",
+    "kind": "survey",
+    "objects": 1,
+    "faces": 26133
+  },
+  {
+    "site": 577848354,
+    "name": "Scotsman Hotel • turret",
+    "model": "",
+    "overlay": "",
+    "kind": "survey",
+    "objects": 1,
+    "faces": 4293
+  },
+  {
+    "site": 78089638,
+    "name": "Scott Monument",
+    "model": "scott",
+    "overlay": "Scott Monument",
+    "kind": "survey",
+    "objects": 1,
+    "faces": 10885
+  },
+  {
+    "site": 47629842,
+    "name": "Scottish Microelectronics Centre",
+    "model": "",
+    "overlay": "",
+    "kind": "survey",
+    "objects": 3,
+    "faces": 3675
+  },
+  {
+    "site": 10365492,
+    "name": "Scottish National Gallery",
+    "model": "gallery",
+    "overlay": "Scottish National Gallery",
+    "kind": "survey",
+    "objects": 1,
+    "faces": 8660
+  },
+  {
+    "site": 1876169116,
+    "name": "Scottish Parliament",
+    "model": "parliament",
+    "overlay": "Scottish Parliament",
+    "kind": "survey",
+    "objects": 1,
+    "faces": 12873
+  },
+  {
+    "site": 162487524,
+    "name": "St Andrew’s and St George’s · New Town Church · George Street",
+    "model": "",
+    "overlay": "",
+    "kind": "survey",
+    "objects": 1,
+    "faces": 3618
+  },
+  {
+    "site": 84814120,
+    "name": "St Giles",
+    "model": "giles",
+    "overlay": "St Giles",
+    "kind": "survey",
+    "objects": 1,
+    "faces": 11598
+  },
+  {
+    "site": 2574644776,
+    "name": "St James Quarter south",
+    "model": "",
+    "overlay": "",
+    "kind": "quarter",
+    "objects": 5,
+    "faces": 4811
+  },
+  {
+    "site": 1525307854,
+    "name": "St James Square west",
+    "model": "",
+    "overlay": "",
+    "kind": "quarter",
+    "objects": 3,
+    "faces": 4933
+  },
+  {
+    "site": 450941668,
+    "name": "St Mary's Cathedral",
+    "model": "mary",
+    "overlay": "St Mary's Cathedral",
+    "kind": "shell",
+    "objects": 2,
+    "faces": 1617
+  },
+  {
+    "site": 65119122,
+    "name": "St Michael’s Kirk · Inveresk",
+    "model": "",
+    "overlay": "",
+    "kind": "survey",
+    "objects": 1,
+    "faces": 1498
+  },
+  {
+    "site": 930447514,
+    "name": "St Stephen’s Church · Stockbridge",
+    "model": "",
+    "overlay": "",
+    "kind": "survey",
+    "objects": 1,
+    "faces": 2746
+  },
+  {
+    "site": 176740962,
+    "name": "St. Leonard's House, Dalkeith Road",
+    "model": "",
+    "overlay": "",
+    "kind": "survey",
+    "objects": 1,
+    "faces": 823
+  },
+  {
+    "site": 53129758,
+    "name": "Surgeons' Hall",
+    "model": "",
+    "overlay": "Surgeons' Hall",
+    "kind": "shell",
+    "objects": 1,
+    "faces": 556
+  },
+  {
+    "site": 199944828,
+    "name": "Tangible",
+    "model": "",
+    "overlay": "",
+    "kind": "survey",
+    "objects": 1,
+    "faces": 60
+  },
+  {
+    "site": 47629838,
+    "name": "The Crew Building",
+    "model": "",
+    "overlay": "",
+    "kind": "survey",
+    "objects": 1,
+    "faces": 1226
+  },
+  {
+    "site": 162250268,
+    "name": "The Dome · former Commercial Bank · George Street",
+    "model": "",
+    "overlay": "",
+    "kind": "survey",
+    "objects": 1,
+    "faces": 4450
+  },
+  {
+    "site": 86362368,
+    "name": "The Gyle retail centre",
+    "model": "",
+    "overlay": "",
+    "kind": "survey",
+    "objects": 1,
+    "faces": 2267
+  },
+  {
+    "site": 85995978,
+    "name": "The Hub",
+    "model": "hub",
+    "overlay": "The Hub",
+    "kind": "shell",
+    "objects": 2,
+    "faces": 926
+  },
+  {
+    "site": 8617448,
+    "name": "University of Edinburgh - George Square",
+    "model": "",
+    "overlay": "",
+    "kind": "survey",
+    "objects": 1,
+    "faces": 938
+  },
+  {
+    "site": 461134314,
+    "name": "Usher Hall",
+    "model": "usher",
+    "overlay": "Usher Hall",
+    "kind": "shell",
+    "objects": 2,
+    "faces": 1315
+  },
+  {
+    "site": 1708873394,
+    "name": "W Edinburgh",
+    "model": "",
+    "overlay": "",
+    "kind": "quarter",
+    "objects": 3,
+    "faces": 12918
+  },
+  {
+    "site": 10417732,
+    "name": "Waverley Station",
+    "model": "waverley",
+    "overlay": "Waverley Station",
+    "kind": "shell",
+    "objects": 2,
+    "faces": 3153
+  },
+  {
+    "site": 124130020,
+    "name": "West Register House · Charlotte Square",
+    "model": "",
+    "overlay": "",
+    "kind": "survey",
+    "objects": 1,
+    "faces": 4730
+  }
+]

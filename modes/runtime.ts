@@ -13,8 +13,6 @@ type Exports = {
   shift: (direction: number) => void;
   reset_feedback: () => void;
   drive_feedback: (dt: number, controlling: number) => number;
-  walk_feedback: (dt: number, distance: number, blocked: number, running: number) => number;
-  fly_feedback: (dt: number, speed: number) => number;
   motorbike_tone: (p: number) => number;
   tone: (p: number) => number;
   pace: (g: number) => number;
@@ -55,9 +53,9 @@ export function travelRuntime(
     view: wasm.view,
     shift: wasm.shift,
     resetFeedback: wasm.reset_feedback,
-    driveFeedback: wasm.drive_feedback,
-    walkFeedback: wasm.walk_feedback,
-    flyFeedback: wasm.fly_feedback,
+    driveFeedback(dt: number, controlling: number) {
+      return driving ? wasm.drive_feedback(dt, controlling) : 0;
+    },
     tone: wasm.tone,
     motorbikeTone: wasm.motorbike_tone,
     pace: wasm.pace,

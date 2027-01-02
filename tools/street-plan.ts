@@ -4,6 +4,8 @@ import { cityWeb } from './paths.ts';
 import { city, streetGroup } from '#city/index.ts';
 import { decode, type Street } from '#city/data.ts';
 import { localDecks, prepareDecks, deanCell, type DeanData } from '#city/dean.ts';
+import { bridgePaint } from '#city/bridgePaint.ts';
+import { spanIndex, fitSpans, type Span } from '#city/spans.ts';
 import { paintStreets } from '#city/streets.ts';
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -56,6 +58,7 @@ export function recordStreets(streets: Street[], x: number, z: number, size: num
 const sha = (b: Buffer) => createHash('sha256').update(b).digest('hex');
 export async function buildStreetPlan(folder: string, records: Record<number, { ids: string }>) {
   const read = (file: string) => readFileSync(join(cityWeb, file));
+  const spans = spanIndex(JSON.parse(gunzipSync(read('spans.dat')).toString()) as Span[]);
   const cells: Buffer[] = [Buffer.from('STR1')];
   const groups = new Map<number, Record<number, Street[]>>();
   for (let id = 0; id < city.grid.count; id++) {
@@ -70,6 +73,7 @@ export async function buildStreetPlan(folder: string, records: Record<number, { 
         >,
       );
     tile.s = [...(tile.s ?? []), ...(groups.get(key)![id] ?? [])];
+    fitSpans(tile.d, spans, tile.w);
     if (localDecks.has(id))
       prepareDecks(
         tile,
@@ -82,9 +86,12 @@ export async function buildStreetPlan(folder: string, records: Record<number, { 
     if (sha(Buffer.from(JSON.stringify([tile.b.map((b) => b[0]), streets]))) !== records[id]!.ids)
       throw Error('Street plan mismatch ' + id);
     const { x, z } = city.grid.origin(id);
-    const chunk = gzipSync(JSON.stringify(recordStreets(streets, x, z, city.grid.span)), {
-      level: 2,
-    });
+    const chunk = gzipSync(
+      JSON.stringify(recordStreets(bridgePaint(streets, tile.d).ground, x, z, city.grid.span)),
+      {
+        level: 2,
+      },
+    );
     const header = Buffer.alloc(4);
     header.writeUInt32LE(chunk.length);
     cells.push(header, chunk);

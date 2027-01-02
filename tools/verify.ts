@@ -1,6 +1,10 @@
+import { quarterPart } from '#city/survey/quarter.ts';
+import { fuelRoof, fuelObstacles } from '#city/survey/fuel.ts';
+import { airportObstacles } from '#city/survey/airside.ts';
 import { publicFiles } from './public-files.ts';
 import { attachStreets, type StreetGroup, loadSections, nativeStreets } from '#city/streetModel.ts';
 import { webForPack, desktopPack } from './paths.ts';
+import { siteObstacles } from '#city/survey/architecture.ts';
 import { squareObstacles } from '#city/survey/square.ts';
 import { basin } from '#city/survey/gardens.ts';
 import { royalSites } from '#city/survey/studySites.ts';
@@ -18,6 +22,7 @@ import districtViews from '#city/district-views.json' with { type: 'json' };
 import recipe from '#city/castle-photo.json' with { type: 'json' };
 import { monument } from '#city/collision.ts';
 import { routeLimits, type Castle } from '#city/castle.ts';
+import { campusSites } from '#city/survey/campus.ts';
 import { localDecks, prepareDecks, deanCell, type DeanData } from '#city/dean.ts';
 // Cross-check the compiled index against the web release and the individual
 // building and street records. Run the native --verify for geometry decoding.
@@ -94,7 +99,7 @@ const index = JSON.parse(pack('city.json').toString()) as {
 assert.equal(index.city, city.id);
 assert.deepEqual(
   index.obstacles,
-  index.districts ? [...monument, basin, ...squareObstacles] : monument,
+  index.districts ? [...monument, basin, ...squareObstacles, ...siteObstacles] : monument,
 );
 assert.deepEqual(
   index.clearances,
@@ -253,6 +258,9 @@ for (let i = 0; i < city.grid.count; i++) {
         continue;
       }
       if (
+        (campusSites.get(b[0])?.cell === i && campusSites.get(b[0])?.part === part) ||
+        quarterPart(b, i, part) ||
+        fuelRoof(b[0]) ||
         royalSites.has(b[0]) ||
         landmark(custom, b, tile.f?.[part]) ||
         enhancements.has(b[0]) ||
@@ -287,7 +295,9 @@ for (let i = 0; i < city.grid.count; i++) {
     ) as { instances: Instance[]; districtObstacles: number[][] };
     assert.deepEqual(tally(instances), record.summary?.items);
     const furniture = instances.filter((q) => isFurnitureOrTree(q[0]));
-    assert.equal(furniture.length, districtObstacles.length);
+    const extras = [...airportObstacles(i), ...fuelObstacles(i)];
+    assert.deepEqual(districtObstacles.slice(furniture.length), extras);
+    assert.equal(furniture.length + extras.length, districtObstacles.length);
     // Each district tree must come from a visible root in the web tile,
     // with its collision circle at that same root in decimetres.
     const roots = new Set(tile.t.filter((t) => t[9] !== 0).map(([x, z]) => x + ',' + z));

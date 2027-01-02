@@ -7,7 +7,14 @@ const spacing = 2.5;
 type Grid = { x: number; z: number; cols?: number; rows?: number; step?: number };
 export type Grade = Grid & {
   nodes: Int32Array;
-  street?: { x: number; z: number; width: number; samples: Map<number, number> };
+  street?: {
+    x: number;
+    z: number;
+    width: number;
+    samples: Map<number, number>;
+    lower?: Set<number>;
+    ceiling?: Map<number, number>;
+  };
 };
 export type Grades = ReadonlyMap<number, Grade>;
 
@@ -15,14 +22,23 @@ export type Grades = ReadonlyMap<number, Grade>;
 // original survey. Interpolate the weighted heights so an empty neighbour
 // fades towards the raw ground instead of pulling the street to sea level.
 export function fittedHeight(grid: Grade, x: number, z: number, raw: number) {
-  // Repair only full-resolution ground samples. Apply existing fitted grades
-  // afterwards so engineered bridge and estate levels retain precedence.
+  // Keep the fitted lower corridor separate from the surrounding hillside.
+  // A district grade can otherwise lift the path back up to the bridge.
+  // Ordinary street samples still yield to engineered grades.
   if (grid.street && raw >= -100) {
     const { x: left, z: top, width, samples } = grid.street;
     const i = (x - left) * 2 - 0.5,
       j = (z - top) * 2 - 0.5;
-    if (Number.isInteger(i) && Number.isInteger(j) && i >= 0 && j >= 0 && i < width && j < width)
-      raw = samples.get(j * width + i) ?? raw;
+    if (Number.isInteger(i) && Number.isInteger(j) && i >= 0 && j >= 0 && i < width && j < width) {
+      const key = j * width + i;
+      raw = samples.get(key) ?? raw;
+      if (grid.street.lower?.has(key)) return raw;
+      // Custom grids supply their own bridge and track-bed profiles.
+      // Generic span samples can belong to a strip replaced by that
+      // model. Never let such a sample short-circuit its engineered fit.
+      const ceiling = grid.step === undefined ? grid.street.ceiling?.get(key) : undefined;
+      if (ceiling !== undefined && raw > ceiling && raw < ceiling + 1.5) return ceiling;
+    }
   }
   if (!grid.nodes.length) return raw;
   const { step = spacing, cols = stride, rows = stride } = grid;

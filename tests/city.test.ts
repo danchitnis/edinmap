@@ -44,6 +44,7 @@ await test('all 960 cells decode and the 15 survey areas agree with the coverage
   let grids = 0,
     points = 0,
     duplicates = 0,
+    coveredLane = 0,
     parts = 0;
   const landmarks = new Set<string>();
   for (let id = 0; id < 960; id++) {
@@ -67,7 +68,12 @@ await test('all 960 cells decode and the 15 survey areas agree with the coverage
       if (extra.parts) parts++;
     }
     for (const tree of tile.t) {
-      if (tree[9] === 0) duplicates++;
+      // The reviewed St James roof suppresses one additional return at
+      // decode time, outside the original tile coverage statistics.
+      if (id === 385 && tree[0] === 33165 && tree[1] === -17325) {
+        assert.equal(tree[9], 0);
+        coveredLane++;
+      } else if (tree[9] === 0) duplicates++;
       else if (tree[9] !== undefined) assert.ok(tree[9] >= 8 && tree[9] <= 13);
     }
     buildings += tile.b.length;
@@ -97,6 +103,7 @@ await test('all 960 cells decode and the 15 survey areas agree with the coverage
     totals.reduce((sum, t) => sum + (t.recorded ?? 0) + (t.inferred ?? 0), 0),
   );
   assert.equal(landmarks.size, 20);
+  assert.equal(coveredLane, 1);
   for (const [key, count] of Object.entries({ grid: grids, points, duplicates, parts }))
     assert.equal(
       count,

@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process';
+import { gunzipSync } from 'node:zlib';
 import { packCity } from './release-archives.ts';
 import { hashFiles } from './release-plan.ts';
 import {
@@ -7,6 +8,7 @@ import {
   mkdirSync,
   readFileSync,
   readdirSync,
+  unlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { delimiter, dirname, join, resolve } from 'node:path';
@@ -16,13 +18,19 @@ import { bar, ReleaseUI } from './release-ui.ts';
 const stat = (path: string) => lstatSync(path, { throwIfNoEntry: false });
 const windows = process.platform === 'win32';
 
+// The size inventory is created last. Hash by name on both passes, regardless
+// of the order in which the filesystem returns the finished assets.
+export async function checksumList(out: string, names: string[], progress?: ReleaseUI['progress']) {
+  const files = await hashFiles(out, [...names].sort(), progress);
+  return files.map(({ name, digest }) => digest.slice(7) + '  ' + name + '\n').join('');
+}
+
 async function checksums(out: string, ui: ReleaseUI) {
   const names = readdirSync(out).sort();
   if (names.length + 2 > 1000) throw Error('Too many release assets');
   const sizes = names.map((name) => name + ' ' + lstatSync(join(out, name)).size + '\n').join('');
   writeFileSync(join(out, 'sizes.txt'), sizes);
-  const files = await hashFiles(out, [...names, 'sizes.txt'], ui.progress);
-  const sums = files.map(({ name, digest }) => digest.slice(7) + '  ' + name + '\n').join('');
+  const sums = await checksumList(out, [...names, 'sizes.txt'], ui.progress);
   writeFileSync(join(out, 'SHA256SUMS'), sums);
   ui.success('Checksums written');
 }
@@ -67,6 +75,7 @@ export async function prepare(out: string, source: string, tag: string, ui: Rele
       PATH: dirname(cargo) + delimiter + process.env.PATH,
     }),
   };
+  const viewer = join(target, 'release', windows ? 'edinmap.exe' : 'edinmap');
   const tasks = [
     {
       label: 'Build offline verifier',
@@ -95,8 +104,13 @@ export async function prepare(out: string, source: string, tag: string, ui: Rele
       args: ['tools/verify.ts', pack],
     },
     {
+      label: 'Check terrain and walkway elevations',
+      command: process.execPath,
+      args: ['tools/check-grounding.ts', pack],
+    },
+    {
       label: 'Decode native geometry',
-      command: join(target, 'release', windows ? 'edinmap.exe' : 'edinmap'),
+      command: viewer,
       args: [pack, '--verify'],
     },
     {
@@ -113,6 +127,15 @@ export async function prepare(out: string, source: string, tag: string, ui: Rele
       status: (seconds) => bar(index, tasks.length, 18) + '  ' + seconds + 's',
     });
     ui.completed(index + 1, tasks.length, 'steps');
+  }
+  ui.step('Compare web lamp positions and masks with the native pack');
+  const heads = join(out, 'heads.gz');
+  try {
+    await ui.run(viewer, [pack, '--export-lights', heads], { env });
+    if (!gunzipSync(readFileSync(heads)).equals(gunzipSync(readFileSync('public/lamps.bin'))))
+      throw Error('Stale public/lamps.bin. Export the release pack lights and review lamps.json.');
+  } finally {
+    if (existsSync(heads)) unlinkSync(heads);
   }
   ui.step('Pack native and web archives');
   packCity(out, pack, ui.progress);
@@ -132,15 +155,11 @@ if (import.meta.main) {
     throw Error('Use clean source or supply SOURCE_SHA256.');
   const ui = new ReleaseUI([]);
   await prepare(out, source ?? 'git ' + git('rev-parse', '--verify', 'HEAD'), tag ?? '', ui);
-  const checks = (
-    await hashFiles(
-      out,
-      readdirSync(out).filter((f) => f !== 'SHA256SUMS'),
-      ui.progress,
-    )
-  )
-    .map(({ name, digest }) => digest.slice(7) + '  ' + name + '\n')
-    .join('');
+  const checks = await checksumList(
+    out,
+    readdirSync(out).filter((f) => f !== 'SHA256SUMS'),
+    ui.progress,
+  );
   if (checks !== readFileSync(join(out, 'SHA256SUMS'), 'utf8')) throw Error('Checksum mismatch');
   ui.finish('Verified ' + out);
 }
